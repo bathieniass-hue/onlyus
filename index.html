@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' data:; style-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>OnlyUs</title>
+  <meta name="description" content="Notre espace privé, rien qu'à nous deux." />
+  <meta name="theme-color" content="#0ea5e9" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-ecran="chargement">
+  <header class="topbar">
+    <h1 class="marque"><span class="marque-logo" aria-hidden="true"></span>OnlyUs</h1>
+    <button id="btn-installer" class="btn btn-leger" hidden>Installer</button>
+  </header>
+
+  <div id="bandeau-horsligne" class="bandeau" hidden>Vous êtes hors ligne. L'envoi et la lecture des messages sont impossibles tant que la connexion n'est pas rétablie.</div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <main id="contenu">
+    <section id="ecran-config" class="ecran carte" hidden>
+      <h2>Configuration requise</h2>
+      <p>Ouvrez <code>config.js</code> et collez l'URL et la clé publique de votre projet Supabase OnlyUs.</p>
+    </section>
+
+    <section id="ecran-chargement" class="ecran centre" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <p class="discret">Chargement…</p>
+    </section>
+
+    <section id="ecran-auth" class="ecran carte" hidden>
+      <h2>Bienvenue</h2>
+      <p class="discret">Cet espace est privé. Connectez-vous avec le compte créé pour vous.</p>
+      <form id="form-connexion" class="formulaire">
+        <label>Email
+          <input type="email" name="email" autocomplete="username" required />
+        </label>
+        <label>Mot de passe
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="btn btn-principal">Se connecter</button>
+        <button type="button" id="btn-oubli" class="lien">Mot de passe oublié ?</button>
+      </form>
+    </section>
+
+    <section id="ecran-nouveau-mdp" class="ecran carte" hidden>
+      <h2>Nouveau mot de passe</h2>
+      <form id="form-nouveau-mdp" class="formulaire">
+        <label>Nouveau mot de passe (12 caractères minimum)
+          <input type="password" name="password" autocomplete="new-password" required minlength="12" />
+        </label>
+        <button type="submit" class="btn btn-principal">Enregistrer</button>
+      </form>
+    </section>
+
+    <section id="ecran-code" class="ecran carte" hidden>
+      <h2>Vérification par e-mail</h2>
+      <p class="discret">Un code à 6 chiffres sera envoyé à <strong id="code-email"></strong>.</p>
+      <p id="code-contexte" class="discret"></p>
+      <div class="actions">
+        <button type="button" id="btn-code-envoyer" class="btn btn-secondaire">Envoyer le code</button>
+      </div>
+      <form id="form-code" class="formulaire" autocomplete="off">
+        <label>Code reçu par e-mail
+          <input type="text" name="code" class="champ-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required />
+        </label>
+        <button type="submit" class="btn btn-principal">Valider</button>
+      </form>
+      <button type="button" id="btn-code-quitter" class="lien">Se déconnecter</button>
+    </section>
+
+    <section id="ecran-appareil" class="ecran carte" hidden>
+      <h2 id="appareil-titre">Appareil non autorisé</h2>
+      <p id="appareil-texte"></p>
+      <p id="appareil-code" class="code-grand" hidden></p>
+      <p id="appareil-expire" class="discret"></p>
+      <div class="actions">
+        <button id="btn-appareil-verifier" class="btn btn-principal">Vérifier à nouveau</button>
+        <button id="btn-appareil-quitter" class="btn btn-secondaire">Se déconnecter</button>
+      </div>
+    </section>
+
+    <section id="ecran-erreur" class="ecran carte" hidden>
+      <h2>Une erreur est survenue</h2>
+      <p id="erreur-texte"></p>
+      <div class="actions">
+        <button id="btn-erreur-reessayer" class="btn btn-principal">Réessayer</button>
+        <button id="btn-erreur-quitter" class="btn btn-secondaire">Se déconnecter</button>
+      </div>
+    </section>
+
+    <section id="ecran-app" class="ecran" hidden>
+      <section id="vue-accueil" class="vue" hidden></section>
+      <section id="vue-discussion" class="vue" hidden></section>
+      <section id="vue-profil" class="vue" hidden></section>
+    </section>
+  </main>
+
+  <nav id="nav" class="nav" aria-label="Navigation principale" hidden>
+    <a href="#/accueil" data-vue="accueil">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span>Accueil</span>
+    </a>
+    <a href="#/discussion" data-vue="discussion">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/></svg>
+      <span>Discussion</span>
+      <i id="pastille-chat" class="pastille" hidden></i>
+    </a>
+    <a href="#/profil" data-vue="profil">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg>
+      <span>Profil</span>
+      <i id="pastille-profil" class="pastille" hidden></i>
+    </a>
+  </nav>
+
+  <script src="config.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

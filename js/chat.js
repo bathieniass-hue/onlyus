@@ -130,12 +130,26 @@ function cochesEnvoi(lu) {
   return svg;
 }
 
+// Envoi en cours : petite horloge dans un carré arrondi (sur la même ligne que l'heure).
+function iconeHorloge() {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 14 14");
+  svg.setAttribute("class", "horloge");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Envoi en cours");
+  const rect = document.createElementNS(SVG, "rect");
+  for (const [k, v] of Object.entries({ x: 1, y: 1, width: 12, height: 12, rx: 3.6 })) rect.setAttribute(k, v);
+  const aig = document.createElementNS(SVG, "path");
+  aig.setAttribute("d", "M7 4.1v3.1l2.1 1.2");
+  svg.append(rect, aig);
+  return svg;
+}
+
 function elementMessage(m) {
   const moi = m.sender_id === state.me.id;
   let info = heure(m.created_at);
-  if (m.statut === "envoi") info += " · Envoi…";
   if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
-  const coches = moi && m.statut === "ok" ? [" ", cochesEnvoi(m.lu)] : [];
+  const coches = moi && m.statut === "ok" ? [cochesEnvoi(m.lu)] : moi && m.statut === "envoi" ? [iconeHorloge()] : [];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}`, "data-id": m.id },
     el("div", { class: "bulle" }, el("p", { text: m.body }), el("small", {}, info, ...coches)));
   if (m.statut === "echec") {

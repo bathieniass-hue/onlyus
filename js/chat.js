@@ -3,10 +3,15 @@
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour, initiale } from "./ui.js";
+import { lireReglage, marquerLu, lireConfirmations } from "./receipts.js";
 
 const PAGE = 40;
 const COLONNES = "id, sender_id, body, created_at";
-const msgs = new Map(); // id -> { id, sender_id, body, created_at, statut: 'envoi'|'ok'|'echec' }
+const msgs = new Map(); // id -> { id, sender_id, body, created_at, statut: 'envoi'|'ok'|'echec', lu: boolean }
+let reglageActif = true;   // MES confirmations de lecture (la base applique le réglage ; ici : affichage seulement)
+let dernierMarque = null;  // dernier message de l'autre déjà signalé comme vu
+let marquageEnCours = false, marquageRelance = false;
+let minuteurLectures = null;
 const ecouteurs = { change: new Set(), entrant: new Set() };
 let ui = {};
 let canal = null;
@@ -27,9 +32,10 @@ export function dernierMessage() {
 
 // Fusionne une ligne serveur ; renvoie true si le message était inconnu.
 function fusionner(row) {
-  const inconnu = !msgs.has(row.id);
-  msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: row.body, created_at: row.created_at, statut: "ok" });
-  return inconnu;
+  const prec = msgs.get(row.id);
+  msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: row.body, created_at: row.created_at, statut: "ok",
+    lu: prec ? prec.lu : false });
+  return !prec;
 }
 
 function signalerEntrants(rows) {
@@ -89,8 +95,14 @@ export function init(racine) {
     envoyer(texte);
   });
 
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && rattraper());
-  window.addEventListener("online", rattraper);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { rattraper(); verifierLecture(); } });
+  window.addEventListener("online", () => { rattraper(); verifierLecture(); });
+  let attenteDefil = null;
+  ui.fil.addEventListener("scroll", () => {
+    if (attenteDefil) return;
+    attenteDefil = setTimeout(() => { attenteDefil = null; verifierLecture(); }, 250);
+  }, { passive: true });
+  window.addEventListener("resize", () => verifierLecture());
 }
 
 function majEntete() {
@@ -104,13 +116,28 @@ function statutConnexion(ok) {
   ui.statut.textContent = ok ? "Synchronisé" : "Reconnexion…";
 }
 
+const SVG = "http://www.w3.org/2000/svg";
+// Une coche = Envoyé (gris) ; deux coches = Lu (bleu). Jamais la couleur seule : le nombre de coches et le libellé accessible changent aussi.
+function cochesEnvoi(lu) {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 0 20 12");
+  svg.setAttribute("class", lu ? "coches lu" : "coches envoye");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", lu ? "Lu" : "Envoyé");
+  const trace = (d) => { const p = document.createElementNS(SVG, "path"); p.setAttribute("d", d); svg.append(p); };
+  trace("M1.5 6.5 4.8 9.8 11 2.2");
+  if (lu) trace("M8.2 6.5 11.5 9.8 17.7 2.2");
+  return svg;
+}
+
 function elementMessage(m) {
   const moi = m.sender_id === state.me.id;
   let info = heure(m.created_at);
   if (m.statut === "envoi") info += " · Envoi…";
   if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
-  const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}` },
-    el("div", { class: "bulle" }, el("p", { text: m.body }), el("small", { text: info })));
+  const coches = moi && m.statut === "ok" ? [" ", cochesEnvoi(m.lu)] : [];
+  const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}`, "data-id": m.id },
+    el("div", { class: "bulle" }, el("p", { text: m.body }), el("small", {}, info, ...coches)));
   if (m.statut === "echec") {
     li.setAttribute("role", "button");
     li.tabIndex = 0;
@@ -141,11 +168,75 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
 
   if (conserverPosition) fil.scrollTop = ancienTop + (fil.scrollHeight - ancienneHauteur);
   else if (versBas || proche) fil.scrollTop = fil.scrollHeight;
+  verifierLecture();
+}
+
+// ---------- Lecture : « Lu » seulement si la discussion est ouverte, l'écran visible et le message affiché ----------
+const discussionOuverte = () => Boolean(ui.fil) && !ui.fil.closest(".vue").hidden && document.visibilityState === "visible";
+
+// Dernier message de l'AUTRE dont le bas est réellement visible dans la zone de discussion.
+function dernierEntrantVisible() {
+  const zone = ui.fil.getBoundingClientRect();
+  if (zone.height < 40) return null; // zone non affichée
+  let trouve = null;
+  for (const li of ui.liste.querySelectorAll("li.msg.autre")) {
+    const b = li.getBoundingClientRect();
+    if (b.top >= zone.bottom) break;
+    if (b.bottom <= zone.bottom + 1 && b.bottom >= zone.top + 8) trouve = li.dataset.id;
+  }
+  return trouve ? msgs.get(trouve) || null : null;
+}
+
+const apres = (a, b) => ms(a) > ms(b) || (ms(a) === ms(b) && a.id > b.id);
+
+async function verifierLecture() {
+  if (!demarre || !state.me || !discussionOuverte()) return;
+  if (marquageEnCours) { marquageRelance = true; return; }
+  const m = dernierEntrantVisible();
+  if (!m || m.statut !== "ok" || m.sender_id === state.me.id) return;
+  if (dernierMarque && !apres(m, dernierMarque)) return;
+  marquageEnCours = true;
+  try {
+    const r = await marquerLu(m.id);
+    // ok = transmis ; disabled = rien transmis (réglage coupé) : dans les deux cas on ne redemande pas
+    if (r === "ok" || r === "disabled") dernierMarque = m;
+  } catch { /* hors ligne ou session refusée : on réessaiera au prochain événement */ }
+  marquageEnCours = false;
+  if (marquageRelance) { marquageRelance = false; verifierLecture(); }
+}
+
+// ---------- Confirmations reçues pour MES messages ----------
+const mesNonLus = () => [...msgs.values()].filter((m) => m.sender_id === state.me.id && m.statut === "ok" && !m.lu);
+
+async function chargerLectures() {
+  if (!demarre || !state.me || !reglageActif) return;
+  const ids = mesNonLus().map((m) => m.id);
+  if (!ids.length) return;
+  try {
+    const lus = await lireConfirmations(ids);
+    let change = false;
+    for (const l of lus) change = appliquerLecture(l.message_id) || change;
+    if (change) rendre();
+  } catch { /* on réessaiera */ }
+}
+
+function appliquerLecture(idMessage) {
+  const m = msgs.get(idMessage);
+  if (!m || m.sender_id !== state.me.id || m.lu) return false;
+  m.lu = true;
+  return true;
+}
+
+// Appelé par le Profil quand le réglage change : la base masque / réaffiche les confirmations reçues.
+export function reglageChange(actif) {
+  reglageActif = actif;
+  if (!actif) { for (const m of msgs.values()) m.lu = false; if (ui.liste) rendre(); }
+  else { chargerLectures(); verifierLecture(); }
 }
 
 export function show() {
   rendre();
-  requestAnimationFrame(() => { ui.fil.scrollTop = ui.fil.scrollHeight; });
+  requestAnimationFrame(() => { ui.fil.scrollTop = ui.fil.scrollHeight; verifierLecture(); });
 }
 
 // ---------- Données ----------
@@ -170,6 +261,7 @@ async function chargerAnciens() {
   data.forEach(fusionner);
   plusAnciens = data.length === PAGE;
   rendre({ conserverPosition: true });
+  chargerLectures();
 }
 
 // Récupère ce qui a pu être manqué (écran verrouillé, coupure réseau…)
@@ -184,6 +276,7 @@ async function rattraper() {
     if (error) throw error;
     const nouveaux = data.filter(fusionner);
     if (nouveaux.length) { rendre(); notifier(); signalerEntrants(nouveaux); }
+    chargerLectures();
   } catch { /* hors ligne : on réessaiera au prochain événement */ }
 }
 
@@ -191,8 +284,10 @@ export async function start() {
   if (demarre) return;
   demarre = true;
   statutConnexion(false);
+  try { reglageActif = await lireReglage(); } catch { reglageActif = true; }
   try { await chargerRecents(); }
   catch (e) { toast(traduireErreur(e), "erreur"); }
+  chargerLectures();
 
   canal = sb.channel("onlyus-messages")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (p) => {
@@ -201,14 +296,24 @@ export async function start() {
       notifier();
       if (nouveau) signalerEntrants([p.new]);
     })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, (p) => {
+      // La base ne diffuse que ce que je suis autorisé à voir ; je ne retiens que mes propres messages.
+      if (reglageActif && appliquerLecture(p.new.message_id)) rendre();
+    })
     .subscribe((statut) => {
       statutConnexion(statut === "SUBSCRIBED");
       if (statut === "SUBSCRIBED") rattraper();
     });
+
+  // Filet de sécurité (iPhone : l'app suspendue peut manquer des événements temps réel)
+  clearInterval(minuteurLectures);
+  minuteurLectures = setInterval(() => { if (document.visibilityState === "visible") chargerLectures(); }, 20000);
 }
 
 export function stop() {
   demarre = false;
+  clearInterval(minuteurLectures); minuteurLectures = null;
+  dernierMarque = null; marquageEnCours = false; marquageRelance = false; reglageActif = true;
   if (canal) { sb.removeChannel(canal); canal = null; }
   msgs.clear();
   plusAnciens = true;

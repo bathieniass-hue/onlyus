@@ -4,9 +4,14 @@ import { state } from "./state.js";
 import { chargerProfils } from "./profiles.js";
 import { listerAppareils, approuver, revoquer, estCetAppareil } from "./devices.js";
 import { el, toast, bloquer, traduireErreur, dateCourte, initiale, VERSION } from "./ui.js";
+import { lireReglage, ecrireReglage } from "./receipts.js";
+import * as chat from "./chat.js";
 
 let racine;
 let zoneAppareils;
+let reglage = null;      // confirmations de lecture : null = inconnu, true/false = valeur enregistrée dans Supabase
+let sauvegarde = false;  // enregistrement en cours
+let champReglage, texteReglage;
 
 export function init(r) {
   racine = r;
@@ -17,6 +22,7 @@ export async function show() {
   try { await chargerProfils(); } catch { /* garde l'état courant */ }
   rendre();
   chargerAppareils();
+  chargerReglage();
 }
 
 const LIBELLES = { approved: "Autorisé", pending: "En attente", revoked: "Révoqué" };
@@ -33,6 +39,7 @@ function rendre() {
     el("button", { class: "btn btn-principal", type: "submit", text: "Enregistrer" }));
 
   zoneAppareils = el("ul", { class: "liste" }, el("li", { class: "discret", text: "Chargement…" }));
+  const carteConfidentialite = construireConfidentialite();
 
   racine.replaceChildren(
     el("div", { class: "page" },
@@ -42,6 +49,7 @@ function rendre() {
           el("div", {}, el("strong", { text: me.display_name }),
             el("span", { class: "discret", text: state.user.email + (me.role === "owner" ? " · propriétaire" : "") }))),
         form),
+      carteConfidentialite,
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),
         el("p", { class: "discret", text:
@@ -61,6 +69,49 @@ function rendre() {
         el("p", { class: "discret", text: `OnlyUs v${VERSION}` }))));
 }
 
+// ---------- Confidentialité : confirmations de lecture ----------
+function construireConfidentialite() {
+  champReglage = el("input", { type: "checkbox", role: "switch", id: "reglage-lu", class: "interrupteur", onchange: basculerReglage });
+  texteReglage = el("small", { class: "discret" });
+  majReglage();
+  return el("article", { class: "carte" },
+    el("h2", { text: "Confidentialité" }),
+    el("label", { class: "reglage", for: "reglage-lu" },
+      el("span", { class: "reglage-texte" }, el("strong", { text: "Confirmations de lecture" }), texteReglage),
+      champReglage));
+}
+
+function majReglage() {
+  if (!champReglage) return;
+  champReglage.checked = reglage !== false;
+  champReglage.disabled = reglage === null || sauvegarde;
+  texteReglage.textContent =
+    reglage === null ? "Chargement…"
+    : reglage
+      ? "Activées : votre moitié voit quand vous avez lu ses messages, et vous voyez quand elle a lu les vôtres."
+      : "Désactivées : vos nouvelles confirmations ne sont plus transmises, et vous ne voyez plus celles de votre moitié. Aucun message n'est supprimé.";
+}
+
+async function chargerReglage() {
+  try { reglage = await lireReglage(); } catch { reglage = null; texteReglage.textContent = "Réglage indisponible pour le moment."; return; }
+  majReglage();
+}
+
+async function basculerReglage(e) {
+  const voulu = e.target.checked;
+  sauvegarde = true;
+  majReglage();
+  try {
+    reglage = await ecrireReglage(voulu);       // la base fait foi (conservé après reconnexion)
+    chat.reglageChange(reglage);
+    toast(reglage ? "Confirmations de lecture activées." : "Confirmations de lecture désactivées.", "succes");
+  } catch (err) {
+    toast(traduireErreur(err), "erreur");
+  }
+  sauvegarde = false;
+  majReglage();
+}
+
 async function enregistrer(e) {
   e.preventDefault();
   const f = e.target;
@@ -75,6 +126,7 @@ async function enregistrer(e) {
   try { await chargerProfils(); } catch { /* ignore */ }
   rendre();
   chargerAppareils();
+  chargerReglage();
   toast("Profil mis à jour.", "succes");
 }
 

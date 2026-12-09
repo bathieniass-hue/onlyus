@@ -120,13 +120,14 @@ const SVG = "http://www.w3.org/2000/svg";
 // Une coche = Envoyé (gris) ; deux coches = Lu (bleu). Jamais la couleur seule : le nombre de coches et le libellé accessible changent aussi.
 function cochesEnvoi(lu) {
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 20 12");
+  svg.setAttribute("viewBox", lu ? "0.8 1.5 13.2 8" : "0.8 1.5 9.4 8");
   svg.setAttribute("class", lu ? "coches lu" : "coches envoye");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", lu ? "Lu" : "Envoyé");
   const trace = (d) => { const p = document.createElementNS(SVG, "path"); p.setAttribute("d", d); svg.append(p); };
-  trace("M1.5 6.5 4.8 9.8 11 2.2");
-  if (lu) trace("M8.2 6.5 11.5 9.8 17.7 2.2");
+  // Gabarit proche de la référence : traits épais, bouts ronds ; la 2e coche a un bras gauche COURT pour ne pas toucher la 1re.
+  trace("M1.55 6.55 3.65 8.6 9.3 2.25");
+  if (lu) trace("M7 7.85 7.85 8.65 13.25 2.25");
   return svg;
 }
 

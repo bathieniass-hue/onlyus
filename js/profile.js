@@ -3,7 +3,10 @@ import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { chargerProfils } from "./profiles.js";
 import { listerAppareils, approuver, revoquer, estCetAppareil } from "./devices.js";
-import { el, toast, bloquer, traduireErreur, dateCourte, initiale, VERSION } from "./ui.js";
+import { el, toast, bloquer, traduireErreur, dateCourte, VERSION } from "./ui.js";
+import { creerAvatar, appliquerAvatar } from "./avatar.js";
+import { preparerPhoto } from "./avatar-image.js";
+import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
 import { lireReglage, ecrireReglage } from "./receipts.js";
 import * as chat from "./chat.js";
 
@@ -12,6 +15,10 @@ let zoneAppareils;
 let reglage = null;      // confirmations de lecture : null = inconnu, true/false = valeur enregistrée dans Supabase
 let sauvegarde = false;  // enregistrement en cours
 let champReglage, texteReglage;
+let avatarMoi = null;     // pastille ronde en haut de la carte
+let zonePhoto = null;     // boutons / aperçu de la photo de profil
+let apercu = null;        // photo préparée (réduite, carrée) en attente de validation : { blob, url, taille }
+let envoi = false;        // envoi ou suppression en cours
 
 export function init(r) {
   racine = r;
@@ -38,6 +45,10 @@ function rendre() {
       el("input", { name: "status_text", type: "text", maxlength: "80", value: me.status_text || "", placeholder: "Ex. : en route pour le travail" })),
     el("button", { class: "btn btn-principal", type: "submit", text: "Enregistrer" }));
 
+  avatarMoi = creerAvatar(me, "moyen");
+  zonePhoto = el("div", { class: "photo-bloc" });
+  majPhoto();
+
   zoneAppareils = el("ul", { class: "liste" }, el("li", { class: "discret", text: "Chargement…" }));
   const carteConfidentialite = construireConfidentialite();
 
@@ -45,9 +56,10 @@ function rendre() {
     el("div", { class: "page" },
       el("article", { class: "carte" },
         el("div", { class: "ligne" },
-          el("div", { class: "avatar", text: initiale(me.display_name) }),
+          avatarMoi,
           el("div", {}, el("strong", { text: me.display_name }),
             el("span", { class: "discret", text: state.user.email + (me.role === "owner" ? " · propriétaire" : "") }))),
+        zonePhoto,
         form),
       carteConfidentialite,
       el("article", { class: "carte" },
@@ -67,6 +79,91 @@ function rendre() {
       el("article", { class: "carte" },
         el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: () => sb.auth.signOut({ scope: "local" }) }),
         el("p", { class: "discret", text: `OnlyUs v${VERSION}` }))));
+}
+
+// ---------- Photo de profil ----------
+function libererApercu() {
+  if (apercu) URL.revokeObjectURL(apercu.url);
+  apercu = null;
+}
+
+// Redessine la zone photo selon l'état : aperçu en attente, envoi en cours, ou simples boutons.
+function majPhoto() {
+  if (!zonePhoto || !state.me) return;
+  appliquerAvatar(avatarMoi, state.me);
+  const aPhoto = Boolean(state.me.avatar_path);
+  const champ = el("input", { type: "file", id: "champ-photo", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: choisirFichier });
+
+  if (apercu) {
+    zonePhoto.replaceChildren(...[
+      el("div", { class: "photo-apercu" },
+        el("img", { src: apercu.url, alt: "Aperçu de votre nouvelle photo de profil", class: "photo-ronde" }),
+        el("p", { class: "discret", text: envoi ? "Envoi en cours…" : "Aperçu : voici votre nouvelle photo. Elle sera visible par votre moitié." })),
+      envoi ? el("div", { class: "photo-attente", role: "status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("span", { class: "discret", text: "Envoi en cours…" })) : null,
+      el("div", { class: "actions" },
+        el("button", { class: "btn btn-principal btn-petit", type: "button", id: "btn-photo-valider", text: "Enregistrer la photo", disabled: envoi, onclick: validerApercu }),
+        el("button", { class: "btn btn-secondaire btn-petit", type: "button", id: "btn-photo-annuler", text: "Annuler", disabled: envoi, onclick: annulerApercu })),
+      champ].filter(Boolean));
+    return;
+  }
+  zonePhoto.replaceChildren(...[
+    envoi ? el("div", { class: "photo-attente", role: "status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("span", { class: "discret", text: "Suppression en cours…" })) : null,
+    el("div", { class: "actions" },
+      el("button", { class: "btn btn-secondaire btn-petit", type: "button", id: "btn-photo-choisir", disabled: envoi,
+        text: aPhoto ? "Changer la photo" : "Ajouter une photo", onclick: () => champ.click() }),
+      aPhoto ? el("button", { class: "btn btn-danger btn-petit", type: "button", id: "btn-photo-supprimer", disabled: envoi, text: "Supprimer la photo", onclick: retirerPhoto }) : null),
+    champ].filter(Boolean));
+}
+
+async function choisirFichier(e) {
+  const fichier = e.target.files && e.target.files[0];
+  e.target.value = "";                         // permet de rechoisir le même fichier
+  if (!fichier || envoi) return;
+  try {
+    const prete = await preparerPhoto(fichier);   // vérifications + recadrage + compression, sur le téléphone
+    libererApercu();
+    apercu = prete;
+  } catch (err) {
+    toast(traduireErreur(err), "erreur");
+  }
+  majPhoto();
+}
+
+function annulerApercu() {
+  if (envoi) return;
+  libererApercu();
+  majPhoto();
+}
+
+async function validerApercu() {
+  if (!apercu || envoi) return;
+  envoi = true; majPhoto();
+  let ok = false;
+  try {
+    await envoyerPhoto(apercu.blob);
+    await chargerProfils();                    // la base fait foi : on relit avatar_path
+    libererApercu();
+    ok = true;
+  } catch (err) {
+    toast(traduireErreur(err), "erreur");      // l'aperçu est conservé pour réessayer
+  }
+  envoi = false; majPhoto();
+  if (ok) toast("Photo de profil mise à jour.", "succes");
+}
+
+async function retirerPhoto() {
+  if (envoi || !confirm("Supprimer votre photo de profil ? Vous reviendrez à l'initiale de votre prénom.")) return;
+  envoi = true; majPhoto();
+  let ok = false;
+  try {
+    await supprimerPhoto();
+    await chargerProfils();
+    ok = true;
+  } catch (err) {
+    toast(traduireErreur(err), "erreur");
+  }
+  envoi = false; majPhoto();
+  if (ok) toast("Photo de profil supprimée.", "succes");
 }
 
 // ---------- Confidentialité : confirmations de lecture ----------

@@ -12,6 +12,7 @@ import * as home from "./home.js";
 import * as chat from "./chat.js";
 import * as profil from "./profile.js";
 import { initPWA } from "./pwa.js";
+import { viderPhotos } from "./avatar.js";
 
 initPWA();
 
@@ -139,6 +140,7 @@ function route() {
 
 function sortir() {
   arreterApp();
+  viderPhotos();
   verification.arreter();
   reinitialiser();
   $("#pastille-chat").hidden = true;

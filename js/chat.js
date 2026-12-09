@@ -2,7 +2,9 @@
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
-import { el, toast, traduireErreur, heure, jour, initiale } from "./ui.js";
+import { el, toast, traduireErreur, heure, jour } from "./ui.js";
+import { appliquerAvatar } from "./avatar.js";
+import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations } from "./receipts.js";
 
 const PAGE = 40;
@@ -106,9 +108,8 @@ export function init(racine) {
 }
 
 function majEntete() {
-  const nom = state.partner ? state.partner.display_name : "Votre moitié";
-  ui.nom.textContent = nom;
-  ui.avatar.textContent = initiale(nom);
+  ui.nom.textContent = state.partner ? state.partner.display_name : "Votre moitié";
+  appliquerAvatar(ui.avatar, state.partner || { display_name: "Votre moitié", avatar_path: null });
 }
 
 function statutConnexion(ok) {
@@ -251,6 +252,8 @@ export function reglageChange(actif) {
 
 export function show() {
   rendre();
+  // La photo de l'autre a pu changer depuis la dernière visite (les profils ne sont pas diffusés en temps réel).
+  chargerProfils().then(majEntete).catch(() => { /* on garde l'affichage actuel */ });
   requestAnimationFrame(() => { ui.fil.scrollTop = ui.fil.scrollHeight; verifierLecture(); });
 }
 

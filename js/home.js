@@ -2,7 +2,8 @@
 import { state } from "./state.js";
 import { chargerProfils } from "./profiles.js";
 import { dernierMessage, onChange } from "./chat.js";
-import { el, dateCourte, initiale } from "./ui.js";
+import { el, dateCourte } from "./ui.js";
+import { creerAvatar } from "./avatar.js";
 
 let racine;
 
@@ -31,7 +32,7 @@ function rendre() {
     el("p", { class: "etiquette", text: "Votre moitié" }),
     p
       ? el("div", { class: "ligne" },
-          el("div", { class: "avatar", text: initiale(p.display_name) }),
+          creerAvatar(p),
           el("div", {}, el("strong", { text: p.display_name }),
             el("span", { class: "discret", text: p.status_text || "Pas de statut pour le moment" })))
       : el("p", { class: "discret", text: "Le second compte n'a pas encore été créé." }));

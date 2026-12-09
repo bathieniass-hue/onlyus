@@ -1,8 +1,8 @@
-// OnlyUs : service worker (V0.2.0)
+// OnlyUs : service worker (V0.3.0)
 // Rôle : permettre l'installation et ouvrir l'INTERFACE hors ligne.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
 // Changez VERSION à chaque mise à jour du site pour forcer le rafraîchissement.
-const VERSION = "onlyus-v0.2.1";
+const VERSION = "onlyus-v0.3.0";
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const COQUILLE = [
   "./",
@@ -23,6 +23,9 @@ const COQUILLE = [
   "js/profile.js",
   "js/pwa.js",
   "js/receipts.js",
+  "js/avatar.js",
+  "js/avatar-api.js",
+  "js/avatar-image.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
   SUPABASE_ESM,

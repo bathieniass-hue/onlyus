@@ -13,6 +13,7 @@ import * as chat from "./chat.js";
 import * as profil from "./profile.js";
 import { initPWA } from "./pwa.js";
 import { viderPhotos } from "./avatar.js";
+import * as notif from "./notifications.js";
 
 initPWA();
 
@@ -26,7 +27,7 @@ let dernierControle = 0;
 let minuteurDemandes = null;
 
 // Déconnexion de CET appareil uniquement (le défaut « global » couperait aussi l'autre appareil).
-const deconnecter = () => sb.auth.signOut({ scope: "local" });
+const deconnecter = async () => { await notif.retirerAvantDeconnexion(); return sb.auth.signOut({ scope: "local" }); };
 
 if (cleRefusee) {
   afficherEcran("config");
@@ -54,7 +55,12 @@ function demarrer() {
   });
   $("#btn-erreur-quitter").addEventListener("click", deconnecter);
   window.addEventListener("hashchange", route);
-  chat.onIncoming(() => { if (vueCourante !== "discussion") $("#pastille-chat").hidden = false; });
+  chat.onIncoming((msg) => {
+    if (vueCourante !== "discussion") $("#pastille-chat").hidden = false;
+    notif.messageEntrant(msg, vueCourante === "discussion");
+  });
+  notif.ecouterOuverture(() => { location.hash = "#/discussion"; });
+  notif.initVisibilite();
   document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); });
 
   sb.auth.onAuthStateChange((evenement, session) => {
@@ -110,6 +116,7 @@ function ouvrirApp(user) {
     appInitialisee = true;
   }
   chat.start();
+  notif.synchroniser();          // met à jour le mode et l'abonnement Push (jamais de demande d'autorisation ici)
   afficherEcran("app");
   route();
   verifierDemandes(true);

@@ -9,6 +9,8 @@ import { preparerPhoto } from "./avatar-image.js";
 import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
 import { lireReglage, ecrireReglage } from "./receipts.js";
 import * as chat from "./chat.js";
+import { creerCarteNotifications } from "./notifications-ui.js";
+import { retirerAvantDeconnexion } from "./notifications.js";
 
 let racine;
 let zoneAppareils;
@@ -19,6 +21,7 @@ let avatarMoi = null;     // pastille ronde en haut de la carte
 let zonePhoto = null;     // boutons / aperçu de la photo de profil
 let apercu = null;        // photo préparée (réduite, carrée) en attente de validation : { blob, url, taille }
 let envoi = false;        // envoi ou suppression en cours
+let carteNotif = null;    // section « Notifications » (V0.4)
 
 export function init(r) {
   racine = r;
@@ -30,6 +33,7 @@ export async function show() {
   rendre();
   chargerAppareils();
   chargerReglage();
+  if (carteNotif) carteNotif.actualiser();
 }
 
 const LIBELLES = { approved: "Autorisé", pending: "En attente", revoked: "Révoqué" };
@@ -51,6 +55,7 @@ function rendre() {
 
   zoneAppareils = el("ul", { class: "liste" }, el("li", { class: "discret", text: "Chargement…" }));
   const carteConfidentialite = construireConfidentialite();
+  carteNotif = creerCarteNotifications();
 
   racine.replaceChildren(
     el("div", { class: "page" },
@@ -62,6 +67,7 @@ function rendre() {
         zonePhoto,
         form),
       carteConfidentialite,
+      carteNotif.carte,
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),
         el("p", { class: "discret", text:
@@ -77,7 +83,7 @@ function rendre() {
           "Chiffrement de bout en bout : NON activé. Les messages sont protégés pendant le transport (HTTPS) et réservés aux deux comptes, " +
           "mais le service d'hébergement technique peut techniquement les lire." })),
       el("article", { class: "carte" },
-        el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: () => sb.auth.signOut({ scope: "local" }) }),
+        el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => { await retirerAvantDeconnexion(); sb.auth.signOut({ scope: "local" }); } }),
         el("p", { class: "discret", text: `OnlyUs v${VERSION}` }))));
 }
 
@@ -224,6 +230,7 @@ async function enregistrer(e) {
   rendre();
   chargerAppareils();
   chargerReglage();
+  if (carteNotif) carteNotif.actualiser();
   toast("Profil mis à jour.", "succes");
 }
 

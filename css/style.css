@@ -200,3 +200,31 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .interrupteur:disabled { opacity: .55; cursor: wait; }
 .interrupteur:focus-visible { outline: 2px solid var(--c500); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .interrupteur, .interrupteur::before { transition: none; } }
+
+/* --- Notifications (V0.4) --- */
+.notif-etat { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.notif-sous-titre { font-size: 1rem; color: var(--c900); margin-top: 18px; margin-bottom: 8px; }
+.badge.ok { background: #dcfce7; color: var(--succes); }
+.choix-liste { display: flex; flex-direction: column; gap: 8px; }
+.choix {
+  display: flex; flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px 14px; font-weight: 400; cursor: pointer;
+  border: 1px solid var(--bordure); border-radius: 12px; background: #fff;
+}
+.choix:has(input:checked) { border-color: var(--c500); background: var(--c50); }
+.choix input[type="radio"] { flex: none; width: 20px; min-width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; padding: 0; border: 0; background: none; accent-color: var(--c600); }
+.choix-texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.choix-texte strong { color: var(--c900); }
+.notif-son { display: flex; align-items: center; gap: 10px; }
+.notif-son select {
+  flex: 1; min-width: 0; padding: 10px 12px; font: inherit; color: var(--texte);
+  border: 1px solid var(--bordure); border-radius: 12px; background: #fff;
+}
+.notif-son select:focus-visible { outline: 2px solid var(--c500); outline-offset: 1px; }
+.alerte-appli {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 60; text-align: left; cursor: pointer;
+  top: calc(env(safe-area-inset-top) + 64px); width: calc(100% - 32px); max-width: 520px;
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: 14px; font: inherit;
+  background: var(--c600); color: #fff; border: 0; box-shadow: var(--ombre);
+}
+.alerte-appli strong { font-size: .95rem; }
+.alerte-appli span { font-size: .9rem; opacity: .95; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

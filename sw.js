@@ -1,8 +1,8 @@
-// OnlyUs : service worker (V0.3.0)
+// OnlyUs : service worker (V0.4.0)
 // Rôle : permettre l'installation et ouvrir l'INTERFACE hors ligne.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
 // Changez VERSION à chaque mise à jour du site pour forcer le rafraîchissement.
-const VERSION = "onlyus-v0.3.0";
+const VERSION = "onlyus-v0.4.0";
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const COQUILLE = [
   "./",
@@ -26,6 +26,9 @@ const COQUILLE = [
   "js/avatar.js",
   "js/avatar-api.js",
   "js/avatar-image.js",
+  "js/notifications.js",
+  "js/notifications-ui.js",
+  "js/sounds.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
   SUPABASE_ESM,
@@ -78,4 +81,45 @@ self.addEventListener("fetch", (e) => {
         )
       )
   );
+});
+
+// ---------- Notifications Web Push (V0.4) ----------
+// Le contenu (complet ou discret) est décidé et chiffré par le SERVEUR : ici on affiche seulement ce qui est reçu.
+// Aucune donnée n'est mise en cache et rien n'est journalisé.
+const ICONE = "icons/icon-192.png";
+
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
+  const titre = typeof d.t === "string" && d.t ? d.t.slice(0, 60) : "OnlyUs";
+  const corps = typeof d.b === "string" && d.b ? d.b.slice(0, 160) : "Nouveau message";
+  const tag = typeof d.tag === "string" && d.tag ? d.tag.slice(0, 80) : "onlyus";
+
+  e.waitUntil((async () => {
+    // Application ouverte ET visible : le temps réel et l'alerte interne s'en chargent (pas de notification système
+    // inutile, pas de doublon). Le message de test s'affiche toujours.
+    const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const visible = fenetres.some((c) => c.visibilityState === "visible");
+    if (visible && d.test !== true) return;
+    await self.registration.showNotification(titre, {
+      body: corps, tag, icon: ICONE, badge: ICONE, lang: "fr",
+      data: { url: "#/discussion" },
+    });
+  })());
+});
+
+// Toucher la notification : ouvrir (ou ramener au premier plan) OnlyUs sur la discussion.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const c of fenetres) {
+      if (c.url.startsWith(self.registration.scope)) {
+        try { await c.focus(); } catch { /* ignoré */ }
+        c.postMessage({ type: "open-chat" });
+        return;
+      }
+    }
+    await self.clients.openWindow(self.registration.scope + "#/discussion");
+  })());
 });

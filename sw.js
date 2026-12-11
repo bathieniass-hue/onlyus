@@ -1,8 +1,9 @@
-// OnlyUs : service worker (V0.5.0)
+// OnlyUs : service worker (V0.6.0)
 // Rôle : permettre l'installation et ouvrir l'INTERFACE hors ligne.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
 // Changez VERSION à chaque mise à jour du site pour forcer le rafraîchissement.
-const VERSION = "onlyus-v0.5.0";
+const VERSION = "onlyus-v0.6.0";
+const DELAI_RESEAU_MS = 4000;   // V0.6 : réseau trop lent -> copie locale tout de suite (elle sera mise à jour en arrière-plan)
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const COQUILLE = [
@@ -32,6 +33,7 @@ const COQUILLE = [
   "js/sounds.js",
   "js/presence.js",
   "js/notif-photo.js",
+  "js/local-db.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
   SUPABASE_ESM,
@@ -67,23 +69,29 @@ self.addEventListener("fetch", (e) => {
   const cdn = url.hostname === "cdn.jsdelivr.net";
   if (!memeOrigine && !cdn) return;
 
-  // Réseau d'abord (toujours à jour), cache en secours (hors ligne)
+  // Réseau d'abord (toujours à jour), cache en secours (hors ligne). V0.6 : si le réseau ne répond pas en 4 s
+  // (réseau très faible), la copie locale est servie ; la réponse du réseau, si elle arrive, met le cache à jour.
   const requete = memeOrigine ? new Request(req, { cache: "no-cache" }) : req;
-  e.respondWith(
-    fetch(requete)
-      .then((rep) => {
-        if (rep.ok) {
-          const copie = rep.clone();
-          caches.open(VERSION).then((c) => c.put(req, copie));
-        }
-        return rep;
-      })
-      .catch(() =>
-        caches.match(req).then(
-          (r) => r || (req.mode === "navigate" ? caches.match("index.html") : Response.error())
-        )
-      )
+  const reseau = fetch(requete).then((rep) => {
+    if (rep.ok) {
+      const copie = rep.clone();
+      e.waitUntil(caches.open(VERSION).then((c) => c.put(req, copie)).catch(() => {}));
+    }
+    return rep;
+  });
+  reseau.catch(() => {});
+  const secours = () => caches.match(req, { ignoreSearch: req.mode === "navigate" }).then(
+    (r) => r || (req.mode === "navigate" ? caches.match("index.html") : null)
   );
+  e.respondWith((async () => {
+    try {
+      const rapide = await Promise.race([reseau, new Promise((ok) => setTimeout(ok, DELAI_RESEAU_MS, null))]);
+      if (rapide) return rapide;
+      return (await secours()) || (await reseau);
+    } catch {
+      return (await secours()) || Response.error();
+    }
+  })());
 });
 
 // ---------- Notifications Web Push (V0.4) ----------

@@ -4,7 +4,8 @@
 import { sb, configOk, cleRefusee } from "./supabase.js";
 import { $, afficherEcran, toast, traduireErreur } from "./ui.js";
 import { state, reinitialiser } from "./state.js";
-import { chargerProfils } from "./profiles.js";
+import { chargerProfils, chargerProfilsLocaux } from "./profiles.js";
+import * as local from "./local-db.js";
 import { enregistrerSession, statutSession, signalerPresence, listerAppareils } from "./devices.js";
 import * as auth from "./auth.js";
 import * as verification from "./verification.js";
@@ -27,6 +28,11 @@ let recuperation = /type=recovery/.test(location.hash); // lien « mot de passe 
 let appInitialisee = false;
 let dernierControle = 0;
 let minuteurDemandes = null;
+let horsLigne = false;     // V0.6 : application ouverte sur les données de l'appareil, en attendant le réseau
+
+// V0.6 : erreur de réseau (aucune réponse du serveur), à distinguer d'un refus du serveur.
+const estReseau = (e) => !navigator.onLine || (Boolean(e) && !e.code && /Failed to fetch|NetworkError|Load failed|fetch|réseau|connexion/i.test(e.message || String(e)));
+const marquerAutorise = (user) => local.ecrireMeta("autorisation", { compte: user.id, le: Date.now() });
 
 // Déconnexion de CET appareil uniquement (le défaut « global » couperait aussi l'autre appareil).
 const deconnecter = async () => {
@@ -74,7 +80,8 @@ function demarrer() {
   });
   chat.onConnexion(() => presence.evaluer());
   notif.onChange(photoNotif);
-  document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); });
+  document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); reprendreEnLigne(); });
+  window.addEventListener("online", reprendreEnLigne);
 
   sb.auth.onAuthStateChange((evenement, session) => {
     if (evenement === "PASSWORD_RECOVERY") { recuperation = true; return afficherEcran("nouveau-mdp"); }
@@ -94,10 +101,11 @@ async function entrer(user, forcer = false) {
   try {
     afficherEcran("chargement");
     state.user = user;
+    await local.ouvrir(user.id);   // V0.6 : base locale de CE compte (sans effet si indisponible)
     // 1. Lier la session à cet appareil (la base applique la limite de 2 appareils)
     const reg = await enregistrerSession();
     state.device = reg;
-    if (reg.status === "revoked") { arreterApp(); return verification.afficherRevoque(); }
+    if (reg.status === "revoked") { arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
     // 2. Code e-mail (obligatoire à chaque nouvelle session)
     if (!reg.email_verified) { arreterApp(); return verification.afficherCode(reg); }
     // 3. Nouvel appareil : approbation depuis un appareil déjà autorisé
@@ -110,8 +118,12 @@ async function entrer(user, forcer = false) {
       return await deconnecter();
     }
     signalerPresence();
+    marquerAutorise(user);
+    horsLigne = false;
     ouvrirApp(user);
   } catch (e) {
+    // V0.6 : pas de réseau, mais cet appareil a été autorisé récemment pour ce compte -> données de l'appareil.
+    if (estReseau(e) && await ouvrirHorsLigne(user)) return;
     arreterApp();
     $("#erreur-texte").textContent = traduireErreur(e);
     afficherEcran("erreur");
@@ -129,6 +141,8 @@ function ouvrirApp(user) {
     appInitialisee = true;
   }
   chat.start();
+  local.demanderPersistance();   // V0.6 : application installée -> données protégées de l'effacement automatique
+  local.surveillerPlace();
   notif.synchroniser();          // met à jour le mode et l'abonnement Push (jamais de demande d'autorisation ici)
   presence.demarrer();
   afficherEcran("app");
@@ -136,6 +150,45 @@ function ouvrirApp(user) {
   verifierDemandes(true);
   clearInterval(minuteurDemandes);
   minuteurDemandes = setInterval(verifierDemandes, 30000);
+}
+
+// Ouverture hors connexion : seulement ce qui est DÉJÀ sur l'appareil, pour un compte dont la session est encore
+// enregistrée et dont l'appareil a été vérifié comme autorisé il y a moins de 30 jours. Aucune donnée nouvelle
+// n'est accessible sans le serveur (RLS) ; la vérification complète est refaite dès que le réseau revient.
+async function ouvrirHorsLigne(user) {
+  try {
+    const a = await local.lireMeta("autorisation");
+    if (!a || a.compte !== user.id || Date.now() - a.le > local.VALIDITE_HORS_LIGNE_MS) return false;
+    const moi = await chargerProfilsLocaux();
+    if (!moi) return false;
+    horsLigne = true;
+    ouvrirApp(user);
+    return true;
+  } catch { return false; }
+}
+
+// Réseau revenu (ou retour au premier plan) après une ouverture hors connexion : vérification complète, sans écran
+// de chargement. Appareil révoqué ou session refusée entre-temps -> on sort, comme à une ouverture normale.
+let repriseEnCours = false;
+async function reprendreEnLigne() {
+  if (!horsLigne || repriseEnCours || entre === null || !navigator.onLine) return;
+  repriseEnCours = true;
+  try {
+    const user = state.user;
+    const reg = await enregistrerSession();
+    state.device = reg;
+    if (reg.status === "revoked") { arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
+    if (!reg.email_verified || reg.status !== "approved") { horsLigne = false; return entrer(user, true); }
+    const moi = await chargerProfils();
+    if (!moi) { horsLigne = false; return entrer(user, true); }
+    horsLigne = false;
+    marquerAutorise(user);
+    signalerPresence();
+    notif.synchroniser();
+    route();
+    verifierDemandes(true);
+  } catch { /* toujours hors ligne : on réessaiera */ }
+  finally { repriseEnCours = false; }
 }
 
 function arreterApp() {
@@ -164,6 +217,7 @@ function route() {
 
 function sortir() {
   arreterApp();
+  local.fermer();   // V0.6 : session terminée -> base locale fermée (effacée seulement si déconnexion volontaire)
   viderPhotos();
   effacerPhotoNotif();
   verification.arreter();
@@ -179,7 +233,7 @@ async function verifierAppareil() {
   dernierControle = Date.now();
   try {
     const s = await statutSession();
-    if (s.status === "revoked") { arreterApp(); verification.afficherRevoque(); }
+    if (s.status === "revoked") { arreterApp(); await local.effacerCompte(state.user.id, "appareil révoqué"); verification.afficherRevoque(); }
     else if (s.status !== "approved" || !s.email_verified) entrer(state.user, true);
   } catch { /* hors ligne : on ne bloque pas */ }
 }

@@ -1,4 +1,5 @@
 // Profil, appareils autorisés, informations de sécurité, déconnexion.
+import { effacerCompte } from "./local-db.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { chargerProfils } from "./profiles.js";
@@ -294,7 +295,10 @@ async function retirer(a, refus) {
   try {
     const r = await revoquer(a.id);
     if (r === "last_device") return toast("Impossible : c'est le dernier appareil autorisé de ce compte.", "erreur");
-    if (r === "revoked" && moi) return sb.auth.signOut({ scope: "local" });
+    if (r === "revoked" && moi) {   // V0.6 : appareil révoqué = raison explicite d'effacer ses données locales
+      await effacerCompte(state.user.id, "appareil révoqué");
+      return sb.auth.signOut({ scope: "local" });
+    }
     toast(r === "revoked" ? (refus ? "Demande refusée." : "Appareil révoqué.") : "Appareil introuvable.", r === "revoked" ? "succes" : "erreur");
   } catch (e) {
     toast(traduireErreur(e), "erreur");

@@ -6,6 +6,7 @@ import { el, toast, traduireErreur, heure, jour } from "./ui.js";
 import { appliquerAvatar } from "./avatar.js";
 import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
+import * as local from "./local-db.js";
 
 const PAGE = 40;
 const COLONNES = "id, sender_id, body, created_at";
@@ -24,6 +25,12 @@ const ecouteursConnexion = new Set();
 let demarre = false;
 let plusAnciens = true;
 let initDone = false;
+// V0.6 : cache local persistant (voir local-db.js). Supabase reste la référence ; le cache n'est qu'une copie.
+const aSauver = new Set();
+let minuteurSauvegarde = null;
+const envoisEnVol = new Set();
+let ecouteReseau = false;
+const PAGES_RATTRAPAGE = 25;   // au plus 25 x 200 messages rattrapés d'un coup après une longue absence
 
 export const onChange = (fn) => ecouteurs.change.add(fn);
 export const onIncoming = (fn) => ecouteurs.entrant.add(fn);
@@ -44,7 +51,43 @@ function fusionner(row) {
   const prec = msgs.get(row.id);
   msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: row.body, created_at: row.created_at, statut: "ok",
     lu: prec ? prec.lu : false, distribue: prec ? prec.distribue : false });
-  return !prec;
+  aSauvegarder(row.id);
+  return !prec || prec.statut !== "ok";   // nouveau pour l'affichage (un message du cache n'est jamais « entrant »)
+}
+
+// Message relu depuis le cache local (déjà confirmé par le serveur lors d'une session précédente).
+function fusionnerLocal(r) {
+  if (msgs.has(r.id)) return false;
+  msgs.set(r.id, { id: r.id, sender_id: r.sender_id, body: r.body, created_at: r.created_at, statut: "ok",
+    lu: reglageActif && Boolean(r.lu), distribue: Boolean(r.distribue) });
+  return true;
+}
+
+// ---------- V0.6 : sauvegarde locale (groupée, jamais bloquante) ----------
+// Écriture immédiate, regroupée (un chargement de 200 messages = une seule transaction) : rien n'attend dans
+// la mémoire si le téléphone ferme brutalement l'application.
+function aSauvegarder(id) {
+  aSauver.add(id);
+  if (!minuteurSauvegarde) { minuteurSauvegarde = true; queueMicrotask(sauvegarder); }
+}
+function sauvegarder() {
+  minuteurSauvegarde = null;
+  const liste = [...aSauver].map((id) => msgs.get(id)).filter((m) => m && m.statut === "ok");
+  aSauver.clear();
+  return local.enregistrerMessages(liste);
+}
+
+async function chargerCache() {
+  const [cache, attente] = await Promise.all([local.lireMessages({ limite: PAGE * 5 }), local.lireAttente()]);
+  let n = 0;
+  for (const r of cache) n += fusionnerLocal(r);
+  for (const a of attente) {
+    if (msgs.has(a.id) || !state.me || a.sender_id !== state.me.id) continue;
+    msgs.set(a.id, { id: a.id, sender_id: a.sender_id, body: a.body, created_at: a.created_at, statut: a.bloque ? "echec" : "envoi" });
+    n++;
+  }
+  if (n) { plusAnciens = true; rendre({ versBas: true }); notifier(); }
+  return cache.length;
 }
 
 function signalerEntrants(rows) {
@@ -251,6 +294,7 @@ function appliquerLecture(idMessage) {
   const m = msgs.get(idMessage);
   if (!m || m.sender_id !== state.me.id || m.lu) return false;
   m.lu = true;
+  aSauvegarder(m.id);
   return true;
 }
 
@@ -292,10 +336,11 @@ function appliquerDistribution(idMessage) {
   const m = msgs.get(idMessage);
   if (!m || m.sender_id !== state.me.id || m.distribue) return false;
   m.distribue = true;
+  aSauvegarder(m.id);
   return true;
 }
 // Rattrapage commun : lectures et distributions de mes messages, et ma propre distribution si un envoi avait échoué.
-const chargerStatuts = () => { chargerLectures(); chargerDistributions(); signalerDistribution(); };
+const chargerStatuts = () => { chargerLectures(); chargerDistributions(); signalerDistribution(); renvoyerAttente(); };
 
 // Appelé par le Profil quand le réglage change : la base masque / réaffiche les confirmations reçues.
 export function reglageChange(actif) {
@@ -317,22 +362,31 @@ async function chargerRecents() {
     .order("created_at", { ascending: false }).limit(PAGE);
   if (error) throw error;
   data.forEach(fusionner);
-  plusAnciens = data.length === PAGE;
+  plusAnciens = plusAnciens || data.length === PAGE;
   rendre({ versBas: true });
   notifier();
   signalerDistribution();
+  local.ecrireMeta("synchro", { derniere: new Date().toISOString() });
 }
 
 async function chargerAnciens() {
   const plusVieux = triees().find((m) => m.statut === "ok");
   if (!plusVieux) return;
   ui.plus.disabled = true;
-  const { data, error } = await sb.from("messages").select(COLONNES)
-    .lt("created_at", plusVieux.created_at).order("created_at", { ascending: false }).limit(PAGE);
+  // V0.6 : d'abord ce qui est déjà sur l'appareil (fonctionne hors connexion), puis le serveur pour compléter.
+  const locaux = await local.lireMessages({ avant: plusVieux.created_at, limite: PAGE });
+  locaux.forEach(fusionnerLocal);
+  let data = [];
+  if (locaux.length < PAGE) {
+    const depuis = locaux.length ? locaux[0].created_at : plusVieux.created_at;
+    const r = await sb.from("messages").select(COLONNES)
+      .lt("created_at", depuis).order("created_at", { ascending: false }).limit(PAGE - locaux.length);
+    if (r.error && !locaux.length) { ui.plus.disabled = false; return toast(traduireErreur(r.error), "erreur"); }
+    data = r.error ? [] : r.data;
+    data.forEach(fusionner);
+    plusAnciens = locaux.length + data.length === PAGE || Boolean(r.error);
+  } else plusAnciens = true;
   ui.plus.disabled = false;
-  if (error) return toast(traduireErreur(error), "erreur");
-  data.forEach(fusionner);
-  plusAnciens = data.length === PAGE;
   rendre({ conserverPosition: true });
   chargerStatuts();
 }
@@ -343,11 +397,18 @@ async function rattraper() {
   const confirmes = [...msgs.values()].filter((m) => m.statut === "ok");
   try {
     if (!confirmes.length) return await chargerRecents();
-    const dernier = confirmes.reduce((a, b) => (ms(b) > ms(a) ? b : a));
-    const { data, error } = await sb.from("messages").select(COLONNES)
-      .gt("created_at", dernier.created_at).order("created_at", { ascending: true }).limit(200);
-    if (error) throw error;
-    const nouveaux = data.filter(fusionner);
+    let depuis = confirmes.reduce((a, b) => (ms(b) > ms(a) ? b : a)).created_at;
+    const nouveaux = [];
+    // V0.6 : après une longue absence (cache local ancien), on rattrape page par page, sans trou.
+    for (let page = 0; page < PAGES_RATTRAPAGE; page++) {
+      const { data, error } = await sb.from("messages").select(COLONNES)
+        .gt("created_at", depuis).order("created_at", { ascending: true }).limit(200);
+      if (error) throw error;
+      nouveaux.push(...data.filter(fusionner));
+      if (data.length < 200) break;
+      depuis = data[data.length - 1].created_at;
+    }
+    local.ecrireMeta("synchro", { derniere: new Date().toISOString() });
     if (nouveaux.length) { rendre(); notifier(); signalerEntrants(nouveaux); signalerDistribution(); }
     chargerStatuts();
   } catch { /* hors ligne : on réessaiera au prochain événement */ }
@@ -357,10 +418,19 @@ export async function start() {
   if (demarre) return;
   demarre = true;
   statutConnexion(false);
-  try { reglageActif = await lireReglage(); } catch { reglageActif = true; }
-  try { await chargerRecents(); }
-  catch (e) { toast(traduireErreur(e), "erreur"); }
+  try { reglageActif = await lireReglage(); local.ecrireMeta("reglage_lu", reglageActif); }
+  catch { const r = await local.lireMeta("reglage_lu"); reglageActif = r === null ? true : r; }   // hors connexion
+  const enCache = await chargerCache();
+  try { enCache ? await rattraper() : await chargerRecents(); }
+  catch (e) { if (!enCache && !estReseau(e)) toast(traduireErreur(e), "erreur"); }
   chargerStatuts();
+  if (!ecouteReseau) {
+    ecouteReseau = true;
+    window.addEventListener("online", () => { if (demarre) { rattraper(); renvoyerAttente(); } });
+    // Fermeture ou mise en arrière-plan : enregistrer tout de suite ce qui attend encore (téléphone qui tue l'app).
+    window.addEventListener("pagehide", () => { if (aSauver.size) sauvegarder(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && aSauver.size) sauvegarder(); });
+  }
 
   canal = sb.channel("onlyus-messages")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (p) => {
@@ -391,6 +461,8 @@ export async function start() {
 
 export function stop() {
   demarre = false;
+  sauvegarder();                     // ne rien perdre de ce qui était déjà reçu
+  envoisEnVol.clear();
   clearInterval(minuteurLectures); minuteurLectures = null;
   dernierMarque = null; marquageEnCours = false; marquageRelance = false; reglageActif = true;
   dernierDistribue = null; distribEnCours = false; distribRelance = false;
@@ -409,24 +481,49 @@ async function envoyer(texte) {
   if (body.length > 4000) return toast("Message trop long (4000 caractères maximum).", "erreur");
   const id = crypto.randomUUID(); // id fixé par le client : pas de doublon avec l'écho temps réel
   msgs.set(id, { id, sender_id: state.me.id, body, created_at: new Date().toISOString(), statut: "envoi" });
+  await local.mettreEnAttente(msgs.get(id));   // V0.6 : survit à une fermeture avant l'envoi
   rendre({ versBas: true });
   notifier();
   await transmettre(id);
 }
 
+// Erreur de RÉSEAU (pas de réponse du serveur) : le message reste en attente et repart seul au retour du réseau.
+function estReseau(e) {
+  return Boolean(e) && (!e.code || /Failed to fetch|NetworkError|Load failed|fetch/i.test(e.message || ""));
+}
+
+// L'identifiant est fixé par le client : renvoyer un message déjà enregistré ne crée jamais de doublon (23505).
 async function transmettre(id) {
   const m = msgs.get(id);
-  if (!m) return;
+  if (!m || envoisEnVol.has(id)) return;
+  envoisEnVol.add(id);
   if (m.statut === "echec") { m.statut = "envoi"; rendre(); }
-  const { error } = await sb.from("messages").insert({ id, body: m.body });
+  let error = null;
+  try { ({ error } = await sb.from("messages").insert({ id, body: m.body })); }
+  catch (e) { error = e; }
+  envoisEnVol.delete(id);
   const actuel = msgs.get(id);
   if (!actuel) return;
   if (error && error.code !== "23505") { // 23505 = déjà enregistré : succès
-    actuel.statut = "echec";
-    toast(traduireErreur(error), "erreur");
+    if (estReseau(error)) {
+      actuel.statut = "envoi";                     // en attente (horloge), sans message d'erreur répété
+    } else {
+      actuel.statut = "echec";
+      local.mettreEnAttente({ ...actuel, bloque: true });
+      toast(traduireErreur(error), "erreur");
+    }
   } else {
     actuel.statut = "ok";
+    aSauvegarder(id);                              // passe de la file d'attente au cache confirmé
   }
   rendre();
   notifier();
+}
+
+// Renvoie les messages restés en attente (réseau revenu, réouverture de l'application…).
+function renvoyerAttente() {
+  if (!demarre || !state.me) return;
+  for (const m of msgs.values()) {
+    if (m.statut === "envoi" && m.sender_id === state.me.id && !envoisEnVol.has(m.id)) transmettre(m.id);
+  }
 }

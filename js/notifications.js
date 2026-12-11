@@ -7,6 +7,7 @@ import { state } from "./state.js";
 import { el } from "./ui.js";
 import * as sons from "./sounds.js";
 import { arreter as arreterPresence } from "./presence.js";
+import * as local from "./local-db.js";
 
 export const MODES = ["full", "discreet", "off"];
 const CLE_SON = "onlyus.notif.son";        // choix du son : propre à CET appareil (jamais envoyé au serveur)
@@ -158,14 +159,20 @@ export async function desactiverAppareil() {
 // V0.4.1 : retire aussi la présence de cet appareil (avant, tant que la session est encore valide).
 export async function retirerAvantDeconnexion() {
   await arreterPresence();                    // jamais bloquant (2,5 s max), utile même sans Push (iPhone non installé)
-  if (compatibilite() !== "ok") return;
+  const compte = state.user && state.user.id;
   try {
+    if (compatibilite() !== "ok") return;
     const { sub } = await Promise.race([abonnementLocal(), new Promise((_, rej) => setTimeout(rej, 2500))]);
     if (sub) {
       await Promise.race([sb.rpc("unregister_push_subscription", { p_endpoint: sub.endpoint }), new Promise((r) => setTimeout(r, 2500))]);
       await sub.unsubscribe();
     }
   } catch { /* la déconnexion continue quoi qu'il arrive */ }
+  finally {
+    // V0.6 : déconnexion VOLONTAIRE = raison explicite d'effacer les données locales de CE compte sur CET appareil
+    // (après le nettoyage serveur, qui a encore besoin de la session). Jamais bloquant (3 s max).
+    if (compte) await local.effacerCompte(compte, "déconnexion volontaire");
+  }
 }
 
 // À chaque ouverture (jamais de demande d'autorisation ici) : garde l'abonnement serveur à jour.

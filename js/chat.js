@@ -7,6 +7,7 @@ import { appliquerAvatar } from "./avatar.js";
 import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
 import * as local from "./local-db.js";
+import * as reglages from "./reglages.js";
 
 const PAGE = 40;
 const COLONNES = "id, sender_id, body, created_at";
@@ -164,7 +165,7 @@ function majEntete() {
 
 function statutConnexion(ok) {
   ui.point.className = ok ? "point ok" : "point";
-  ui.statut.textContent = ok ? "Synchronisé" : "Reconnexion…";
+  ui.statut.textContent = ok ? "Synchronisé" : navigator.onLine ? "Connexion…" : "Hors ligne";
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -265,11 +266,16 @@ async function verifierLecture() {
   const m = dernierEntrantVisible();
   if (!m || m.statut !== "ok" || m.sender_id === state.me.id) return;
   if (dernierMarque && !apres(m, dernierMarque)) return;
+  if (!reglageActif) { dernierMarque = m; return; }   // V0.7 : réglage coupé sur l'appareil -> rien n'est transmis (même avant l'envoi du réglage au compte)
   marquageEnCours = true;
   try {
-    const r = await marquerLu(m.id);
-    // ok = transmis ; disabled = rien transmis (réglage coupé) : dans les deux cas on ne redemande pas
-    if (r === "ok" || r === "disabled") dernierMarque = m;
+    if (reglages.enAttente()) await reglages.envoyerEnAttente();   // le compte doit connaître le réglage AVANT de recevoir une confirmation
+    if (!reglageActif) dernierMarque = m;          // coupé pendant l'attente
+    else {
+      const r = await marquerLu(m.id);
+      // ok = transmis ; disabled = rien transmis (réglage coupé) : dans les deux cas on ne redemande pas
+      if (r === "ok" || r === "disabled") dernierMarque = m;
+    }
   } catch { /* hors ligne ou session refusée : on réessaiera au prochain événement */ }
   marquageEnCours = false;
   if (marquageRelance) { marquageRelance = false; verifierLecture(); }
@@ -418,15 +424,20 @@ export async function start() {
   if (demarre) return;
   demarre = true;
   statutConnexion(false);
-  try { reglageActif = await lireReglage(); local.ecrireMeta("reglage_lu", reglageActif); }
-  catch { const r = await local.lireMeta("reglage_lu"); reglageActif = r === null ? true : r; }   // hors connexion
+  // V0.7 : « d'abord l'appareil ». Réglage de lecture et messages viennent du téléphone, la discussion s'affiche tout de
+  // suite ; le serveur ne fait ensuite que compléter, en arrière-plan (une connexion lente ne bloque plus rien).
+  reglageActif = reglages.lire("lecture");
+  const debutReglage = Date.now();
   const enCache = await chargerCache();
-  try { enCache ? await rattraper() : await chargerRecents(); }
-  catch (e) { if (!enCache && !estReseau(e)) toast(traduireErreur(e), "erreur"); }
+  lireReglage()
+    .then((v) => { if (demarre && reglages.recevoirServeur("lecture", v, debutReglage)) reglageChange(v); })
+    .catch(() => { /* hors ligne ou lent : réglage de l'appareil conservé */ });
+  (enCache ? rattraper() : chargerRecents()).catch((e) => { if (!enCache && !estReseau(e)) toast(traduireErreur(e), "erreur"); });
   chargerStatuts();
   if (!ecouteReseau) {
     ecouteReseau = true;
-    window.addEventListener("online", () => { if (demarre) { rattraper(); renvoyerAttente(); } });
+    window.addEventListener("online", () => { if (demarre) { statutConnexion(connecte); rattraper(); renvoyerAttente(); } });
+    window.addEventListener("offline", () => { if (demarre) statutConnexion(false); });
     // Fermeture ou mise en arrière-plan : enregistrer tout de suite ce qui attend encore (téléphone qui tue l'app).
     window.addEventListener("pagehide", () => { if (aSauver.size) sauvegarder(); });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && aSauver.size) sauvegarder(); });

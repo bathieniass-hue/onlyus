@@ -35,7 +35,6 @@ export function creerCarteNotifications() {
   const boutonEcouter = el("button", { type: "button", class: "btn btn-secondaire btn-petit", id: "btn-notif-ecouter", text: "Écouter", onclick: () => notif.sons.jouer(selectSon.value, Number(curseur.value)) });
 
   // ----- Volume des sons (V0.4.1) -----
-  let volumeEnCours = false;
   const valeurVolume = el("output", { id: "notif-volume-valeur", class: "volume-valeur", for: "notif-volume", text: "" });
   const curseur = el("input", { type: "range", id: "notif-volume", min: "0", max: "100", step: "5", class: "volume-curseur",
     "aria-label": "Volume des sons", oninput: () => afficherVolume(Number(curseur.value)), onchange: enregistrerVolume });
@@ -58,18 +57,16 @@ export function creerCarteNotifications() {
       : "Le son n'a pas pu être joué (téléphone en silencieux ou audio bloqué par le navigateur ?).";
   }
 
-  async function enregistrerVolume() {
-    const voulu = Number(curseur.value);
-    if (volumeEnCours) return;
-    volumeEnCours = true; curseur.disabled = true; retourVolume.textContent = "";
+  // V0.7 : enregistré tout de suite sur l'appareil (même sans connexion), envoyé au compte en arrière-plan.
+  function enregistrerVolume() {
+    retourVolume.textContent = "";
     try {
-      afficherVolume(await notif.ecrireVolume(voulu));
-      retourVolume.textContent = "Volume enregistré sur votre compte.";
+      afficherVolume(notif.ecrireVolume(Number(curseur.value)));
+      retourVolume.textContent = "Volume enregistré sur cet appareil.";
     } catch (err) {
-      afficherVolume(notif.volumeCourant());          // l'interface reflète ce que le serveur a vraiment retenu
+      afficherVolume(notif.volumeCourant());
       retourVolume.textContent = "Volume non enregistré : " + traduireErreur(err);
     }
-    volumeEnCours = false; curseur.disabled = false;
   }
   const boutonTest = el("button", { type: "button", class: "btn btn-secondaire btn-petit", id: "btn-notif-test", text: "Envoyer une notification de test", onclick: lancerTest });
   const retourTest = el("p", { class: "discret", id: "notif-retour-test", role: "status" });
@@ -96,14 +93,28 @@ export function creerCarteNotifications() {
     zoneAction.hidden = boutons.length === 0;
     boutonTest.disabled = occupe || etat !== "actif" || notif.modeCourant() === "off";
     dessinerModes();
+    majSynchro();
   }
 
+  // V0.7 : état de l'envoi des réglages au compte (le téléphone applique déjà tout, même sans connexion).
+  function majSynchro() {
+    const attente = notif.reglagesEnAttente();
+    synchro.hidden = !attente;
+    synchro.textContent = attente
+      ? "Réglages enregistrés sur cet appareil, en attente d'envoi à votre compte (connexion absente ou lente). L'envoi se fera tout seul. En attendant, le serveur garde l'ancien contenu de notification."
+      : "";
+  }
+
+  // V0.7 : l'écran s'affiche tout de suite avec les réglages de l'appareil ; le serveur ne fait que confirmer ensuite.
   async function actualiser() {
-    etat = "chargement"; dessiner();
-    try { await notif.chargerMode(); } catch { /* garde le dernier mode connu */ }
-    etat = await notif.etatAppareil();
+    etat = notif.etatLocal();
     selectSon.value = notif.lireSon();
     afficherVolume(notif.volumeCourant());
+    dessiner();
+    try { await notif.chargerMode(); } catch { /* connexion absente ou lente : réglages de l'appareil conservés */ }
+    afficherVolume(notif.volumeCourant());
+    dessiner();
+    etat = await notif.etatAppareil();
     dessiner();
   }
 
@@ -131,16 +142,14 @@ export function creerCarteNotifications() {
     toast("Notifications désactivées sur cet appareil.", "succes");
   }
 
-  async function changerMode(voulu) {
-    occupe = true; dessiner();
+  function changerMode(voulu) {
     try {
-      await notif.ecrireMode(voulu);
+      notif.ecrireMode(voulu);
       toast(voulu === "off" ? "Notifications désactivées pour votre compte." : voulu === "full" ? "Notifications complètes." : "Notifications discrètes.", "succes");
     } catch (err) {
       toast(traduireErreur(err), "erreur");
     }
-    occupe = false;
-    dessiner();                       // l'interface reflète toujours ce que le serveur a retenu
+    dessiner();                       // l'interface reflète toujours ce que l'appareil a retenu
   }
 
   async function lancerTest() {
@@ -158,15 +167,18 @@ export function creerCarteNotifications() {
     occupe = false; dessiner();
   }
 
+  const synchro = el("p", { class: "discret", id: "notif-synchro", role: "status", hidden: true });
+
   const carte = el("article", { class: "carte", id: "carte-notifications" },
     el("h2", { text: "Notifications" }),
+    synchro,
     el("div", { class: "notif-etat" }, el("strong", { text: "Cet appareil" }), badge),
     texteEtat,
     zoneAction,
 
     el("h3", { class: "notif-sous-titre", text: "Contenu" }),
     listeModes,
-    el("p", { class: "discret", text: "Ce choix est enregistré sur votre compte et vaut pour tous vos appareils. Il est appliqué par le serveur avant l'envoi : en mode discret, le texte du message n'est jamais placé dans la notification." }),
+    el("p", { class: "discret", text: "Ce choix est enregistré sur cet appareil tout de suite (même sans connexion), puis sur votre compte pour tous vos appareils. Il est appliqué par le serveur avant l'envoi : en mode discret, le texte du message n'est jamais placé dans la notification." }),
 
     el("h3", { class: "notif-sous-titre", text: "Son" }),
     el("div", { class: "notif-son" }, selectSon, boutonEcouter),
@@ -176,7 +188,7 @@ export function creerCarteNotifications() {
     el("div", { class: "notif-volume" }, curseur, valeurVolume),
     el("div", { class: "actions" }, boutonTesterSon),
     retourVolume,
-    el("p", { class: "discret", text: "Agit uniquement sur les sons d'OnlyUs, quand l'application est ouverte. À 0 %, aucun son n'est joué. Ce réglage est enregistré sur votre compte et retrouvé après reconnexion. Il ne change ni le volume de votre téléphone, ni le son des notifications reçues quand OnlyUs est fermé." }),
+    el("p", { class: "discret", text: "Agit uniquement sur les sons d'OnlyUs, quand l'application est ouverte. À 0 %, aucun son n'est joué. Ce réglage est enregistré sur cet appareil (même sans connexion), puis sur votre compte : retrouvé après reconnexion. Il ne change ni le volume de votre téléphone, ni le son des notifications reçues quand OnlyUs est fermé." }),
 
     el("h3", { class: "notif-sous-titre", text: "Test" }),
     el("div", { class: "actions" }, boutonTest),
@@ -184,5 +196,7 @@ export function creerCarteNotifications() {
 
   afficherVolume(notif.volumeCourant());
   dessiner();
+  // La carte est recréée à chaque affichage du Profil : on se retire de la liste dès qu'elle n'est plus à l'écran.
+  const quitter = notif.onChange(() => { if (!carte.isConnected) { quitter(); return; } majSynchro(); });
   return { carte, actualiser };
 }

@@ -13,9 +13,10 @@ export function init(r) {
   rendre();
 }
 
-export async function show() {
-  try { await chargerProfils(); } catch { /* on affiche ce qu'on a */ }
+// V0.7 : affichage immédiat avec les données de l'appareil ; le serveur met à jour ensuite (sans rien bloquer).
+export function show() {
   rendre();
+  chargerProfils().then(rendre).catch(() => { /* on affiche ce qu'on a */ });
 }
 
 function salutation() {

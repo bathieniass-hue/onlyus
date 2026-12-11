@@ -8,17 +8,18 @@ import { el } from "./ui.js";
 import * as sons from "./sounds.js";
 import { arreter as arreterPresence } from "./presence.js";
 import * as local from "./local-db.js";
+import * as reglages from "./reglages.js";
 
 export const MODES = ["full", "discreet", "off"];
 const CLE_SON = "onlyus.notif.son";        // choix du son : propre à CET appareil (jamais envoyé au serveur)
 const CLE_ACTIF = "onlyus.notif.appareil"; // « j'ai activé les notifications sur cet appareil »
 
-let mode = "discreet";                      // dernier mode connu (défaut serveur : discret)
-let volume = sons.VOLUME_DEFAUT;            // volume des sons INTERNES, réglage du COMPTE (enregistré dans Supabase)
-const CLE_VOLUME = "onlyus.notif.volume.";  // + id du compte : copie locale, seulement pour le hors-ligne
+// V0.7 : mode et volume sont des réglages du compte, enregistrés d'abord SUR L'APPAREIL (voir reglages.js) puis envoyés
+// au serveur en arrière-plan : on peut les modifier sans connexion.
 const ecouteurs = new Set();
-export const onChange = (fn) => ecouteurs.add(fn);
+export const onChange = (fn) => { ecouteurs.add(fn); return () => ecouteurs.delete(fn); };
 const prevenir = () => ecouteurs.forEach((f) => f());
+reglages.onChange(prevenir);
 
 // ---------- Stockage local (jamais bloquant) ----------
 const lire = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -26,15 +27,9 @@ const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localS
 
 export const lireSon = () => { const s = lire(CLE_SON); return sons.SONS.some((x) => x.id === s) ? s : sons.SON_DEFAUT; };
 export const ecrireSon = (id) => { if (sons.SONS.some((x) => x.id === id)) ecrire(CLE_SON, id); };
-export const modeCourant = () => mode;
-export const volumeCourant = () => volume;
-const volumeValide = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
-const cleVolume = () => (state.user ? CLE_VOLUME + state.user.id : null);
-function volumeLocal() {
-  const k = cleVolume(); const v = k ? Number(lire(k)) : NaN;
-  return k && lire(k) !== null && volumeValide(v) ? v : null;
-}
-function retenirVolume(v) { volume = v; const k = cleVolume(); if (k) ecrire(k, String(v)); }
+export const modeCourant = () => reglages.lire("mode");
+export const volumeCourant = () => reglages.lire("volume");
+export const reglagesEnAttente = () => reglages.enAttente();
 
 // ---------- Compatibilité ----------
 const estIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -64,52 +59,54 @@ const memeCle = (sub, cle) => {
   } catch { return false; }
 };
 
-// État de CET appareil :
+// État de CET appareil, d'après l'appareil lui-même (instantané, sans réseau) :
 // non-supporte | ios-installer | bloque (permission refusée) | inactif | actif
-export async function etatAppareil() {
+export function etatLocal() {
   const c = compatibilite();
   if (c !== "ok") return c;
   if (permission() === "denied") return "bloque";
   if (permission() !== "granted") return "inactif";
+  return lire(CLE_ACTIF) === "1" ? "actif" : "inactif";
+}
+
+// Même état, confirmé par le serveur quand c'est possible. Sans réseau : l'état de l'appareil.
+export async function etatAppareil() {
+  const local = etatLocal();
+  if (local !== "actif" || !navigator.onLine) return local;
   try {
     const { sub } = await abonnementLocal();
     if (!sub) return "inactif";
     const { data, error } = await sb.rpc("push_subscription_registered", { p_endpoint: sub.endpoint });
-    return !error && data === true ? "actif" : "inactif";
-  } catch { return "inactif"; }
+    if (error) return local;                    // réseau lent ou coupé : on garde ce que l'appareil sait
+    return data === true ? "actif" : "inactif";
+  } catch { return local; }
 }
 
-// ---------- Mode (enregistré côté serveur) ----------
-// Mode + volume du compte. Si la colonne du volume n'existe pas encore (migration 07 non appliquée), on retombe sur
-// la lecture du seul mode : la V0.4 continue de fonctionner, le volume reste à sa valeur locale.
+// ---------- Mode et volume ----------
+// Lecture sur le serveur : met à jour l'appareil SAUF pour un réglage modifié ici et pas encore envoyé.
+// Si la colonne du volume n'existe pas encore (migration 07 non appliquée), on retombe sur le seul mode.
 export async function chargerMode() {
-  const lc = volumeLocal(); if (lc !== null) volume = lc;
+  const debut = Date.now();
   let { data, error } = await sb.from("notification_prefs").select("mode, sound_volume").maybeSingle();
   if (error) ({ data, error } = await sb.from("notification_prefs").select("mode").maybeSingle());
   if (error) throw error;
-  mode = data && MODES.includes(data.mode) ? data.mode : "discreet";
-  if (data && volumeValide(data.sound_volume)) retenirVolume(data.sound_volume);
-  else if (!data) volume = lc !== null ? lc : sons.VOLUME_DEFAUT;   // rien d'enregistré : défaut, sans rien écrire
-  prevenir();
-  return mode;
+  if (data) {
+    reglages.recevoirServeur("mode", data.mode, debut);
+    reglages.recevoirServeur("volume", data.sound_volume, debut);
+  }
+  return modeCourant();
 }
 
-// Enregistre le volume sur le COMPTE (restauré après reconnexion, sur tous ses appareils).
-export async function ecrireVolume(voulu) {
+// Enregistre le volume : appliqué tout de suite sur l'appareil, envoyé au compte dès que possible.
+export function ecrireVolume(voulu) {
   const v = Math.round(Number(voulu));
-  if (!volumeValide(v)) throw new Error("Volume invalide.");
-  const { data, error } = await sb.rpc("set_sound_volume", { p_volume: v });
-  if (error) throw error;
-  retenirVolume(volumeValide(data) ? data : v);
-  return volume;
+  if (!reglages.modifier("volume", v)) throw new Error("Volume invalide.");
+  return v;
 }
 
-export async function ecrireMode(voulu) {
-  const { data, error } = await sb.rpc("set_notification_mode", { p_mode: voulu });
-  if (error) throw error;
-  mode = MODES.includes(data) ? data : mode;
-  prevenir();
-  return mode;
+export function ecrireMode(voulu) {
+  if (!reglages.modifier("mode", voulu)) throw new Error("Mode invalide.");
+  return voulu;
 }
 
 // ---------- Abonnement de cet appareil ----------
@@ -158,6 +155,8 @@ export async function desactiverAppareil() {
 // Avant une déconnexion volontaire : cet appareil ne doit plus rien recevoir. Ne bloque jamais la déconnexion.
 // V0.4.1 : retire aussi la présence de cet appareil (avant, tant que la session est encore valide).
 export async function retirerAvantDeconnexion() {
+  // V0.7 : réglages modifiés hors connexion -> dernier essai d'envoi avant que la session et les données locales disparaissent.
+  try { await Promise.race([reglages.envoyerEnAttente(), new Promise((r) => setTimeout(r, 2500))]); } catch { /* ignoré */ }
   await arreterPresence();                    // jamais bloquant (2,5 s max), utile même sans Push (iPhone non installé)
   const compte = state.user && state.user.id;
   try {
@@ -177,9 +176,10 @@ export async function retirerAvantDeconnexion() {
 
 // À chaque ouverture (jamais de demande d'autorisation ici) : garde l'abonnement serveur à jour.
 export async function synchroniser() {
+  reglages.envoyerEnAttente();
   try {
     await chargerMode();
-  } catch { /* hors ligne : on garde le dernier mode connu */ }
+  } catch { /* hors ligne : on garde les réglages de l'appareil */ }
   try {
     if (compatibilite() !== "ok" || permission() !== "granted" || lire(CLE_ACTIF) !== "1") return;
     const cle = await cleServeur();
@@ -221,6 +221,7 @@ function masquerBandeau() { if (bandeau) bandeau.hidden = true; clearTimeout(min
 // - application ouverte ailleurs : alerte discrète + son choisi, selon le mode ;
 // - application masquée : le Push s'en charge (ici seulement un repère dans le titre de l'onglet).
 export function messageEntrant(msg, vueDiscussion) {
+  const mode = modeCourant(), volume = volumeCourant();
   if (mode === "off") return;
   if (document.visibilityState !== "visible") { document.title = "● OnlyUs"; return; }
   if (vueDiscussion) return;

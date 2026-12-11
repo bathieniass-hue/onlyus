@@ -9,6 +9,8 @@
 // - Toute erreur est absorbée : sans IndexedDB (navigation privée, quota plein…), OnlyUs fonctionne comme avant.
 
 const PREFIXE = "onlyus-local-";
+export const CLE_REGLAGES = "onlyus.reglages.";          // V0.7 : réglages du compte (volume, contenu, lecture), copie sur l'appareil
+const CLE_DERNIER = "onlyus.dernierCompte";               // V0.7 : compte à rouvrir tout de suite depuis l'appareil (sans attendre le réseau)
 export const VERSION_BASE = 1;
 const MAX_MESSAGES = 5000;          // cache des messages confirmés (les plus récents) ; le serveur garde tout
 const MAX_MESSAGES_SERRE = 2000;    // si l'appareil manque de place
@@ -174,11 +176,25 @@ export const garderFichiers = (chemins) => operation(["fichiers"], "readwrite", 
   r.onsuccess = () => { for (const c of r.result) if (!utiles.has(c)) st.delete(c); };
 });
 
+// ---------- V0.7 : dernier compte ouvert sur cet appareil (identifiant + e-mail, jamais de mot de passe ni de jeton) ----------
+export function retenirCompte(user) {
+  try { localStorage.setItem(CLE_DERNIER, JSON.stringify({ id: user.id, email: user.email || "" })); } catch { /* ignoré */ }
+}
+export function dernierCompte() {
+  try {
+    const v = JSON.parse(localStorage.getItem(CLE_DERNIER));
+    return v && typeof v.id === "string" && v.id ? { id: v.id, email: typeof v.email === "string" ? v.email : "" } : null;
+  } catch { return null; }
+}
+export function oublierCompte() { try { localStorage.removeItem(CLE_DERNIER); } catch { /* ignoré */ } }
+
 // ---------- Effacement complet d'un compte (raison obligatoire) ----------
 // Raisons admises : « déconnexion volontaire », « appareil révoqué ». Jamais automatique ni silencieux sur un échec.
 export function effacerCompte(idCompte, raison) {
   if (!idCompte || !raison || !disponible()) return Promise.resolve(false);
   if (compte === idCompte) fermer();
+  oublierCompte();
+  try { localStorage.removeItem(CLE_REGLAGES + idCompte); localStorage.removeItem("onlyus.notif.volume." + idCompte); } catch { /* ignoré */ }
   return new Promise((ok) => {
     // Jamais bloquant : si un autre onglet garde la base ouverte, l'effacement se termine dès qu'il la ferme.
     setTimeout(() => ok(false), 3000);

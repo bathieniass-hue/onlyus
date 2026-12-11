@@ -1,11 +1,12 @@
 // Point d'entrée : session -> appareil -> code e-mail -> approbation -> application.
 // L'ACCÈS aux données est décidé par la base (RLS). Ces écrans ne servent qu'à guider :
 // contourner le frontend ne donne accès à rien.
-import { sb, configOk, cleRefusee } from "./supabase.js";
+import { sb, configOk, cleRefusee, sessionEnregistree } from "./supabase.js";
 import { $, afficherEcran, toast, traduireErreur } from "./ui.js";
 import { state, reinitialiser } from "./state.js";
 import { chargerProfils, chargerProfilsLocaux } from "./profiles.js";
 import * as local from "./local-db.js";
+import * as reglages from "./reglages.js";
 import { enregistrerSession, statutSession, signalerPresence, listerAppareils } from "./devices.js";
 import * as auth from "./auth.js";
 import * as verification from "./verification.js";
@@ -28,11 +29,16 @@ let recuperation = /type=recovery/.test(location.hash); // lien « mot de passe 
 let appInitialisee = false;
 let dernierControle = 0;
 let minuteurDemandes = null;
-let horsLigne = false;     // V0.6 : application ouverte sur les données de l'appareil, en attendant le réseau
+let horsLigne = false;     // V0.6/V0.7 : application ouverte sur les données de l'appareil, pas encore revérifiée auprès du serveur
+let demarrageLocal = Promise.resolve(false);   // V0.7 : ouverture immédiate depuis l'appareil (voir ouvrirDepuisAppareil)
+let minuteurReprise = null;
 
 // V0.6 : erreur de réseau (aucune réponse du serveur), à distinguer d'un refus du serveur.
 const estReseau = (e) => !navigator.onLine || (Boolean(e) && !e.code && /Failed to fetch|NetworkError|Load failed|fetch|réseau|connexion/i.test(e.message || String(e)));
-const marquerAutorise = (user) => local.ecrireMeta("autorisation", { compte: user.id, le: Date.now() });
+const marquerAutorise = (user) => {
+  local.retenirCompte(user);   // V0.7 : à la prochaine ouverture, l'application s'affiche tout de suite depuis l'appareil
+  return local.ecrireMeta("autorisation", { compte: user.id, le: Date.now() });
+};
 
 // Déconnexion de CET appareil uniquement (le défaut « global » couperait aussi l'autre appareil).
 const deconnecter = async () => {
@@ -83,16 +89,60 @@ function demarrer() {
   document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); reprendreEnLigne(); });
   window.addEventListener("online", reprendreEnLigne);
 
+  // V0.7 : si cet appareil a déjà une session et une autorisation récente, l'application s'ouvre TOUT DE SUITE sur ses
+  // données (aucune attente du réseau, même très lent) ; la vérification auprès du serveur se fait ensuite en arrière-plan.
+  demarrageLocal = ouvrirDepuisAppareil();
+
   sb.auth.onAuthStateChange((evenement, session) => {
     if (evenement === "PASSWORD_RECOVERY") { recuperation = true; return afficherEcran("nouveau-mdp"); }
     if (evenement === "SIGNED_OUT") return setTimeout(sortir, 0);
     if (evenement === "INITIAL_SESSION" || evenement === "SIGNED_IN") {
-      if (!session) return afficherEcran("auth");
-      if (recuperation) return afficherEcran("nouveau-mdp");
       // setTimeout : évite d'appeler Supabase à l'intérieur du callback (recommandation officielle)
-      setTimeout(() => entrer(session.user), 0);
+      if (!session) return setTimeout(async () => { await demarrageLocal; entre !== null ? sortir() : afficherEcran("auth"); }, 0);
+      if (recuperation) return afficherEcran("nouveau-mdp");
+      setTimeout(() => apresSession(session.user), 0);
     }
   });
+}
+
+// Le serveur a confirmé la session. Si l'application est déjà ouverte depuis l'appareil : on la revérifie sans rien
+// interrompre ; sinon (première connexion, appareil à autoriser…) : parcours complet.
+async function apresSession(user) {
+  await demarrageLocal;
+  if (entre !== null && entre !== user.id) { arreterApp(); reinitialiser(); }   // autre compte que celui rouvert depuis l'appareil
+  if (entre === user.id) {
+    state.user = user;
+    if (horsLigne) reprendreEnLigne();
+    return;
+  }
+  entrer(user);
+}
+
+// V0.7 : ouverture immédiate depuis l'appareil. Conditions : une session est enregistrée sur l'appareil, ce compte y a
+// été autorisé il y a moins de 30 jours et ses profils sont gardés localement. Sinon : parcours normal.
+function ouvrirDepuisAppareil() {
+  const dernier = local.dernierCompte();
+  if (!dernier || recuperation || !sessionEnregistree()) return Promise.resolve(false);
+  return (async () => {
+    if (enCours || entre !== null) return false;
+    enCours = true;
+    const user = { id: dernier.id, email: dernier.email };
+    try {
+      state.user = user;
+      reglages.ouvrir(user.id);
+      await local.ouvrir(user.id);
+      if (await ouvrirHorsLigne(user)) return true;
+      reglages.fermer();
+      state.user = null;
+      return false;
+    } catch {
+      reglages.fermer();
+      state.user = null;
+      return false;
+    } finally {
+      enCours = false;
+    }
+  })();
 }
 
 async function entrer(user, forcer = false) {
@@ -101,6 +151,7 @@ async function entrer(user, forcer = false) {
   try {
     afficherEcran("chargement");
     state.user = user;
+    reglages.ouvrir(user.id);      // V0.7 : réglages de CE compte, lus sur l'appareil (instantané)
     await local.ouvrir(user.id);   // V0.6 : base locale de CE compte (sans effet si indisponible)
     // 1. Lier la session à cet appareil (la base applique la limite de 2 appareils)
     const reg = await enregistrerSession();
@@ -163,21 +214,26 @@ async function ouvrirHorsLigne(user) {
     if (!moi) return false;
     horsLigne = true;
     ouvrirApp(user);
+    clearTimeout(minuteurReprise);
+    minuteurReprise = setTimeout(reprendreEnLigne, REPRISE_RELANCE_MS);   // au cas où le réseau revient sans événement
     return true;
   } catch { return false; }
 }
 
-// Réseau revenu (ou retour au premier plan) après une ouverture hors connexion : vérification complète, sans écran
-// de chargement. Appareil révoqué ou session refusée entre-temps -> on sort, comme à une ouverture normale.
+// Vérification complète auprès du serveur d'une application ouverte depuis l'appareil (V0.7 : dès l'ouverture, en
+// arrière-plan ; V0.6 : réseau revenu). Sans écran de chargement. Appareil révoqué ou session refusée -> on sort,
+// comme à une ouverture normale. Réseau absent ou lent -> on réessaiera tout seul.
 let repriseEnCours = false;
+const REPRISE_RELANCE_MS = 15000;
 async function reprendreEnLigne() {
   if (!horsLigne || repriseEnCours || entre === null || !navigator.onLine) return;
   repriseEnCours = true;
+  clearTimeout(minuteurReprise);
   try {
     const user = state.user;
     const reg = await enregistrerSession();
     state.device = reg;
-    if (reg.status === "revoked") { arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
+    if (reg.status === "revoked") { horsLigne = false; arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
     if (!reg.email_verified || reg.status !== "approved") { horsLigne = false; return entrer(user, true); }
     const moi = await chargerProfils();
     if (!moi) { horsLigne = false; return entrer(user, true); }
@@ -187,8 +243,10 @@ async function reprendreEnLigne() {
     notif.synchroniser();
     route();
     verifierDemandes(true);
-  } catch { /* toujours hors ligne : on réessaiera */ }
-  finally { repriseEnCours = false; }
+  } catch (e) {
+    if (/session invalide|compte non autorisé|appareil|42501|JWT/i.test((e && (e.message || e.code)) || "")) { horsLigne = false; entrer(state.user, true); }   // refus du serveur
+    else minuteurReprise = setTimeout(reprendreEnLigne, REPRISE_RELANCE_MS);   // réseau absent ou lent : on réessaiera
+  } finally { repriseEnCours = false; }
 }
 
 function arreterApp() {
@@ -217,6 +275,10 @@ function route() {
 
 function sortir() {
   arreterApp();
+  horsLigne = false;
+  clearTimeout(minuteurReprise);
+  local.oublierCompte();   // V0.7 : session terminée -> plus d'ouverture directe tant qu'on ne s'est pas reconnecté
+  reglages.fermer();
   local.fermer();   // V0.6 : session terminée -> base locale fermée (effacée seulement si déconnexion volontaire)
   viderPhotos();
   effacerPhotoNotif();

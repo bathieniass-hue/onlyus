@@ -8,15 +8,14 @@ import { el, toast, bloquer, traduireErreur, dateCourte, VERSION } from "./ui.js
 import { creerAvatar, appliquerAvatar } from "./avatar.js";
 import { preparerPhoto } from "./avatar-image.js";
 import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
-import { lireReglage, ecrireReglage } from "./receipts.js";
+import { lireReglage } from "./receipts.js";
+import * as reglages from "./reglages.js";
 import * as chat from "./chat.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
 let racine;
 let zoneAppareils;
-let reglage = null;      // confirmations de lecture : null = inconnu, true/false = valeur enregistrée dans Supabase
-let sauvegarde = false;  // enregistrement en cours
 let champReglage, texteReglage;
 let avatarMoi = null;     // pastille ronde en haut de la carte
 let zonePhoto = null;     // boutons / aperçu de la photo de profil
@@ -27,14 +26,23 @@ let carteNotif = null;    // section « Notifications » (V0.4)
 export function init(r) {
   racine = r;
   rendre();
+  // V0.7 : l'état d'envoi des réglages (« en attente » / « enregistré ») suit en direct, sans redessiner la page.
+  reglages.onChange(() => { if (champReglage && champReglage.isConnected) majReglage(); });
 }
 
-export async function show() {
-  try { await chargerProfils(); } catch { /* garde l'état courant */ }
+// V0.7 : la page s'affiche TOUT DE SUITE avec ce que l'appareil sait ; le serveur ne fait que la mettre à jour ensuite
+// (une connexion lente ne bloque plus rien).
+export function show() {
   rendre();
   chargerAppareils();
   chargerReglage();
   if (carteNotif) carteNotif.actualiser();
+  const avant = JSON.stringify(state.me);
+  chargerProfils().then(() => {
+    if (JSON.stringify(state.me) === avant) return;
+    rendre(); chargerAppareils(); chargerReglage();
+    if (carteNotif) carteNotif.actualiser();
+  }).catch(() => { /* garde l'état courant */ });
 }
 
 const LIBELLES = { approved: "Autorisé", pending: "En attente", revoked: "Révoqué" };
@@ -187,32 +195,32 @@ function construireConfidentialite() {
 
 function majReglage() {
   if (!champReglage) return;
-  champReglage.checked = reglage !== false;
-  champReglage.disabled = reglage === null || sauvegarde;
+  const actif = reglages.lire("lecture");
+  champReglage.checked = actif;
+  champReglage.disabled = false;
   texteReglage.textContent =
-    reglage === null ? "Chargement…"
-    : reglage
+    (actif
       ? "Activées : votre moitié voit quand vous avez lu ses messages, et vous voyez quand elle a lu les vôtres."
-      : "Désactivées : vos nouvelles confirmations ne sont plus transmises, et vous ne voyez plus celles de votre moitié. Aucun message n'est supprimé.";
+      : "Désactivées : vos nouvelles confirmations ne sont plus transmises, et vous ne voyez plus celles de votre moitié. Aucun message n'est supprimé.")
+    + (reglages.enAttente() ? " (Enregistré sur cet appareil, envoi à votre compte en attente.)" : "");
 }
 
+// Lecture du serveur en arrière-plan : met à jour l'appareil sauf si le réglage vient d'être modifié ici.
 async function chargerReglage() {
-  try { reglage = await lireReglage(); } catch { reglage = null; texteReglage.textContent = "Réglage indisponible pour le moment."; return; }
+  const debut = Date.now();
+  try {
+    const v = await lireReglage();
+    if (reglages.recevoirServeur("lecture", v, debut)) chat.reglageChange(v);
+  } catch { /* connexion absente ou lente : réglage de l'appareil conservé */ }
   majReglage();
 }
 
-async function basculerReglage(e) {
+// V0.7 : appliqué et enregistré sur l'appareil tout de suite (même sans connexion), puis envoyé au compte.
+function basculerReglage(e) {
   const voulu = e.target.checked;
-  sauvegarde = true;
-  majReglage();
-  try {
-    reglage = await ecrireReglage(voulu);       // la base fait foi (conservé après reconnexion)
-    chat.reglageChange(reglage);
-    toast(reglage ? "Confirmations de lecture activées." : "Confirmations de lecture désactivées.", "succes");
-  } catch (err) {
-    toast(traduireErreur(err), "erreur");
-  }
-  sauvegarde = false;
+  reglages.modifier("lecture", voulu);
+  chat.reglageChange(voulu);
+  toast(voulu ? "Confirmations de lecture activées." : "Confirmations de lecture désactivées.", "succes");
   majReglage();
 }
 

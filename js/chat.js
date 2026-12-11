@@ -17,12 +17,17 @@ let minuteurLectures = null;
 const ecouteurs = { change: new Set(), entrant: new Set() };
 let ui = {};
 let canal = null;
+let connecte = false;      // temps réel réellement abonné (V0.4.1 : condition de la présence côté serveur)
+const ecouteursConnexion = new Set();
 let demarre = false;
 let plusAnciens = true;
 let initDone = false;
 
 export const onChange = (fn) => ecouteurs.change.add(fn);
 export const onIncoming = (fn) => ecouteurs.entrant.add(fn);
+export const tempsReelConnecte = () => connecte;
+export const onConnexion = (fn) => ecouteursConnexion.add(fn);
+function majConnexion(etat) { if (etat === connecte) return; connecte = etat; ecouteursConnexion.forEach((f) => f(etat)); }
 const notifier = () => ecouteurs.change.forEach((f) => f());
 
 const ms = (m) => Date.parse(m.created_at);
@@ -320,6 +325,7 @@ export async function start() {
     })
     .subscribe((statut) => {
       statutConnexion(statut === "SUBSCRIBED");
+      majConnexion(statut === "SUBSCRIBED");
       if (statut === "SUBSCRIBED") rattraper();
     });
 
@@ -333,6 +339,7 @@ export function stop() {
   clearInterval(minuteurLectures); minuteurLectures = null;
   dernierMarque = null; marquageEnCours = false; marquageRelance = false; reglageActif = true;
   if (canal) { sb.removeChannel(canal); canal = null; }
+  majConnexion(false);
   msgs.clear();
   plusAnciens = true;
   if (ui.liste) rendre();

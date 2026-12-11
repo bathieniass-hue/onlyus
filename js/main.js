@@ -14,6 +14,8 @@ import * as profil from "./profile.js";
 import { initPWA } from "./pwa.js";
 import { viderPhotos } from "./avatar.js";
 import * as notif from "./notifications.js";
+import * as presence from "./presence.js";
+import { actualiserPhotoNotif, effacerPhotoNotif } from "./notif-photo.js";
 
 initPWA();
 
@@ -27,7 +29,11 @@ let dernierControle = 0;
 let minuteurDemandes = null;
 
 // Déconnexion de CET appareil uniquement (le défaut « global » couperait aussi l'autre appareil).
-const deconnecter = async () => { await notif.retirerAvantDeconnexion(); return sb.auth.signOut({ scope: "local" }); };
+const deconnecter = async () => {
+  await notif.retirerAvantDeconnexion();     // retire la présence puis l'abonnement Push de CET appareil
+  return sb.auth.signOut({ scope: "local" });
+};
+const photoNotif = () => { if (entre !== null) actualiserPhotoNotif(notif.modeCourant(), state.partner); };
 
 if (cleRefusee) {
   afficherEcran("config");
@@ -61,6 +67,13 @@ function demarrer() {
   });
   notif.ecouterOuverture(() => { location.hash = "#/discussion"; });
   notif.initVisibilite();
+  // V0.4.1 : présence côté serveur (pas de notification système pour ce qu'on voit déjà à l'écran)
+  presence.configurer({
+    vue: () => (entre === null ? null : vueCourante === "discussion" ? "discussion" : "app"),
+    connecte: chat.tempsReelConnecte,
+  });
+  chat.onConnexion(() => presence.evaluer());
+  notif.onChange(photoNotif);
   document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); });
 
   sb.auth.onAuthStateChange((evenement, session) => {
@@ -117,6 +130,7 @@ function ouvrirApp(user) {
   }
   chat.start();
   notif.synchroniser();          // met à jour le mode et l'abonnement Push (jamais de demande d'autorisation ici)
+  presence.demarrer();
   afficherEcran("app");
   route();
   verifierDemandes(true);
@@ -126,6 +140,7 @@ function ouvrirApp(user) {
 
 function arreterApp() {
   entre = null;
+  presence.arreter();
   chat.stop();
   clearInterval(minuteurDemandes);
   $("#pastille-profil").hidden = true;
@@ -143,11 +158,14 @@ function route() {
   });
   if (vueCourante === "discussion") $("#pastille-chat").hidden = true;
   VUES[vueCourante].show();
+  presence.evaluer();
+  photoNotif();
 }
 
 function sortir() {
   arreterApp();
   viderPhotos();
+  effacerPhotoNotif();
   verification.arreter();
   reinitialiser();
   $("#pastille-chat").hidden = true;

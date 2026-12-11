@@ -1,4 +1,4 @@
-// Section « Notifications » de la page Profil (V0.4).
+// Section « Notifications » de la page Profil (V0.4 ; curseur « Volume des sons » en V0.4.1).
 import { el, toast, traduireErreur } from "./ui.js";
 import * as notif from "./notifications.js";
 
@@ -32,7 +32,45 @@ export function creerCarteNotifications() {
   const listeModes = el("div", { class: "choix-liste", role: "radiogroup", "aria-label": "Contenu des notifications" });
   const selectSon = el("select", { id: "notif-son", "aria-label": "Son des alertes dans l'application", onchange: (e) => { notif.ecrireSon(e.target.value); } },
     ...notif.sons.SONS.map((s) => el("option", { value: s.id, text: s.nom })));
-  const boutonEcouter = el("button", { type: "button", class: "btn btn-secondaire btn-petit", id: "btn-notif-ecouter", text: "Écouter", onclick: () => notif.sons.jouer(selectSon.value) });
+  const boutonEcouter = el("button", { type: "button", class: "btn btn-secondaire btn-petit", id: "btn-notif-ecouter", text: "Écouter", onclick: () => notif.sons.jouer(selectSon.value, Number(curseur.value)) });
+
+  // ----- Volume des sons (V0.4.1) -----
+  let volumeEnCours = false;
+  const valeurVolume = el("output", { id: "notif-volume-valeur", class: "volume-valeur", for: "notif-volume", text: "" });
+  const curseur = el("input", { type: "range", id: "notif-volume", min: "0", max: "100", step: "5", class: "volume-curseur",
+    "aria-label": "Volume des sons", oninput: () => afficherVolume(Number(curseur.value)), onchange: enregistrerVolume });
+  const boutonTesterSon = el("button", { type: "button", class: "btn btn-secondaire btn-petit", id: "btn-notif-tester-son", text: "Tester le son", onclick: testerSon });
+  const retourVolume = el("p", { class: "discret", id: "notif-retour-volume", role: "status" });
+
+  function afficherVolume(v) {
+    curseur.value = String(v);
+    valeurVolume.textContent = v === 0 ? "0 % (coupé)" : `${v} %`;
+    curseur.style.setProperty("--rempli", `${v}%`);
+    curseur.setAttribute("aria-valuetext", v === 0 ? "0 %, son coupé" : `${v} %`);
+  }
+
+  async function testerSon() {
+    const v = Number(curseur.value);
+    if (v === 0) { retourVolume.textContent = "Volume à 0 % : aucun son n'est joué."; return; }
+    const son = selectSon.value === "aucun" ? notif.sons.SON_DEFAUT : selectSon.value;
+    const joue = await notif.sons.jouer(son, v);
+    retourVolume.textContent = joue ? (selectSon.value === "aucun" ? "Aperçu avec le son « Doux » (vous avez choisi « Aucun son »)." : "")
+      : "Le son n'a pas pu être joué (téléphone en silencieux ou audio bloqué par le navigateur ?).";
+  }
+
+  async function enregistrerVolume() {
+    const voulu = Number(curseur.value);
+    if (volumeEnCours) return;
+    volumeEnCours = true; curseur.disabled = true; retourVolume.textContent = "";
+    try {
+      afficherVolume(await notif.ecrireVolume(voulu));
+      retourVolume.textContent = "Volume enregistré sur votre compte.";
+    } catch (err) {
+      afficherVolume(notif.volumeCourant());          // l'interface reflète ce que le serveur a vraiment retenu
+      retourVolume.textContent = "Volume non enregistré : " + traduireErreur(err);
+    }
+    volumeEnCours = false; curseur.disabled = false;
+  }
   const boutonTest = el("button", { type: "button", class: "btn btn-secondaire btn-petit", id: "btn-notif-test", text: "Envoyer une notification de test", onclick: lancerTest });
   const retourTest = el("p", { class: "discret", id: "notif-retour-test", role: "status" });
 
@@ -65,6 +103,7 @@ export function creerCarteNotifications() {
     try { await notif.chargerMode(); } catch { /* garde le dernier mode connu */ }
     etat = await notif.etatAppareil();
     selectSon.value = notif.lireSon();
+    afficherVolume(notif.volumeCourant());
     dessiner();
   }
 
@@ -133,10 +172,17 @@ export function creerCarteNotifications() {
     el("div", { class: "notif-son" }, selectSon, boutonEcouter),
     el("p", { class: "discret", text: "Ce son est joué quand OnlyUs est ouvert sur une autre page. Il est propre à cet appareil. Quand OnlyUs est en arrière-plan ou fermé, c'est le son de notification de votre téléphone qui est utilisé : OnlyUs ne peut pas le choisir (réglez-le dans les paramètres du téléphone)." }),
 
+    el("h3", { class: "notif-sous-titre", text: "Volume des sons" }),
+    el("div", { class: "notif-volume" }, curseur, valeurVolume),
+    el("div", { class: "actions" }, boutonTesterSon),
+    retourVolume,
+    el("p", { class: "discret", text: "Agit uniquement sur les sons d'OnlyUs, quand l'application est ouverte. À 0 %, aucun son n'est joué. Ce réglage est enregistré sur votre compte et retrouvé après reconnexion. Il ne change ni le volume de votre téléphone, ni le son des notifications reçues quand OnlyUs est fermé." }),
+
     el("h3", { class: "notif-sous-titre", text: "Test" }),
     el("div", { class: "actions" }, boutonTest),
     retourTest);
 
+  afficherVolume(notif.volumeCourant());
   dessiner();
   return { carte, actualiser };
 }

@@ -5,15 +5,17 @@ import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour } from "./ui.js";
 import { appliquerAvatar } from "./avatar.js";
 import { chargerProfils } from "./profiles.js";
-import { lireReglage, marquerLu, lireConfirmations } from "./receipts.js";
+import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
 
 const PAGE = 40;
 const COLONNES = "id, sender_id, body, created_at";
-const msgs = new Map(); // id -> { id, sender_id, body, created_at, statut: 'envoi'|'ok'|'echec', lu: boolean }
+const msgs = new Map(); // id -> { id, sender_id, body, created_at, statut: 'envoi'|'ok'|'echec', lu: boolean, distribue: boolean }
 let reglageActif = true;   // MES confirmations de lecture (la base applique le réglage ; ici : affichage seulement)
 let dernierMarque = null;  // dernier message de l'autre déjà signalé comme vu
 let marquageEnCours = false, marquageRelance = false;
 let minuteurLectures = null;
+let dernierDistribue = null;  // V0.5 : dernier message de l'autre déjà signalé comme arrivé sur cet appareil
+let distribEnCours = false, distribRelance = false;
 const ecouteurs = { change: new Set(), entrant: new Set() };
 let ui = {};
 let canal = null;
@@ -41,7 +43,7 @@ export function dernierMessage() {
 function fusionner(row) {
   const prec = msgs.get(row.id);
   msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: row.body, created_at: row.created_at, statut: "ok",
-    lu: prec ? prec.lu : false });
+    lu: prec ? prec.lu : false, distribue: prec ? prec.distribue : false });
   return !prec;
 }
 
@@ -123,17 +125,20 @@ function statutConnexion(ok) {
 }
 
 const SVG = "http://www.w3.org/2000/svg";
-// Une coche = Envoyé (gris) ; deux coches = Lu (bleu). Jamais la couleur seule : le nombre de coches et le libellé accessible changent aussi.
-function cochesEnvoi(lu) {
+// Une coche grise = Envoyé ; deux coches grises = Distribué (V0.5) ; deux coches bleues = Lu.
+// Jamais la couleur seule : le nombre de coches et le libellé accessible changent aussi.
+const LIBELLES = { envoye: "Envoyé", distribue: "Distribué", lu: "Lu" };
+function cochesEnvoi(etat) {
+  const deux = etat !== "envoye";
   const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", lu ? "0.8 1.5 13.2 8" : "0.8 1.5 9.4 8");
-  svg.setAttribute("class", lu ? "coches lu" : "coches envoye");
+  svg.setAttribute("viewBox", deux ? "0.8 1.5 13.2 8" : "0.8 1.5 9.4 8");
+  svg.setAttribute("class", "coches " + etat);
   svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", lu ? "Lu" : "Envoyé");
+  svg.setAttribute("aria-label", LIBELLES[etat]);
   const trace = (d) => { const p = document.createElementNS(SVG, "path"); p.setAttribute("d", d); svg.append(p); };
   // Gabarit proche de la référence : traits épais, bouts ronds ; la 2e coche a un bras gauche COURT pour ne pas toucher la 1re.
   trace("M1.55 6.55 3.65 8.6 9.3 2.25");
-  if (lu) trace("M7 7.85 7.85 8.65 13.25 2.25");
+  if (deux) trace("M7 7.85 7.85 8.65 13.25 2.25");
   return svg;
 }
 
@@ -156,7 +161,8 @@ function elementMessage(m) {
   const moi = m.sender_id === state.me.id;
   let info = heure(m.created_at);
   if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
-  const coches = moi && m.statut === "ok" ? [cochesEnvoi(m.lu)] : moi && m.statut === "envoi" ? [iconeHorloge()] : [];
+  const etat = m.lu ? "lu" : m.distribue ? "distribue" : "envoye";
+  const coches = moi && m.statut === "ok" ? [cochesEnvoi(etat)] : moi && m.statut === "envoi" ? [iconeHorloge()] : [];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}`, "data-id": m.id },
     el("div", { class: "bulle" }, el("p", { text: m.body }), el("small", {}, info, ...coches)));
   if (m.statut === "echec") {
@@ -248,10 +254,53 @@ function appliquerLecture(idMessage) {
   return true;
 }
 
+// ---------- V0.5 : « Distribué » ----------
+// Côté destinataire : dès que des messages de l'autre sont REÇUS par cet appareil (chargement, rattrapage, temps
+// réel), on le signale. Pas besoin que la discussion soit affichée. Toujours actif (choix du propriétaire).
+async function signalerDistribution() {
+  if (!demarre || !state.me) return;
+  if (distribEnCours) { distribRelance = true; return; }
+  const entrants = [...msgs.values()].filter((m) => m.statut === "ok" && m.sender_id !== state.me.id);
+  if (!entrants.length) return;
+  const m = entrants.reduce((a, b) => (apres(b, a) ? b : a));
+  if (dernierDistribue && !apres(m, dernierDistribue)) return;
+  distribEnCours = true;
+  try {
+    const r = await marquerDistribue(m.id);
+    if (r === "ok" || r === "not_found") dernierDistribue = m;
+  } catch { /* hors ligne, ou serveur sans la V0.5 : on réessaiera au prochain message */ }
+  distribEnCours = false;
+  if (distribRelance) { distribRelance = false; signalerDistribution(); }
+}
+
+// Côté expéditeur : statuts de MES messages pas encore « Distribué » (ni « Lu »).
+const mesNonDistribues = () => [...msgs.values()].filter((m) => m.sender_id === state.me.id && m.statut === "ok" && !m.distribue && !m.lu);
+
+async function chargerDistributions() {
+  if (!demarre || !state.me) return;
+  const ids = mesNonDistribues().map((m) => m.id);
+  if (!ids.length) return;
+  try {
+    const d = await lireDistributions(ids);
+    let change = false;
+    for (const x of d) change = appliquerDistribution(x.message_id) || change;
+    if (change) rendre();
+  } catch { /* on réessaiera */ }
+}
+
+function appliquerDistribution(idMessage) {
+  const m = msgs.get(idMessage);
+  if (!m || m.sender_id !== state.me.id || m.distribue) return false;
+  m.distribue = true;
+  return true;
+}
+// Rattrapage commun : lectures et distributions de mes messages, et ma propre distribution si un envoi avait échoué.
+const chargerStatuts = () => { chargerLectures(); chargerDistributions(); signalerDistribution(); };
+
 // Appelé par le Profil quand le réglage change : la base masque / réaffiche les confirmations reçues.
 export function reglageChange(actif) {
   reglageActif = actif;
-  if (!actif) { for (const m of msgs.values()) m.lu = false; if (ui.liste) rendre(); }
+  if (!actif) { for (const m of msgs.values()) m.lu = false; if (ui.liste) rendre(); chargerDistributions(); }   // « Distribué » reste visible
   else { chargerLectures(); verifierLecture(); }
 }
 
@@ -271,6 +320,7 @@ async function chargerRecents() {
   plusAnciens = data.length === PAGE;
   rendre({ versBas: true });
   notifier();
+  signalerDistribution();
 }
 
 async function chargerAnciens() {
@@ -284,7 +334,7 @@ async function chargerAnciens() {
   data.forEach(fusionner);
   plusAnciens = data.length === PAGE;
   rendre({ conserverPosition: true });
-  chargerLectures();
+  chargerStatuts();
 }
 
 // Récupère ce qui a pu être manqué (écran verrouillé, coupure réseau…)
@@ -298,8 +348,8 @@ async function rattraper() {
       .gt("created_at", dernier.created_at).order("created_at", { ascending: true }).limit(200);
     if (error) throw error;
     const nouveaux = data.filter(fusionner);
-    if (nouveaux.length) { rendre(); notifier(); signalerEntrants(nouveaux); }
-    chargerLectures();
+    if (nouveaux.length) { rendre(); notifier(); signalerEntrants(nouveaux); signalerDistribution(); }
+    chargerStatuts();
   } catch { /* hors ligne : on réessaiera au prochain événement */ }
 }
 
@@ -310,7 +360,7 @@ export async function start() {
   try { reglageActif = await lireReglage(); } catch { reglageActif = true; }
   try { await chargerRecents(); }
   catch (e) { toast(traduireErreur(e), "erreur"); }
-  chargerLectures();
+  chargerStatuts();
 
   canal = sb.channel("onlyus-messages")
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (p) => {
@@ -318,10 +368,15 @@ export async function start() {
       rendre();
       notifier();
       if (nouveau) signalerEntrants([p.new]);
+      if (p.new.sender_id !== state.me.id) signalerDistribution();
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, (p) => {
       // La base ne diffuse que ce que je suis autorisé à voir ; je ne retiens que mes propres messages.
       if (reglageActif && appliquerLecture(p.new.message_id)) rendre();
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_deliveries" }, (p) => {
+      // V0.5 : la base ne diffuse que les statuts de MES messages ; indépendant du réglage de lecture.
+      if (appliquerDistribution(p.new.message_id)) rendre();
     })
     .subscribe((statut) => {
       statutConnexion(statut === "SUBSCRIBED");
@@ -331,13 +386,14 @@ export async function start() {
 
   // Filet de sécurité (iPhone : l'app suspendue peut manquer des événements temps réel)
   clearInterval(minuteurLectures);
-  minuteurLectures = setInterval(() => { if (document.visibilityState === "visible") chargerLectures(); }, 20000);
+  minuteurLectures = setInterval(() => { if (document.visibilityState === "visible") chargerStatuts(); }, 20000);
 }
 
 export function stop() {
   demarre = false;
   clearInterval(minuteurLectures); minuteurLectures = null;
   dernierMarque = null; marquageEnCours = false; marquageRelance = false; reglageActif = true;
+  dernierDistribue = null; distribEnCours = false; distribRelance = false;
   if (canal) { sb.removeChannel(canal); canal = null; }
   majConnexion(false);
   msgs.clear();

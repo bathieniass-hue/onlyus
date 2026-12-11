@@ -34,3 +34,22 @@ export async function lireConfirmations(ids) {
   }
   return trouves;
 }
+
+// ---------- V0.5 : « Distribué » (toujours actif, indépendant du réglage ci-dessus) ----------
+// « Les messages de l'autre jusqu'à celui-ci sont arrivés sur cet appareil. » → ok | own_message | not_found
+export async function marquerDistribue(idMessage) {
+  const { data, error } = await sb.rpc("mark_delivered", { p_up_to_message_id: idMessage });
+  if (error) throw error;
+  return data;
+}
+
+// Statuts « Distribué » de MES messages (la base ne montre que ceux de mes propres messages).
+export async function lireDistributions(ids) {
+  const trouves = [];
+  for (let i = 0; i < ids.length; i += 80) {
+    const { data, error } = await sb.from("message_deliveries").select("message_id").in("message_id", ids.slice(i, i + 80));
+    if (error) throw error;
+    trouves.push(...data);
+  }
+  return trouves;
+}

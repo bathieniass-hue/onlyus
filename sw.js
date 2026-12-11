@@ -1,8 +1,9 @@
-// OnlyUs : service worker (V0.4.0)
+// OnlyUs : service worker (V0.4.1)
 // Rôle : permettre l'installation et ouvrir l'INTERFACE hors ligne.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
 // Changez VERSION à chaque mise à jour du site pour forcer le rafraîchissement.
-const VERSION = "onlyus-v0.4.0";
+const VERSION = "onlyus-v0.4.1";
+const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const COQUILLE = [
   "./",
@@ -29,6 +30,8 @@ const COQUILLE = [
   "js/notifications.js",
   "js/notifications-ui.js",
   "js/sounds.js",
+  "js/presence.js",
+  "js/notif-photo.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
   SUPABASE_ESM,
@@ -46,7 +49,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION && k !== CACHE_PHOTO).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
@@ -88,6 +91,26 @@ self.addEventListener("fetch", (e) => {
 // Aucune donnée n'est mise en cache et rien n'est journalisé.
 const ICONE = "icons/icon-192.png";
 
+// Safari (iPhone, iPad, Mac) : chaque Push reçu DOIT afficher une notification, sinon le système peut retirer
+// l'abonnement. Depuis la V0.4.1, le SERVEUR n'envoie plus de Push à un appareil où OnlyUs est visible (présence
+// temporaire, voir supabase/07_notifications_v041.sql) : ce qui arrive ici doit donc être affiché, jamais avalé.
+const UA = (self.navigator && self.navigator.userAgent) || "";
+const SAFARI = /AppleWebKit/.test(UA) && !/Chrome|Chromium|CriOS|Edg|OPR|SamsungBrowser|Android/.test(UA);
+
+// Miniature locale de la photo de l'expéditeur -> data: URL (aucune adresse réseau, aucun lien privé).
+async function photoExpediteur() {
+  try {
+    const cache = await caches.open(CACHE_PHOTO);
+    const rep = await cache.match(new URL("__onlyus/photo-expediteur", self.registration.scope).href);
+    if (!rep || rep.headers.get("Content-Type") !== "image/jpeg") return null;
+    const octets = new Uint8Array(await rep.arrayBuffer());
+    if (!octets.length || octets.length > 48 * 1024) return null;
+    let bin = "";
+    for (let i = 0; i < octets.length; i += 8192) bin += String.fromCharCode.apply(null, octets.subarray(i, i + 8192));
+    return "data:image/jpeg;base64," + btoa(bin);
+  } catch { return null; }
+}
+
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
@@ -96,13 +119,18 @@ self.addEventListener("push", (e) => {
   const tag = typeof d.tag === "string" && d.tag ? d.tag.slice(0, 80) : "onlyus";
 
   e.waitUntil((async () => {
-    // Application ouverte ET visible : le temps réel et l'alerte interne s'en chargent (pas de notification système
-    // inutile, pas de doublon). Le message de test s'affiche toujours.
-    const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const visible = fenetres.some((c) => c.visibilityState === "visible");
-    if (visible && d.test !== true) return;
+    // Hors Safari (Android/Chrome...) : filet de sécurité si la présence serveur a expiré alors que l'app est visible
+    // (le temps réel affiche déjà le message). Sur Safari : toujours afficher (voir plus haut).
+    if (!SAFARI && d.test !== true) {
+      const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      if (fenetres.some((c) => c.visibilityState === "visible")) return;
+    }
+    // Photo : seulement pour une notification « complète » (le serveur n'envoie un vrai nom qu'en mode complet),
+    // et pas sur Safari qui affiche de toute façon l'icône de l'application.
+    const complete = d.test !== true && titre !== "OnlyUs";
+    const photo = complete && !SAFARI ? await photoExpediteur() : null;
     await self.registration.showNotification(titre, {
-      body: corps, tag, icon: ICONE, badge: ICONE, lang: "fr",
+      body: corps, tag, icon: photo || ICONE, badge: ICONE, lang: "fr",
       data: { url: "#/discussion" },
     });
   })());

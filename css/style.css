@@ -228,3 +228,25 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 }
 .alerte-appli strong { font-size: .95rem; }
 .alerte-appli span { font-size: .9rem; opacity: .95; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- Volume des sons (V0.4.1) --- */
+.notif-volume { display: flex; align-items: center; gap: 12px; }
+.volume-curseur {
+  -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; width: auto; height: 32px; min-height: 0;
+  margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; --rempli: 70%;
+}
+.volume-curseur::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--c500) 0 var(--rempli), var(--c100) var(--rempli) 100%);
+  border: 1px solid var(--bordure);
+}
+.volume-curseur::-moz-range-track { height: 8px; border-radius: 999px; background: var(--c100); border: 1px solid var(--bordure); }
+.volume-curseur::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--c500); }
+.volume-curseur::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--c600); box-shadow: 0 1px 4px rgba(12, 74, 110, .25);
+}
+.volume-curseur::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid var(--c600); }
+.volume-curseur:focus-visible { outline: 2px solid var(--c500); outline-offset: 4px; border-radius: 8px; }
+.volume-curseur:disabled { opacity: .6; }
+.volume-valeur { flex: none; min-width: 4.5em; text-align: right; font-weight: 600; color: var(--c700); font-variant-numeric: tabular-nums; }

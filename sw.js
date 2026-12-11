@@ -1,9 +1,12 @@
-// OnlyUs : service worker (V0.6.0)
-// Rôle : permettre l'installation et ouvrir l'INTERFACE hors ligne.
+// OnlyUs : service worker (V0.7.0)
+// Rôle : permettre l'installation et ouvrir l'INTERFACE tout de suite, avec ou sans connexion.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
-// Changez VERSION à chaque mise à jour du site pour forcer le rafraîchissement.
-const VERSION = "onlyus-v0.6.0";
-const DELAI_RESEAU_MS = 4000;   // V0.6 : réseau trop lent -> copie locale tout de suite (elle sera mise à jour en arrière-plan)
+// V0.7 : « d'abord l'appareil ». L'interface est servie depuis la copie locale IMMÉDIATEMENT, même quand une connexion
+// existe mais est très lente (avant : on attendait le réseau jusqu'à 4 s PAR fichier). La copie est rafraîchie en
+// arrière-plan quand elle a plus de 30 minutes. Changez VERSION à chaque mise à jour du site : la nouvelle version
+// s'installe en arrière-plan et l'application propose d'actualiser.
+const VERSION = "onlyus-v0.7.0";
+const FRAICHEUR_MS = 30 * 60 * 1000;   // au-delà, la copie locale d'un fichier du site est revérifiée en arrière-plan
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const COQUILLE = [
@@ -34,16 +37,34 @@ const COQUILLE = [
   "js/presence.js",
   "js/notif-photo.js",
   "js/local-db.js",
+  "js/reglages.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
-  SUPABASE_ESM,
 ];
+
+// Bibliothèque Supabase (jsDelivr) : le fichier principal importe d'autres fichiers jsDelivr. On les met TOUS en
+// cache à l'installation, sinon la première ouverture sans connexion échouerait.
+async function precacherEsm(cache, url, profondeur = 0) {
+  if (profondeur > 3) return;
+  if (await cache.match(url)) return;
+  const rep = await fetch(url);
+  if (!rep.ok) return;
+  await cache.put(url, rep.clone());
+  const texte = await rep.text();
+  const liens = new Set();
+  for (const m of texte.matchAll(/(?:from|import)\s*\(?\s*["'](\/npm\/[^"']+)["']/g)) liens.add(new URL(m[1], url).href);
+  await Promise.allSettled([...liens].map((l) => precacherEsm(cache, l, profondeur + 1)));
+}
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(VERSION).then((cache) =>
-      // allSettled : un fichier manquant ne bloque pas l'installation
-      Promise.allSettled(COQUILLE.map((u) => cache.add(u)))
+      // allSettled : un fichier manquant ne bloque pas l'installation. cache:"reload" : toujours la version du serveur
+      // (jamais une copie plus ancienne du cache HTTP du navigateur).
+      Promise.allSettled([
+        ...COQUILLE.map((u) => cache.add(new Request(u, { cache: "reload" }))),
+        precacherEsm(cache, SUPABASE_ESM),
+      ])
     )
   );
   self.skipWaiting();
@@ -55,6 +76,12 @@ self.addEventListener("activate", (e) => {
   );
   self.clients.claim();
 });
+
+// Copie plus ancienne que FRAICHEUR_MS ? (en-tête « Date » du serveur ; absent -> à revérifier)
+function trop_ancienne(rep) {
+  const d = Date.parse(rep.headers.get("date") || "");
+  return !d || Date.now() - d > FRAICHEUR_MS;
+}
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -69,28 +96,23 @@ self.addEventListener("fetch", (e) => {
   const cdn = url.hostname === "cdn.jsdelivr.net";
   if (!memeOrigine && !cdn) return;
 
-  // Réseau d'abord (toujours à jour), cache en secours (hors ligne). V0.6 : si le réseau ne répond pas en 4 s
-  // (réseau très faible), la copie locale est servie ; la réponse du réseau, si elle arrive, met le cache à jour.
-  const requete = memeOrigine ? new Request(req, { cache: "no-cache" }) : req;
-  const reseau = fetch(requete).then((rep) => {
-    if (rep.ok) {
-      const copie = rep.clone();
-      e.waitUntil(caches.open(VERSION).then((c) => c.put(req, copie)).catch(() => {}));
-    }
-    return rep;
-  });
-  reseau.catch(() => {});
-  const secours = () => caches.match(req, { ignoreSearch: req.mode === "navigate" }).then(
-    (r) => r || (req.mode === "navigate" ? caches.match("index.html") : null)
-  );
   e.respondWith((async () => {
-    try {
-      const rapide = await Promise.race([reseau, new Promise((ok) => setTimeout(ok, DELAI_RESEAU_MS, null))]);
-      if (rapide) return rapide;
-      return (await secours()) || (await reseau);
-    } catch {
-      return (await secours()) || Response.error();
+    const cache = await caches.open(VERSION);
+    const navigation = req.mode === "navigate";
+    const copie = (await cache.match(req, { ignoreSearch: navigation })) || (navigation ? await cache.match("index.html") : null);
+
+    // Recherche sur le réseau, copie gardée pour la prochaine fois. Fichiers jsDelivr : versions figées (jamais revérifiées).
+    const reseau = () => fetch(memeOrigine ? new Request(req, { cache: "no-cache", priority: "low" }) : req).then((rep) => {
+      if (rep.ok) cache.put(req, rep.clone()).catch(() => {});
+      return rep;
+    });
+
+    if (copie) {
+      // L'interface s'ouvre tout de suite. Revérification en arrière-plan seulement si la copie est ancienne.
+      if (memeOrigine && trop_ancienne(copie)) e.waitUntil(reseau().catch(() => {}));
+      return copie;
     }
+    try { return await reseau(); } catch { return Response.error(); }
   })());
 });
 

@@ -1,4 +1,4 @@
-// OnlyUs : service worker (V0.8.0)
+// OnlyUs : service worker (V0.8.1)
 // Rôle : permettre l'installation et ouvrir l'INTERFACE tout de suite, avec ou sans connexion.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
 // V0.7 : « d'abord l'appareil ». L'interface est servie depuis la copie locale IMMÉDIATEMENT, même quand une connexion
@@ -7,7 +7,7 @@
 // s'installe en arrière-plan et l'application propose d'actualiser.
 // V0.8 : « Distribué » confirmé par le téléphone lui-même : à chaque Push reçu, le service worker note la réception
 // sur l'appareil puis la confirme au serveur (voir js/delivery-queue.js et supabase/09_push_delivery_confirm.sql).
-const VERSION = "onlyus-v0.8.0";
+const VERSION = "onlyus-v0.8.1";
 const FRAICHEUR_MS = 30 * 60 * 1000;   // au-delà, la copie locale d'un fichier du site est revérifiée en arrière-plan
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";

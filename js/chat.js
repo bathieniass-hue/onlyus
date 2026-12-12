@@ -71,11 +71,27 @@ function aSauvegarder(id) {
   aSauver.add(id);
   if (!minuteurSauvegarde) { minuteurSauvegarde = true; queueMicrotask(sauvegarder); }
 }
-function sauvegarder() {
+async function sauvegarder() {
   minuteurSauvegarde = null;
   const liste = [...aSauver].map((id) => msgs.get(id)).filter((m) => m && m.statut === "ok");
   aSauver.clear();
-  return local.enregistrerMessages(liste);
+  if (!liste.length) return true;
+  return (await local.enregistrerMessages(liste)) !== null;   // false : écriture impossible (le curseur ne doit pas avancer)
+}
+
+// V0.8.1 : curseur de rattrapage = date du dernier message dont TOUS les précédents sont déjà reçus ET écrits sur
+// l'appareil. Seul un rattrapage complet le fait avancer (jamais un événement temps réel isolé : sinon un message
+// arrivé en direct juste après une coupure ferait sauter les messages manqués pendant la coupure).
+const CLE_CURSEUR = "curseur";
+const MARGE_CURSEUR_MS = 60 * 1000;   // on revient 1 min en arrière : une écriture validée en retard ne peut pas être oubliée
+async function lireCurseur() {
+  const c = await local.lireMeta(CLE_CURSEUR);
+  return c && typeof c.depuis === "string" && !Number.isNaN(Date.parse(c.depuis)) ? c.depuis : null;
+}
+async function avancerCurseur(date) {
+  if (!date || !(await sauvegarder())) return;    // d'abord les messages sur l'appareil, ensuite seulement le curseur
+  const prec = await lireCurseur();
+  if (!prec || Date.parse(date) > Date.parse(prec)) await local.ecrireMeta(CLE_CURSEUR, { depuis: date });
 }
 
 async function chargerCache() {
@@ -380,6 +396,7 @@ async function chargerRecents() {
   notifier();
   signalerDistribution();
   local.ecrireMeta("synchro", { derniere: new Date().toISOString() });
+  if (data.length) await avancerCurseur(data.reduce((a, b) => (ms(b) > ms(a) ? b : a)).created_at);
 }
 
 async function chargerAnciens() {
@@ -410,7 +427,12 @@ async function rattraper() {
   const confirmes = [...msgs.values()].filter((m) => m.statut === "ok");
   try {
     if (!confirmes.length) return await chargerRecents();
-    let depuis = confirmes.reduce((a, b) => (ms(b) > ms(a) ? b : a)).created_at;
+    // V0.8.1 : on repart du curseur enregistré (et non du dernier message vu, qui peut venir du temps réel).
+    // Sans curseur (première mise à jour) : ancien comportement, puis le curseur s'installe.
+    const dernierVu = confirmes.reduce((a, b) => (ms(b) > ms(a) ? b : a)).created_at;
+    const curseur = await lireCurseur();
+    let depuis = curseur && Date.parse(curseur) < Date.parse(dernierVu)
+      ? new Date(Date.parse(curseur) - MARGE_CURSEUR_MS).toISOString() : dernierVu;
     const nouveaux = [];
     // V0.6 : après une longue absence (cache local ancien), on rattrape page par page, sans trou.
     for (let page = 0; page < PAGES_RATTRAPAGE; page++) {
@@ -418,9 +440,11 @@ async function rattraper() {
         .gt("created_at", depuis).order("created_at", { ascending: true }).limit(200);
       if (error) throw error;
       nouveaux.push(...data.filter(fusionner));
+      if (data.length) await avancerCurseur(data[data.length - 1].created_at);   // page reçue ET écrite : le curseur avance
       if (data.length < 200) break;
       depuis = data[data.length - 1].created_at;
     }
+    if (!curseur) await avancerCurseur(dernierVu);
     local.ecrireMeta("synchro", { derniere: new Date().toISOString() });
     if (nouveaux.length) { rendre(); notifier(); signalerEntrants(nouveaux); signalerDistribution(); }
     chargerStatuts();

@@ -45,19 +45,27 @@ export function ouvrir(idCompte) {
   fermer();
   compte = idCompte;
   ouverture = new Promise((ok) => {
-    let r;
-    try { r = indexedDB.open(PREFIXE + idCompte, VERSION_BASE); } catch { return ok(false); }
-    r.onupgradeneeded = (e) => {
-      for (let v = e.oldVersion + 1; v <= VERSION_BASE; v++) MIGRATIONS[v](r.result, r.transaction);
+    const tenter = (version) => {
+      let r;
+      try { r = version ? indexedDB.open(PREFIXE + idCompte, version) : indexedDB.open(PREFIXE + idCompte); } catch { return ok(false); }
+      r.onupgradeneeded = (e) => {
+        for (let v = e.oldVersion + 1; v <= VERSION_BASE; v++) MIGRATIONS[v](r.result, r.transaction);
+      };
+      r.onsuccess = () => {
+        if (compte !== idCompte) { r.result.close(); return ok(false); }   // compte changé entre-temps
+        base = r.result;
+        base.onversionchange = () => { base.close(); base = null; };   // une version plus récente (autre onglet) prend la main
+        ok(true);
+      };
+      r.onerror = (e) => {
+        // Retour arrière du site : la base est déjà dans une version plus récente que ce code. Les migrations ne font
+        // qu'AJOUTER, donc on la rouvre telle quelle (sans la rétrograder, sans rien effacer) plutôt que de perdre le cache.
+        if (r.error && r.error.name === "VersionError" && version) { e.preventDefault(); return tenter(0); }
+        ok(false);
+      };
+      r.onblocked = () => ok(false);
     };
-    r.onsuccess = () => {
-      if (compte !== idCompte) { r.result.close(); return ok(false); }   // compte changé entre-temps
-      base = r.result;
-      base.onversionchange = () => { base.close(); base = null; };   // une version plus récente (autre onglet) prend la main
-      ok(true);
-    };
-    r.onerror = () => ok(false);
-    r.onblocked = () => ok(false);
+    tenter(VERSION_BASE);
   }).finally(() => { ouverture = null; });
   return ouverture;
 }

@@ -1,11 +1,13 @@
-// OnlyUs : service worker (V0.7.0)
+// OnlyUs : service worker (V0.8.0)
 // Rôle : permettre l'installation et ouvrir l'INTERFACE tout de suite, avec ou sans connexion.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
 // V0.7 : « d'abord l'appareil ». L'interface est servie depuis la copie locale IMMÉDIATEMENT, même quand une connexion
 // existe mais est très lente (avant : on attendait le réseau jusqu'à 4 s PAR fichier). La copie est rafraîchie en
 // arrière-plan quand elle a plus de 30 minutes. Changez VERSION à chaque mise à jour du site : la nouvelle version
 // s'installe en arrière-plan et l'application propose d'actualiser.
-const VERSION = "onlyus-v0.7.0";
+// V0.8 : « Distribué » confirmé par le téléphone lui-même : à chaque Push reçu, le service worker note la réception
+// sur l'appareil puis la confirme au serveur (voir js/delivery-queue.js et supabase/09_push_delivery_confirm.sql).
+const VERSION = "onlyus-v0.8.0";
 const FRAICHEUR_MS = 30 * 60 * 1000;   // au-delà, la copie locale d'un fichier du site est revérifiée en arrière-plan
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
@@ -38,9 +40,16 @@ const COQUILLE = [
   "js/notif-photo.js",
   "js/local-db.js",
   "js/reglages.js",
+  "js/delivery-queue.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
 ];
+
+// V0.8 : file d'attente + envoi des confirmations de distribution. Jamais bloquant : sans ce fichier, les notifications
+// s'affichent comme avant (seule la confirmation par le téléphone est absente).
+try { importScripts("js/delivery-queue.js"); } catch { /* ignoré */ }
+const LIVRAISON = () => self.OnlyUsLivraison || null;
+const UUID_MSG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Bibliothèque Supabase (jsDelivr) : le fichier principal importe d'autres fichiers jsDelivr. On les met TOUS en
 // cache à l'installation, sinon la première ouverture sans connexion échouerait.
@@ -141,29 +150,57 @@ async function photoExpediteur() {
   } catch { return null; }
 }
 
-self.addEventListener("push", (e) => {
-  let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
+// Affiche la notification (ou, hors Safari, la laisse au temps réel si l'application est visible).
+async function afficher(d) {
   const titre = typeof d.t === "string" && d.t ? d.t.slice(0, 60) : "OnlyUs";
   const corps = typeof d.b === "string" && d.b ? d.b.slice(0, 160) : "Nouveau message";
   const tag = typeof d.tag === "string" && d.tag ? d.tag.slice(0, 80) : "onlyus";
+  // Hors Safari (Android/Chrome...) : filet de sécurité si la présence serveur a expiré alors que l'app est visible
+  // (le temps réel affiche déjà le message). Sur Safari : toujours afficher (voir plus haut).
+  if (!SAFARI && d.test !== true) {
+    const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (fenetres.some((c) => c.visibilityState === "visible")) return;
+  }
+  // Photo : seulement pour une notification « complète » (le serveur n'envoie un vrai nom qu'en mode complet),
+  // et pas sur Safari qui affiche de toute façon l'icône de l'application.
+  const complete = d.test !== true && titre !== "OnlyUs";
+  const photo = complete && !SAFARI ? await photoExpediteur() : null;
+  await self.registration.showNotification(titre, {
+    body: corps, tag, icon: photo || ICONE, badge: ICONE, lang: "fr",
+    data: { url: "#/discussion" },
+  });
+}
+
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
+  // V0.8 : identifiant du message (absent d'un Push de test ou d'un serveur ancien -> aucune confirmation).
+  const mid = d.test !== true && typeof d.mid === "string" && UUID_MSG.test(d.mid) ? d.mid.toLowerCase() : null;
 
   e.waitUntil((async () => {
-    // Hors Safari (Android/Chrome...) : filet de sécurité si la présence serveur a expiré alors que l'app est visible
-    // (le temps réel affiche déjà le message). Sur Safari : toujours afficher (voir plus haut).
-    if (!SAFARI && d.test !== true) {
-      const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      if (fenetres.some((c) => c.visibilityState === "visible")) return;
+    const livraison = LIVRAISON();
+    // 1) Noter la réception SUR L'APPAREIL, sans attendre : jamais devant l'affichage (Safari exige une notification).
+    const note = mid && livraison ? livraison.memoriser(mid).catch(() => {}) : null;
+    // 2) Afficher d'abord. Une erreur d'affichage n'empêche pas de confirmer : l'événement Push a bien été traité ici.
+    try { await afficher(d); } catch { /* ignoré */ }
+    // 3) Confirmer au serveur (délai court). Hors réseau : la confirmation reste notée et repart au prochain événement.
+    if (livraison && mid) {
+      try {
+        await note;
+        const bilan = await livraison.vider();
+        // Android/Chrome : nouvel essai automatique au retour du réseau (Background Sync). Absent sur iPhone : voir rapport.
+        if (bilan && bilan.restantes > 0 && self.registration.sync) { try { await self.registration.sync.register("onlyus-livraison"); } catch { /* ignoré */ } }
+      } catch { /* ignoré */ }
     }
-    // Photo : seulement pour une notification « complète » (le serveur n'envoie un vrai nom qu'en mode complet),
-    // et pas sur Safari qui affiche de toute façon l'icône de l'application.
-    const complete = d.test !== true && titre !== "OnlyUs";
-    const photo = complete && !SAFARI ? await photoExpediteur() : null;
-    await self.registration.showNotification(titre, {
-      body: corps, tag, icon: photo || ICONE, badge: ICONE, lang: "fr",
-      data: { url: "#/discussion" },
-    });
   })());
+});
+
+// Android/Chrome : le réseau est revenu -> envoyer les confirmations restées en attente. (Non disponible sur iPhone.)
+self.addEventListener("sync", (e) => {
+  if (e.tag !== "onlyus-livraison") return;
+  const livraison = LIVRAISON();
+  if (!livraison) return;
+  e.waitUntil(livraison.vider().then((b) => { if (b && b.restantes > 0 && b.raison === "reseau") throw new Error("réessayer"); }));
 });
 
 // Toucher la notification : ouvrir (ou ramener au premier plan) OnlyUs sur la discussion.

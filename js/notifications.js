@@ -9,6 +9,10 @@ import * as sons from "./sounds.js";
 import { arreter as arreterPresence } from "./presence.js";
 import * as local from "./local-db.js";
 import * as reglages from "./reglages.js";
+import "./delivery-queue.js";   // V0.8 : publie self.OnlyUsLivraison (partagé avec le service worker)
+
+const livraison = () => self.OnlyUsLivraison || null;
+const RENOUVELLEMENT_JETON_MS = 7 * 24 * 3600 * 1000;   // jeton technique de distribution : renouvelé au moins chaque semaine
 
 export const MODES = ["full", "discreet", "off"];
 const CLE_SON = "onlyus.notif.son";        // choix du son : propre à CET appareil (jamais envoyé au serveur)
@@ -121,6 +125,28 @@ async function enregistrer(sub) {
   const j = sub.toJSON();
   const { error } = await sb.rpc("register_push_subscription", { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
   if (error) throw error;
+  await preparerLivraison(sub);
+}
+
+// V0.8 : jeton TECHNIQUE de CET appareil, uniquement pour que le service worker confirme « Distribué » quand un Push
+// est réellement reçu (voir supabase/09_push_delivery_confirm.sql). Ce n'est pas le jeton de connexion, qui n'est jamais
+// copié hors de Supabase. Renouvelé s'il manque, s'il a été refusé par le serveur, si l'abonnement a changé ou chaque semaine.
+// Serveur sans la migration 09 : on ignore (aucune confirmation par le téléphone, le reste fonctionne comme avant).
+async function preparerLivraison(sub) {
+  try {
+    const l = livraison();
+    if (!l) return;
+    const { SUPABASE_URL, SUPABASE_KEY } = window.APP_CONFIG || {};
+    const cfg = await l.lireConfig();
+    const valide = cfg && !cfg.invalide && cfg.endpoint === sub.endpoint && cfg.url === SUPABASE_URL && cfg.apikey === SUPABASE_KEY
+      && Date.now() - cfg.cree_le < RENOUVELLEMENT_JETON_MS;
+    if (!valide) {
+      const { data, error } = await sb.rpc("issue_delivery_token", { p_endpoint: sub.endpoint });
+      if (error || typeof data !== "string") return;
+      await l.configurer({ url: SUPABASE_URL, apikey: SUPABASE_KEY, token: data, endpoint: sub.endpoint });
+    }
+    l.vider();   // confirmations restées en attente (réseau coupé au moment du Push) : envoyées dès l'ouverture
+  } catch { /* réessayé à la prochaine ouverture */ }
 }
 
 // À appeler UNIQUEMENT depuis un clic : c'est ce clic qui déclenche la demande d'autorisation du navigateur.
@@ -142,6 +168,7 @@ export async function activer() {
 // Désactive sur CET appareil (l'autre appareil et le mode du compte ne changent pas).
 export async function desactiverAppareil() {
   ecrire(CLE_ACTIF, null);
+  try { const l = livraison(); if (l) await l.effacer(); } catch { /* ignoré */ }   // V0.8 : plus de jeton ni de confirmation en attente
   try {
     const { sub } = await abonnementLocal();
     if (sub) {
@@ -168,6 +195,8 @@ export async function retirerAvantDeconnexion() {
     }
   } catch { /* la déconnexion continue quoi qu'il arrive */ }
   finally {
+    // V0.8 : plus de jeton de distribution ni de confirmation en attente sur cet appareil (après le nettoyage serveur ; 1,5 s max).
+    try { const l = livraison(); if (l) await Promise.race([l.effacer(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignoré */ }
     // V0.6 : déconnexion VOLONTAIRE = raison explicite d'effacer les données locales de CE compte sur CET appareil
     // (après le nettoyage serveur, qui a encore besoin de la session). Jamais bloquant (3 s max).
     if (compte) await local.effacerCompte(compte, "déconnexion volontaire");
@@ -177,6 +206,7 @@ export async function retirerAvantDeconnexion() {
 // À chaque ouverture (jamais de demande d'autorisation ici) : garde l'abonnement serveur à jour.
 export async function synchroniser() {
   reglages.envoyerEnAttente();
+  try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ }   // V0.8 : confirmations restées en attente
   try {
     await chargerMode();
   } catch { /* hors ligne : on garde les réglages de l'appareil */ }
@@ -237,7 +267,12 @@ export function messageEntrant(msg, vueDiscussion) {
 }
 
 export function initVisibilite() {
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") document.title = "OnlyUs"; });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") return;
+    document.title = "OnlyUs";
+    try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ }   // V0.8 : nouvel essai des confirmations en attente
+  });
+  window.addEventListener("online", () => { try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ } });
   // Toucher une notification : le service worker demande d'ouvrir la discussion.
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (e) => {

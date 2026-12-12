@@ -317,7 +317,14 @@ async function signalerDistribution() {
   distribEnCours = true;
   try {
     const r = await marquerDistribue(m.id);
-    if (r === "ok" || r === "not_found") dernierDistribue = m;
+    if (r === "ok" || r === "not_found") {
+      dernierDistribue = m;
+      // V0.8 : le serveur a tout marqué jusqu'à m ; les confirmations du service worker correspondantes sont devenues inutiles.
+      try {
+        const l = self.OnlyUsLivraison;
+        if (l) l.retirer(entrants.filter((x) => !apres(x, m)).map((x) => x.id));
+      } catch { /* ignoré */ }
+    }
   } catch { /* hors ligne, ou serveur sans la V0.5 : on réessaiera au prochain message */ }
   distribEnCours = false;
   if (distribRelance) { distribRelance = false; signalerDistribution(); }

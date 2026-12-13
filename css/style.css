@@ -309,3 +309,21 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .epingle-qui { font-size: .74rem; color: var(--c700); }
 .epingle-texte { font-size: .9rem; color: var(--texte); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .epingle-retirer { flex: none; width: 48px; border: 0; border-left: 1px solid var(--bordure); background: transparent; color: var(--gris); cursor: pointer; display: grid; place-items: center; }
+
+/* V0.10 : sélection multiple et glissement pour répondre */
+.chat-entete[hidden] { display: none; }
+.sel-barre { gap: 0; padding: 8px 6px; background: #e0f2fe; }
+.sel-nb { flex: 1; min-width: 2ch; padding-left: 6px; font-size: 1.1rem; }
+.sel-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--texte); cursor: pointer; }
+.sel-btn:active { background: rgba(14, 165, 233, .18); }
+.sel-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
+.sel-btn svg { fill: currentColor; }
+.msg.selection { background: rgba(14, 165, 233, .16); border-radius: 10px; }
+.feuille-texte { white-space: pre-line; }
+.msg { position: relative; touch-action: pan-y; }
+.msg .bulle { transform: translateX(var(--dx, 0)); transition: transform .18s ease-out; }
+.msg.glisse .bulle { transition: none; }
+.msg.glisse::after { content: "↩"; position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--bordure); color: var(--texte); }
+.msg.glisse.pret::after { background: var(--c500); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .msg .bulle { transition: none; } }
+body.en-selection .toast { top: auto; bottom: 150px; }

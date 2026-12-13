@@ -4,6 +4,8 @@ import { el } from "./ui.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const ICONES = {
+  retour: "M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z",
+  plus: "M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   repondre: "M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z",
   copier: "M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z",
   epingler: "M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z",
@@ -87,6 +89,18 @@ export function confirmer({ titre, texte, bouton, danger = true }) {
     });
     oui.addEventListener("click", () => { reponse = true; f.fermer(); });
     non.addEventListener("click", () => f.fermer());
+  });
+}
+
+// Choix entre plusieurs actions : renvoie l'id choisi, ou null (Annuler / fermeture).
+export function choisir({ titre, texte, choix }) {
+  return new Promise((ok) => {
+    let reponse = null;
+    const boutons = choix.map((c) => el("button", { type: "button", class: "feuille-confirmer danger", "data-choix": c.id, text: c.libelle,
+      onclick: () => { reponse = c.id; f.fermer(); } }));
+    const non = el("button", { type: "button", class: "feuille-annuler", text: "Annuler", onclick: () => f.fermer() });
+    const f = feuille({ titre, contenu: [el("h3", { text: titre }), el("p", { class: "feuille-texte", text: texte }), ...boutons, non],
+      onFermer: () => ok(reponse) });
   });
 }
 

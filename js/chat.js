@@ -9,6 +9,10 @@ import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistri
 import * as local from "./local-db.js";
 import * as reglages from "./reglages.js";
 import * as menu from "./message-menu.js";
+import { creerBarre, activerGlissement } from "./selection.js";
+
+const choisis = new Set();   // V0.10 : ids des messages sélectionnés (mémoire seulement)
+let avalerClic = false;      // le « clic » qui suit un appui long ne doit pas désélectionner
 
 const PAGE = 40;
 const COLONNES = "id, sender_id, body, created_at, reply_to, deleted_at";
@@ -168,13 +172,32 @@ export function init(racine) {
     el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte),
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
 
+  ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
+    epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
   racine.append(
     el("div", { class: "chat" },
-      el("div", { class: "chat-entete" }, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
+      ui.barre.element,
+      ui.entete = el("div", { class: "chat-entete" }, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
       ui.epingles, ui.fil, ui.apercu, ui.form)
   );
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
-  menu.activerAppuiLong(ui.liste, (li) => ouvrirMenuMessage(li));
+  menu.activerAppuiLong(ui.liste, (li) => selectionner(li.dataset.id));
+  activerGlissement(ui.liste, {
+    peut: (li) => !choisis.size && msgs.get(li.dataset.id)?.statut === "ok",
+    repondre: (li) => demarrerReponse(li.dataset.id),
+  });
+  ui.liste.addEventListener("pointerdown", () => { avalerClic = false; }, true);
+  ui.liste.addEventListener("click", (e) => {
+    const li = e.target.closest("li.msg");
+    if (avalerClic) { avalerClic = false; e.stopPropagation(); return; }
+    if (!choisis.size || !li) return;
+    e.preventDefault(); e.stopPropagation();   // en sélection : ni citation ouverte, ni renvoi d'un échec
+    const id = li.dataset.id;
+    if (!choisis.delete(id)) choisis.add(id);
+    majSelection();
+  }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && choisis.size && !menu.feuilleOuverte()) quitterSelection(); });
+  window.addEventListener("hashchange", () => quitterSelection());
 
   const ajuster = () => {
     ui.saisie.style.height = "auto";
@@ -317,6 +340,7 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
   ui.vide.hidden = liste.length > 0;
   ui.plus.hidden = !plusAnciens || liste.length === 0;
   majEntete();
+  majSelection();
   majBandeauEpingles();
   majApercuReponse();
   resoudreInconnus();
@@ -582,6 +606,7 @@ export async function start() {
 }
 
 export function stop() {
+  quitterSelection();
   demarre = false;
   sauvegarder();                     // ne rien perdre de ce qui était déjà reçu
   envoisEnVol.clear();
@@ -632,33 +657,81 @@ async function copierTexte(t) {
   } catch { return false; }
 }
 
-function ouvrirMenuMessage(li) {
-  const m = msgs.get(li.dataset.id);
-  if (!m || !state.me) return;
+// ----- V0.10 : sélection multiple -----
+const choix = () => triees().filter((m) => choisis.has(m.id) && !m.supprime && !masques.has(m.id));   // ordre chronologique
+const confirmes = () => choix().filter((m) => m.statut === "ok");
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+function selectionner(id) {   // idempotent : appui long + « contextmenu » Android ne désélectionnent jamais
+  avalerClic = true;
+  if (!msgs.has(id) || !state.me) return;
   derniereOuverture = Date.now();
-  const moi = m.sender_id === state.me.id;
-  const confirme = m.statut === "ok";
-  const liste = [];
-  if (confirme && !m.supprime) liste.push({ id: "repondre", libelle: "Répondre", icone: "repondre", onclick: () => demarrerReponse(m.id) });
-  if (!m.supprime) liste.push({ id: "copier", libelle: "Copier", icone: "copier", onclick: () => copierMessage(m.id) });
-  if (confirme && !m.supprime) {
-    const e = estEpingle(m.id);
-    liste.push({ id: "epingler", libelle: e ? "Désépingler" : "Épingler", icone: e ? "desepingler" : "epingler", onclick: () => basculerEpingle(m.id) });
+  choisis.add(id);
+  majSelection();
+}
+function quitterSelection() { if (!choisis.size) return; choisis.clear(); majSelection(); }
+function majSelection() {
+  if (!ui.barre) return;
+  const valides = new Set(choix().map((m) => m.id));
+  for (const id of choisis) if (!valides.has(id)) choisis.delete(id);
+  const ok = confirmes();
+  ui.barre.maj(choisis.size, ok.length > 0 && ok.every((m) => estEpingle(m.id)));
+  ui.entete.hidden = choisis.size > 0;
+  document.body.classList.toggle("en-selection", choisis.size > 0);
+  for (const li of ui.liste.querySelectorAll("li.msg")) {
+    const oui = choisis.has(li.dataset.id);
+    li.classList.toggle("selection", oui);
+    if (choisis.size) li.setAttribute("aria-selected", String(oui)); else li.removeAttribute("aria-selected");
   }
-  if (confirme) liste.push({ id: "masquer", libelle: "Supprimer pour moi", icone: "masquer", danger: true, onclick: () => masquerPourMoi(m.id) });
-  if (confirme && moi && !m.supprime && !actions.has("suppr:" + m.id)) {
-    liste.push({ id: "supprimer", libelle: "Supprimer pour tout le monde", icone: "supprimer", danger: true, onclick: () => supprimerPourTous(m.id) });
-  }
-  if (!liste.length) return;
-  li.classList.add("selection");
-  menu.ouvrirMenu({ message: { texte: m.body, moi, supprime: m.supprime }, actions: liste, onFermer: () => li.classList.remove("selection") });
 }
 
-async function copierMessage(id) {
-  const m = msgs.get(id);
-  if (!m || m.supprime) return;
-  const ok = await copierTexte(m.body);
-  toast(ok ? "Message copié" : "Copie impossible sur cet appareil", ok ? "info" : "erreur");
+async function copierSelection() {
+  const textes = choix().map((m) => m.body).filter((t) => t && t.trim());
+  if (!textes.length) return toast("Aucun texte à copier.", "info");
+  const ok = await copierTexte(textes.join("\n\n"));
+  if (ok) quitterSelection();
+  toast(ok ? `${pluriel(textes.length, "message")} copié${textes.length > 1 ? "s" : ""}` : "Copie impossible sur cet appareil", ok ? "info" : "erreur");
+}
+
+function repondreSelection() {
+  if (choisis.size > 1) return toast("Sélectionnez un seul message pour répondre.", "info");
+  const m = confirmes()[0];
+  if (!m) return toast("Ce message n'est pas encore envoyé.", "info");
+  quitterSelection();
+  demarrerReponse(m.id);
+}
+
+// Tout est déjà épinglé : on désépingle. Sinon on épingle seulement ceux qui ne le sont pas (aucun doublon).
+async function epinglerSelection() {
+  const ok = confirmes();
+  if (!ok.length) return toast("Ces messages ne sont pas encore envoyés.", "info");
+  const valeur = !ok.every((m) => estEpingle(m.id));
+  const cibles = ok.filter((m) => estEpingle(m.id) !== valeur);
+  const deja = ok.length - cibles.length, ignores = choisis.size - ok.length;
+  quitterSelection();
+  for (const m of cibles) await poserAction({ cle: "pin:" + m.id, type: "pin", message_id: m.id, valeur, at: dateAction(), essais: 0 });
+  rendre({ conserverPosition: true });
+  const s = cibles.length > 1 ? "s" : "";
+  let texte = valeur ? `${cibles.length} message${s} épinglé${s}` : `${cibles.length} épingle${s} retirée${s}`;
+  if (deja) texte += `, ${deja} déjà fait`;
+  if (ignores) texte += `, ${ignores} non envoyé(s) ignoré(s)`;
+  toast(texte, "info");
+  traiterActions();
+}
+
+async function supprimerSelection() {
+  const ok = confirmes();
+  if (!ok.length) return toast("Ces messages ne sont pas encore envoyés.", "info");
+  const miens = ok.filter((m) => m.sender_id === state.me.id && !actions.has("suppr:" + m.id));
+  const possibles = [{ id: "moi", libelle: "Supprimer pour moi" }];
+  if (miens.length) possibles.push({ id: "tous", libelle: "Supprimer pour tout le monde" });
+  const reponse = await menu.choisir({
+    titre: `Supprimer ${pluriel(ok.length, "message")} ?`,
+    texte: miens.length ? "« Pour moi » ne concerne que ce téléphone." : "Sur ce téléphone uniquement. Seuls vos propres messages peuvent être supprimés pour tout le monde.",
+    choix: possibles,
+  });
+  if (reponse === "moi") await masquerPourMoi(ok.map((m) => m.id));
+  else if (reponse === "tous") await supprimerPourTous(miens.map((m) => m.id), ok.length - miens.length);
 }
 
 // ----- Répondre -----
@@ -786,36 +859,41 @@ function ouvrirListeEpingles() {
   });
 }
 
-// ----- Supprimer pour moi -----
-async function masquerPourMoi(id) {
-  const m = msgs.get(id);
-  if (!m || m.statut !== "ok") return;
-  const ok = await menu.confirmer({ titre: "Supprimer pour moi ?", texte: "Le message disparaîtra de la conversation sur ce téléphone uniquement. Votre moitié et vos autres appareils le conserveront.", bouton: "Supprimer pour moi" });
-  if (!ok) return;
-  masques.add(id);
-  if (reponseA === id) reponseA = null;
-  await local.ajouterMasques([id]);                                                   // effectif et durable tout de suite, même sans réseau ; AUCUN appel serveur
+// ----- Supprimer pour moi (local uniquement, aucun appel serveur) -----
+async function masquerPourMoi(ids) {
+  quitterSelection();
+  ids.forEach((id) => masques.add(id));
+  if (ids.includes(reponseA)) reponseA = null;
+  await local.ajouterMasques(ids);
   rendre({ conserverPosition: true });
   notifier();
-  toast("Message supprimé sur ce téléphone", "info");
+  toast(`${pluriel(ids.length, "message")} supprimé${ids.length > 1 ? "s" : ""} sur ce téléphone`, "info");
 }
 
-// ----- Supprimer pour tout le monde (auteur uniquement : le serveur le vérifie aussi) -----
-async function supprimerPourTous(id) {
-  const m = msgs.get(id);
-  if (!m || m.statut !== "ok" || m.sender_id !== state.me.id || m.supprime) return;
-  const ok = await menu.confirmer({ titre: "Supprimer pour tout le monde ?", texte: "Le message disparaîtra des deux conversations et ne pourra pas être récupéré.", bouton: "Supprimer pour tout le monde" });
-  if (!ok) return;
-  // Le texte d'origine reste dans l'action (sur cet appareil seulement) tant que le serveur n'a pas confirmé : s'il refuse, on le restaure.
-  await poserAction({ cle: "suppr:" + id, type: "suppr", message_id: id, at: dateAction(), essais: 0, texte: m.body });
-  m.supprime = true; m.body = "";
-  const pin = actions.get("pin:" + id); if (pin) await finirAction("pin:" + id);
-  epingles.set(id, { pinned: false, changed_at: dateAction() });
-  if (reponseA === id) reponseA = null;
-  aSauvegarder(id);
+// ----- Supprimer pour tout le monde (auteur uniquement : le serveur le vérifie pour CHAQUE message) -----
+async function supprimerPourTous(ids, recus) {
+  const liste = ids.map((id) => msgs.get(id)).filter(Boolean);
+  const apercu = liste.slice(0, 5).map((m) => `• ${extrait(m.body, 50)}`);
+  if (liste.length > 5) apercu.push(`… et ${liste.length - 5} autre(s)`);
+  if (recus) apercu.push("", `Messages reçus non supprimés : ${recus}.`);
+  const oui = await menu.confirmer({ titre: `Supprimer ${pluriel(liste.length, "message")} pour tout le monde ?`, texte: apercu.join("\n"), bouton: "Supprimer pour tout le monde" });
+  if (!oui) return;
+  quitterSelection();
+  let n = 0;
+  for (const m of liste) {
+    if (m.statut !== "ok" || m.sender_id !== state.me.id || m.supprime) continue;
+    const id = m.id;
+    await poserAction({ cle: "suppr:" + id, type: "suppr", message_id: id, at: dateAction(), essais: 0, texte: m.body });
+    m.supprime = true; m.body = "";
+    if (actions.get("pin:" + id)) await finirAction("pin:" + id);
+    epingles.set(id, { pinned: false, changed_at: dateAction() });
+    if (reponseA === id) reponseA = null;
+    aSauvegarder(id);
+    n++;
+  }
   rendre({ conserverPosition: true });
   notifier();
-  toast(navigator.onLine === false ? "Suppression en attente de connexion" : "Message supprimé pour tout le monde", "info");
+  toast(navigator.onLine === false ? "Suppression en attente de connexion" : `${pluriel(n, "message")} supprimé${n > 1 ? "s" : ""} pour tout le monde`, "info");
   traiterActions();
 }
 

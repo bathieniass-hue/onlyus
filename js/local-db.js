@@ -11,13 +11,13 @@
 const PREFIXE = "onlyus-local-";
 export const CLE_REGLAGES = "onlyus.reglages.";          // V0.7 : réglages du compte (volume, contenu, lecture), copie sur l'appareil
 const CLE_DERNIER = "onlyus.dernierCompte";               // V0.7 : compte à rouvrir tout de suite depuis l'appareil (sans attendre le réseau)
-export const VERSION_BASE = 1;
+export const VERSION_BASE = 2;
 const MAX_MESSAGES = 5000;          // cache des messages confirmés (les plus récents) ; le serveur garde tout
 const MAX_MESSAGES_SERRE = 2000;    // si l'appareil manque de place
 export const VALIDITE_HORS_LIGNE_MS = 30 * 24 * 3600 * 1000;   // ouverture hors connexion : 30 jours après la dernière vérification
 
 // Migrations de la base locale : une entrée par version, appliquées dans l'ordre, sans jamais rien supprimer
-// sans recopie. Pour une V2 : ajouter 2: (db, tx) => { ... } et passer VERSION_BASE à 2.
+// sans recopie. Pour une version suivante : ajouter N: (db, tx) => { ... } et passer VERSION_BASE à N.
 const MIGRATIONS = {
   1: (db) => {
     const m = db.createObjectStore("messages", { keyPath: "id" });   // messages confirmés par le serveur
@@ -25,6 +25,12 @@ const MIGRATIONS = {
     db.createObjectStore("attente", { keyPath: "id" });              // messages écrits ici, pas encore confirmés
     db.createObjectStore("meta", { keyPath: "cle" });                // synchro, profils, réglages, autorisation
     db.createObjectStore("fichiers", { keyPath: "chemin" });         // photos de profil reçues (Blob)
+  },
+  // V0.9 : actions sur les messages. Ajouts seulement : les 4 magasins de la version 1 ne sont pas touchés.
+  2: (db) => {
+    db.createObjectStore("epingles", { keyPath: "message_id" });     // copie locale des épingles communes (état serveur)
+    db.createObjectStore("masques", { keyPath: "message_id" });      // « supprimé pour moi » (mémorisé ici d'abord, puis confirmé par le serveur)
+    db.createObjectStore("actions", { keyPath: "cle" });             // actions faites sans réseau : épingler, masquer, supprimer pour tous
   },
 };
 
@@ -94,8 +100,9 @@ async function operation(magasins, mode, fn, essai = 0) {
 }
 
 // ---------- Messages confirmés ----------
-const propre = (m) => ({ id: m.id, sender_id: m.sender_id, body: m.body, created_at: m.created_at,
-  lu: Boolean(m.lu), distribue: Boolean(m.distribue) });
+// V0.9 : reply_to (réponse) et supprime (supprimé pour tout le monde : le texte n'est JAMAIS conservé sur l'appareil).
+const propre = (m) => ({ id: m.id, sender_id: m.sender_id, body: m.supprime ? "" : m.body, created_at: m.created_at,
+  lu: Boolean(m.lu), distribue: Boolean(m.distribue), reply_to: m.reply_to || null, supprime: Boolean(m.supprime) });
 
 // Écrit des messages confirmés. Les statuts ne font que progresser (jamais « Lu » -> « non lu ») ;
 // le texte et la date viennent toujours du serveur (dernière version reçue).
@@ -109,7 +116,10 @@ export function enregistrerMessages(liste) {
       const r = st.get(m.id);
       r.onsuccess = () => {
         const prec = r.result;
-        if (prec) { n.lu = n.lu || prec.lu; n.distribue = n.distribue || prec.distribue; }
+        if (prec) {
+          n.lu = n.lu || prec.lu; n.distribue = n.distribue || prec.distribue;
+          if (prec.supprime) { n.supprime = true; n.body = ""; }   // un ancien message reçu ne ressuscite jamais un message supprimé
+        }
         st.put(n);
       };
       tx.objectStore("attente").delete(m.id);   // confirmé : plus en attente
@@ -160,10 +170,46 @@ export function elaguer(garder = MAX_MESSAGES) {
 
 // ---------- Messages en attente d'envoi ----------
 export const mettreEnAttente = (m) => operation(["attente"], "readwrite", (tx) => {
-  tx.objectStore("attente").put({ id: m.id, sender_id: m.sender_id, body: m.body, created_at: m.created_at, bloque: Boolean(m.bloque) });
+  tx.objectStore("attente").put({ id: m.id, sender_id: m.sender_id, body: m.body, created_at: m.created_at, bloque: Boolean(m.bloque), reply_to: m.reply_to || null });
 });
 export const retirerAttente = (id) => operation(["attente"], "readwrite", (tx) => { tx.objectStore("attente").delete(id); });
 export const lireAttente = () => operation(["attente"], "readonly", (tx) => promesse(tx.objectStore("attente").getAll())).then((r) => r || []);
+
+// ---------- V0.9 : messages par identifiant, épingles, messages masqués, actions en attente ----------
+export const lireMessagesParId = (ids) => operation(["messages"], "readonly", (tx) => Promise.all(
+  ids.map((id) => promesse(tx.objectStore("messages").get(id))))).then((r) => (r || []).filter(Boolean));
+
+// Marque des messages « supprimés pour tout le monde » : on garde la ligne (réponses, accusés) mais JAMAIS le texte.
+export const marquerSupprimes = (ids) => ids.length ? operation(["messages"], "readwrite", (tx) => {
+  const st = tx.objectStore("messages");
+  for (const id of ids) {
+    const r = st.get(id);
+    r.onsuccess = () => { if (r.result) st.put({ ...r.result, body: "", supprime: true }); };
+  }
+}) : Promise.resolve(null);
+
+// Épingles : copie de l'état serveur (remplacée en entier à chaque synchronisation complète).
+export const lireEpingles = () => operation(["epingles"], "readonly", (tx) => promesse(tx.objectStore("epingles").getAll())).then((r) => r || []);
+export const ecrireEpingles = (liste, remplacer = false) => operation(["epingles"], "readwrite", (tx) => {
+  const st = tx.objectStore("epingles");
+  if (remplacer) st.clear();
+  for (const e of liste) st.put({ message_id: e.message_id, pinned: Boolean(e.pinned), changed_at: e.changed_at });
+});
+
+// Messages masqués « pour moi » : l'ajout est local et immédiat ; la liste ne fait que grandir (aucun « démasquer »).
+export const lireMasques = () => operation(["masques"], "readonly", (tx) => promesse(tx.objectStore("masques").getAll())).then((r) => r || []);
+export const ajouterMasques = (ids) => ids.length ? operation(["masques"], "readwrite", (tx) => {
+  const st = tx.objectStore("masques");
+  for (const id of ids) {
+    const r = st.get(id);
+    r.onsuccess = () => { if (!r.result) st.put({ message_id: id, ajoute: new Date().toISOString() }); };
+  }
+}) : Promise.resolve(null);
+
+// Actions en attente : une seule par (type, message) -> un nouvel essai ne crée jamais de doublon.
+export const lireActions = () => operation(["actions"], "readonly", (tx) => promesse(tx.objectStore("actions").getAll())).then((r) => r || []);
+export const ecrireAction = (a) => operation(["actions"], "readwrite", (tx) => { tx.objectStore("actions").put(a); });
+export const retirerAction = (cle) => operation(["actions"], "readwrite", (tx) => { tx.objectStore("actions").delete(cle); });
 
 // ---------- Métadonnées (synchro, profils, réglages, autorisation) ----------
 export const lireMeta = (cle) => operation(["meta"], "readonly", (tx) => promesse(tx.objectStore("meta").get(cle)))

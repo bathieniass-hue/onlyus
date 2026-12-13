@@ -8,9 +8,10 @@ import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
 import * as local from "./local-db.js";
 import * as reglages from "./reglages.js";
+import * as menu from "./message-menu.js";
 
 const PAGE = 40;
-const COLONNES = "id, sender_id, body, created_at";
+const COLONNES = "id, sender_id, body, created_at, reply_to, deleted_at";
 const msgs = new Map(); // id -> { id, sender_id, body, created_at, statut: 'envoi'|'ok'|'echec', lu: boolean, distribue: boolean }
 let reglageActif = true;   // MES confirmations de lecture (la base applique le réglage ; ici : affichage seulement)
 let dernierMarque = null;  // dernier message de l'autre déjà signalé comme vu
@@ -28,6 +29,16 @@ let plusAnciens = true;
 let initDone = false;
 // V0.6 : cache local persistant (voir local-db.js). Supabase reste la référence ; le cache n'est qu'une copie.
 const aSauver = new Set();
+// V0.9 : actions sur les messages
+const masques = new Set();        // « supprimé pour moi » : ids masqués dans MA conversation (mémorisés sur l'appareil, puis confirmés par le serveur)
+const epingles = new Map();       // id -> { pinned, changed_at } : épingles COMMUNES, dernier état confirmé par le serveur
+const actions = new Map();        // cle -> action en attente de confirmation du serveur (une seule par type et message : jamais de doublon)
+const parentsExt = new Map();     // id -> message d'origine d'une réponse, quand il est plus ancien que ce qui est affiché
+const parentsEssayes = new Set();
+let reponseA = null;              // id du message auquel on est en train de répondre
+let actionsEnCours = false, actionsRelance = false;
+let derniereOuverture = 0;        // évite qu'un appui long soit pris pour un toucher
+const MAX_ESSAIS_ACTION = 6;       // erreurs serveur répétées (hors réseau) avant d'abandonner proprement
 let minuteurSauvegarde = null;
 const envoisEnVol = new Set();
 let ecouteReseau = false;
@@ -43,15 +54,19 @@ const notifier = () => ecouteurs.change.forEach((f) => f());
 const ms = (m) => Date.parse(m.created_at);
 const triees = () => [...msgs.values()].sort((a, b) => ms(a) - ms(b) || (a.id < b.id ? -1 : 1));
 export function dernierMessage() {
-  const l = triees();
+  const l = triees().filter((m) => !masques.has(m.id) && !m.supprime);
   return l.length ? l[l.length - 1] : null;
 }
 
 // Fusionne une ligne serveur ; renvoie true si le message était inconnu.
 function fusionner(row) {
   const prec = msgs.get(row.id);
-  msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: row.body, created_at: row.created_at, statut: "ok",
+  // V0.9 : une suppression ne recule jamais (ni par un rattrapage tardif, ni tant que le serveur n'a pas confirmé la mienne).
+  const supprime = Boolean(row.deleted_at) || Boolean(prec && prec.supprime) || actions.has("suppr:" + row.id);
+  msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: supprime ? "" : row.body, created_at: row.created_at, statut: "ok",
+    reply_to: row.reply_to || null, supprime,
     lu: prec ? prec.lu : false, distribue: prec ? prec.distribue : false });
+  if (supprime && !(prec && prec.supprime)) fermerNotification(row.id);
   aSauvegarder(row.id);
   return !prec || prec.statut !== "ok";   // nouveau pour l'affichage (un message du cache n'est jamais « entrant »)
 }
@@ -59,7 +74,9 @@ function fusionner(row) {
 // Message relu depuis le cache local (déjà confirmé par le serveur lors d'une session précédente).
 function fusionnerLocal(r) {
   if (msgs.has(r.id)) return false;
-  msgs.set(r.id, { id: r.id, sender_id: r.sender_id, body: r.body, created_at: r.created_at, statut: "ok",
+  const supprime = Boolean(r.supprime) || actions.has("suppr:" + r.id);
+  msgs.set(r.id, { id: r.id, sender_id: r.sender_id, body: supprime ? "" : r.body, created_at: r.created_at, statut: "ok",
+    reply_to: r.reply_to || null, supprime,
     lu: reglageActif && Boolean(r.lu), distribue: Boolean(r.distribue) });
   return true;
 }
@@ -95,12 +112,17 @@ async function avancerCurseur(date) {
 }
 
 async function chargerCache() {
-  const [cache, attente] = await Promise.all([local.lireMessages({ limite: PAGE * 5 }), local.lireAttente()]);
+  const [cache, attente, mas, epi, act] = await Promise.all([local.lireMessages({ limite: PAGE * 5 }), local.lireAttente(),
+    local.lireMasques(), local.lireEpingles(), local.lireActions()]);
+  // V0.9 : masquages, épingles et actions en attente sont lus AVANT le premier affichage (rien ne « clignote » ni ne réapparaît).
+  for (const x of mas) masques.add(x.message_id);
+  for (const e of epi) epingles.set(e.message_id, { pinned: e.pinned, changed_at: e.changed_at });
+  for (const a of act) actions.set(a.cle, a);
   let n = 0;
   for (const r of cache) n += fusionnerLocal(r);
   for (const a of attente) {
     if (msgs.has(a.id) || !state.me || a.sender_id !== state.me.id) continue;
-    msgs.set(a.id, { id: a.id, sender_id: a.sender_id, body: a.body, created_at: a.created_at, statut: a.bloque ? "echec" : "envoi" });
+    msgs.set(a.id, { id: a.id, sender_id: a.sender_id, body: a.body, created_at: a.created_at, statut: a.bloque ? "echec" : "envoi", reply_to: a.reply_to || null });
     n++;
   }
   if (n) { plusAnciens = true; rendre({ versBas: true }); notifier(); }
@@ -135,11 +157,21 @@ export function init(racine) {
   ui.bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.saisie, ui.bouton);
 
+  // V0.9 : accès aux messages épinglés (dans la discussion, aucune nouvelle page) et aperçu de la réponse en cours.
+  ui.epingles = el("button", { class: "bandeau-epingles", type: "button", hidden: true, onclick: ouvrirListeEpingles });
+  ui.apercuTitre = el("strong");
+  ui.apercuTexte = el("span");
+  ui.apercu = el("div", { class: "apercu-reponse", hidden: true },
+    el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte),
+    el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
+
   racine.append(
     el("div", { class: "chat" },
       el("div", { class: "chat-entete" }, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
-      ui.fil, ui.form)
+      ui.epingles, ui.fil, ui.apercu, ui.form)
   );
+  ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
+  menu.activerAppuiLong(ui.liste, (li) => ouvrirMenuMessage(li));
 
   const ajuster = () => {
     ui.saisie.style.height = "auto";
@@ -217,18 +249,47 @@ function iconeHorloge() {
   return svg;
 }
 
+const auteurDe = (idSender) => (idSender === state.me.id ? "Vous" : (state.partner ? state.partner.display_name : "…"));
+const extrait = (t, n = 140) => { const x = String(t || "").replace(/\s+/g, " ").trim(); return x.length > n ? x.slice(0, n - 1) + "…" : x; };
+const trouver = (id) => msgs.get(id) || parentsExt.get(id) || null;
+
+// Épingle effective : l'action en attente (ma dernière intention) l'emporte sur l'état connu du serveur.
+function estEpingle(id) {
+  const a = actions.get("pin:" + id);
+  if (a) return a.valeur;
+  const e = epingles.get(id);
+  return Boolean(e && e.pinned);
+}
+
+// Aperçu du message d'origine, dans la bulle d'une réponse.
+function elementCitation(m) {
+  const p = trouver(m.reply_to);
+  let titre, texte, indispo = false;
+  if (!p) { titre = "Message d'origine"; texte = "…"; }
+  else if (p.supprime || masques.has(p.id)) { titre = ""; texte = "Message supprimé"; indispo = true; }
+  else { titre = auteurDe(p.sender_id); texte = extrait(p.body, 120); }
+  const b = el("button", { type: "button", class: `citation${indispo ? " indispo" : ""}`, "data-parent": m.reply_to,
+    "aria-label": indispo ? "Message d'origine supprimé" : `Aller au message d'origine de ${titre}` },
+    titre ? el("strong", { text: titre }) : null, el("span", { text: texte }));
+  b.addEventListener("click", (e) => { e.stopPropagation(); allerAuMessage(m.reply_to); });
+  return b;
+}
+
 function elementMessage(m) {
   const moi = m.sender_id === state.me.id;
   let info = heure(m.created_at);
   if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
   const etat = m.lu ? "lu" : m.distribue ? "distribue" : "envoye";
   const coches = moi && m.statut === "ok" ? [cochesEnvoi(etat)] : moi && m.statut === "envoi" ? [iconeHorloge()] : [];
-  const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}`, "data-id": m.id },
-    el("div", { class: "bulle" }, el("p", { text: m.body }), el("small", {}, info, ...coches)));
+  const epingle = estEpingle(m.id);
+  const marque = epingle ? [menu.icone("epingler", 12)] : [];
+  if (epingle) marque[0].classList.add("marque-epingle");
+  const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id },
+    el("div", { class: "bulle" }, m.reply_to ? elementCitation(m) : null, el("p", { text: m.body }), el("small", {}, ...marque, info, ...coches)));
   if (m.statut === "echec") {
     li.setAttribute("role", "button");
     li.tabIndex = 0;
-    li.addEventListener("click", () => transmettre(m.id));
+    li.addEventListener("click", () => { if (Date.now() - derniereOuverture > 700) transmettre(m.id); });
   }
   return li;
 }
@@ -244,6 +305,7 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
   const frag = document.createDocumentFragment();
   let jourPrec = "";
   for (const m of liste) {
+    if (masques.has(m.id) || m.supprime) continue;   // « supprimé pour moi » / « pour tout le monde » : n'apparaît plus dans la conversation
     const j = jour(m.created_at);
     if (j !== jourPrec) { frag.append(el("li", { class: "jour", text: j })); jourPrec = j; }
     frag.append(elementMessage(m));
@@ -252,6 +314,9 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
   ui.vide.hidden = liste.length > 0;
   ui.plus.hidden = !plusAnciens || liste.length === 0;
   majEntete();
+  majBandeauEpingles();
+  majApercuReponse();
+  resoudreInconnus();
 
   if (conserverPosition) fil.scrollTop = ancienTop + (fil.scrollHeight - ancienneHauteur);
   else if (versBas || proche) fil.scrollTop = fil.scrollHeight;
@@ -369,7 +434,7 @@ function appliquerDistribution(idMessage) {
   return true;
 }
 // Rattrapage commun : lectures et distributions de mes messages, et ma propre distribution si un envoi avait échoué.
-const chargerStatuts = () => { chargerLectures(); chargerDistributions(); signalerDistribution(); renvoyerAttente(); };
+const chargerStatuts = () => { chargerLectures(); chargerDistributions(); signalerDistribution(); renvoyerAttente(); traiterActions(); };
 
 // Appelé par le Profil quand le réglage change : la base masque / réaffiche les confirmations reçues.
 export function reglageChange(actif) {
@@ -397,6 +462,7 @@ async function chargerRecents() {
   signalerDistribution();
   local.ecrireMeta("synchro", { derniere: new Date().toISOString() });
   if (data.length) await avancerCurseur(data.reduce((a, b) => (ms(b) > ms(a) ? b : a)).created_at);
+  synchroEtats();
 }
 
 async function chargerAnciens() {
@@ -448,6 +514,7 @@ async function rattraper() {
     local.ecrireMeta("synchro", { derniere: new Date().toISOString() });
     if (nouveaux.length) { rendre(); notifier(); signalerEntrants(nouveaux); signalerDistribution(); }
     chargerStatuts();
+    synchroEtats();
   } catch { /* hors ligne : on réessaiera au prochain événement */ }
 }
 
@@ -482,6 +549,21 @@ export async function start() {
       if (nouveau) signalerEntrants([p.new]);
       if (p.new.sender_id !== state.me.id) signalerDistribution();
     })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (p) => {
+      // V0.9 : seul changement possible d'un message = sa suppression pour tout le monde.
+      if (p.new && p.new.deleted_at) { appliquerSuppression(p.new.id); rendre({ conserverPosition: true }); notifier(); }
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "message_pins" }, (p) => {
+      if (!p.new || !p.new.message_id) return;
+      epingles.set(p.new.message_id, { pinned: p.new.pinned, changed_at: p.new.changed_at });
+      local.ecrireEpingles([{ message_id: p.new.message_id, pinned: p.new.pinned, changed_at: p.new.changed_at }]);
+      rendre({ conserverPosition: true });
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_hides" }, (p) => {
+      if (!p.new || masques.has(p.new.message_id)) return;
+      masques.add(p.new.message_id); local.ajouterMasques([p.new.message_id]);
+      rendre({ conserverPosition: true }); notifier();
+    })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, (p) => {
       // La base ne diffuse que ce que je suis autorisé à voir ; je ne retiens que mes propres messages.
       if (reglageActif && appliquerLecture(p.new.message_id)) rendre();
@@ -498,7 +580,7 @@ export async function start() {
 
   // Filet de sécurité (iPhone : l'app suspendue peut manquer des événements temps réel)
   clearInterval(minuteurLectures);
-  minuteurLectures = setInterval(() => { if (document.visibilityState === "visible") chargerStatuts(); }, 20000);
+  minuteurLectures = setInterval(() => { if (document.visibilityState === "visible") { chargerStatuts(); synchroEtats(); } }, 20000);   // V0.9 : suppressions, épingles et masquages aussi
 }
 
 export function stop() {
@@ -511,9 +593,350 @@ export function stop() {
   if (canal) { sb.removeChannel(canal); canal = null; }
   majConnexion(false);
   msgs.clear();
+  masques.clear(); epingles.clear(); actions.clear(); parentsExt.clear(); parentsEssayes.clear();
+  reponseA = null; actionsEnCours = false; actionsRelance = false; etatsEnCours = false;
+  menu.fermerFeuille();
   plusAnciens = true;
   if (ui.liste) rendre();
   notifier();
+}
+
+// ---------- V0.9 : actions sur un message ----------
+// États d'une action : EN ATTENTE (écrite sur l'appareil, pas encore confirmée par le serveur), SYNCHRONISÉE (confirmée :
+// elle sort de la file) ou ÉCHOUÉE (refusée par le serveur : l'effet local est annulé et l'utilisateur est prévenu).
+// « Supprimer pour moi » est effectif tout de suite sur l'appareil (il ne dépend pas du serveur), le serveur n'en garde
+// qu'une copie pour les autres appareils du même compte.
+const dateAction = () => new Date().toISOString();
+async function poserAction(a) {
+  actions.set(a.cle, a);
+  await local.ecrireAction(a);
+}
+async function finirAction(cle) {
+  actions.delete(cle);
+  await local.retirerAction(cle);
+}
+
+function fermerNotification(id) {
+  // Retire de l'écran du téléphone la notification de ce message si elle y est encore (impossible de rappeler une notification déjà lue).
+  try {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.getRegistration().then((r) => (r ? r.getNotifications({ tag: "msg-" + id.replace(/-/g, "") }) : []))
+      .then((l) => l.forEach((n) => n.close())).catch(() => { /* ignoré */ });
+  } catch { /* ignoré */ }
+}
+
+async function copierTexte(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch { /* repli ci-dessous */ }
+  try {
+    const z = el("textarea", { "aria-hidden": "true", tabindex: "-1", readonly: "true", style: "position:fixed;top:0;left:0;opacity:0" });
+    z.value = t; document.body.append(z); z.select(); z.setSelectionRange(0, t.length);
+    const ok = document.execCommand("copy"); z.remove(); return ok;
+  } catch { return false; }
+}
+
+function ouvrirMenuMessage(li) {
+  const m = msgs.get(li.dataset.id);
+  if (!m || !state.me) return;
+  derniereOuverture = Date.now();
+  const moi = m.sender_id === state.me.id;
+  const confirme = m.statut === "ok";
+  const liste = [];
+  if (confirme && !m.supprime) liste.push({ id: "repondre", libelle: "Répondre", icone: "repondre", onclick: () => demarrerReponse(m.id) });
+  if (!m.supprime) liste.push({ id: "copier", libelle: "Copier", icone: "copier", onclick: () => copierMessage(m.id) });
+  if (confirme && !m.supprime) {
+    const e = estEpingle(m.id);
+    liste.push({ id: "epingler", libelle: e ? "Désépingler" : "Épingler", icone: e ? "desepingler" : "epingler", onclick: () => basculerEpingle(m.id) });
+  }
+  if (confirme) liste.push({ id: "masquer", libelle: "Supprimer pour moi", icone: "masquer", danger: true, onclick: () => masquerPourMoi(m.id) });
+  if (confirme && moi && !m.supprime && !actions.has("suppr:" + m.id)) {
+    liste.push({ id: "supprimer", libelle: "Supprimer pour tout le monde", icone: "supprimer", danger: true, onclick: () => supprimerPourTous(m.id) });
+  }
+  if (!liste.length) return;
+  li.classList.add("selection");
+  menu.ouvrirMenu({ message: { texte: m.body, moi, supprime: m.supprime }, actions: liste, onFermer: () => li.classList.remove("selection") });
+}
+
+async function copierMessage(id) {
+  const m = msgs.get(id);
+  if (!m || m.supprime) return;
+  const ok = await copierTexte(m.body);
+  toast(ok ? "Message copié" : "Copie impossible sur cet appareil", ok ? "info" : "erreur");
+}
+
+// ----- Répondre -----
+function demarrerReponse(id) {
+  const m = msgs.get(id);
+  if (!m || m.supprime || m.statut !== "ok") return;
+  reponseA = id;
+  majApercuReponse();
+  ui.saisie.focus();
+}
+function annulerReponse() { reponseA = null; majApercuReponse(); }
+function majApercuReponse() {
+  if (!ui.apercu) return;
+  const m = reponseA ? trouver(reponseA) : null;
+  if (reponseA && (!m || m.supprime || masques.has(reponseA))) reponseA = null;   // le message d'origine a disparu : on n'y répond plus
+  ui.apercu.hidden = !reponseA;
+  if (!reponseA) return;
+  ui.apercuTitre.textContent = `Répondre à ${auteurDe(m.sender_id)}`;
+  ui.apercuTexte.textContent = extrait(m.body, 100);
+}
+
+// Retrouver le message d'origine (dans l'écran, sur l'appareil, ou sur le serveur) puis le mettre en évidence.
+function montrer(id) {
+  const li = ui.liste.querySelector(`li.msg[data-id="${CSS.escape(id)}"]`);
+  if (!li) return false;
+  li.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  li.classList.remove("surligne"); void li.offsetWidth; li.classList.add("surligne");
+  setTimeout(() => li.classList.remove("surligne"), 2200);
+  return true;
+}
+async function allerAuMessage(id) {
+  const cible = trouver(id);
+  if (cible && (cible.supprime || masques.has(id))) return toast("Ce message a été supprimé.", "info");
+  if (montrer(id)) return;
+  try {
+    let c = cible || (await local.lireMessagesParId([id]))[0];
+    if (!c) {
+      const { data, error } = await sb.from("messages").select(COLONNES).eq("id", id).maybeSingle();
+      if (error) throw error;
+      c = data;
+    }
+    if (!c || c.supprime || c.deleted_at || masques.has(id)) return toast("Ce message a été supprimé.", "info");
+    // Charge tout ce qui sépare ce message du plus ancien message affiché (au plus 500).
+    const plusVieux = triees().find((m) => m.statut === "ok");
+    if (plusVieux && Date.parse(c.created_at) < Date.parse(plusVieux.created_at)) {
+      const locaux = (await local.lireMessages({ avant: plusVieux.created_at, limite: 500 })).filter((m) => Date.parse(m.created_at) >= Date.parse(c.created_at));
+      locaux.forEach(fusionnerLocal);
+      if (!msgs.has(id)) {
+        const r = await sb.from("messages").select(COLONNES).gte("created_at", c.created_at).lt("created_at", plusVieux.created_at)
+          .order("created_at", { ascending: true }).limit(500);
+        if (r.error) throw r.error;
+        r.data.forEach(fusionner);
+      }
+      plusAnciens = true;
+      rendre({ conserverPosition: true });
+      chargerStatuts();
+    }
+    if (!montrer(id)) toast("Message d'origine introuvable dans l'historique chargé.", "info");
+  } catch (e) {
+    toast(estReseau(e) ? "Hors connexion : ce message plus ancien n'est pas sur l'appareil." : traduireErreur(e), "info");
+  }
+}
+
+// Messages d'origine (réponses) et messages épinglés qui ne sont pas dans la liste affichée : appareil d'abord, serveur ensuite.
+async function resoudreInconnus() {
+  const voulus = new Set();
+  for (const m of msgs.values()) if (m.reply_to) voulus.add(m.reply_to);
+  for (const [id, e] of epingles) if (e.pinned) voulus.add(id);
+  for (const a of actions.values()) if (a.type === "pin" && a.valeur) voulus.add(a.message_id);
+  const manquants = [...voulus].filter((id) => !msgs.has(id) && !parentsExt.has(id) && !parentsEssayes.has(id));
+  if (!manquants.length) return;
+  manquants.forEach((id) => parentsEssayes.add(id));
+  let trouves = (await local.lireMessagesParId(manquants)).map((r) => ({ id: r.id, sender_id: r.sender_id, body: r.body, created_at: r.created_at, supprime: Boolean(r.supprime) }));
+  const reste = manquants.filter((id) => !trouves.some((t) => t.id === id));
+  if (reste.length) {
+    try {
+      const { data, error } = await sb.from("messages").select("id, sender_id, body, created_at, deleted_at").in("id", reste);
+      if (!error && data) trouves = trouves.concat(data.map((r) => ({ id: r.id, sender_id: r.sender_id, body: r.deleted_at ? "" : r.body, created_at: r.created_at, supprime: Boolean(r.deleted_at) })));
+      else reste.forEach((id) => parentsEssayes.delete(id));   // hors ligne : on réessaiera plus tard
+    } catch { reste.forEach((id) => parentsEssayes.delete(id)); }
+  }
+  if (!demarre || !trouves.length) return;
+  trouves.forEach((t) => parentsExt.set(t.id, t));
+  rendre({ conserverPosition: true });
+}
+
+// ----- Épingler / désépingler (communes aux deux comptes) -----
+async function basculerEpingle(id) {
+  const m = trouver(id);   // peut être plus ancien que l'affichage (liste des épingles)
+  if (!m || m.supprime || (msgs.has(id) && m.statut !== "ok")) return;
+  const valeur = !estEpingle(id);
+  await poserAction({ cle: "pin:" + id, type: "pin", message_id: id, valeur, at: dateAction(), essais: 0 });
+  rendre({ conserverPosition: true });
+  toast(valeur ? "Message épinglé" : "Épingle retirée", "info");
+  traiterActions();
+}
+
+function elementsEpingles() {
+  const ids = new Set();
+  for (const [id, e] of epingles) if (e.pinned) ids.add(id);
+  for (const a of actions.values()) if (a.type === "pin") { if (a.valeur) ids.add(a.message_id); else ids.delete(a.message_id); }
+  const quand = (id) => (actions.get("pin:" + id) || epingles.get(id) || {}).changed_at || (actions.get("pin:" + id) || {}).at || "";
+  return [...ids].filter((id) => !masques.has(id)).map((id) => ({ id, m: trouver(id) }))
+    .filter(({ m }) => !m || !m.supprime)
+    .sort((a, b) => Date.parse(quand(b.id) || 0) - Date.parse(quand(a.id) || 0));
+}
+function majBandeauEpingles() {
+  if (!ui.epingles) return;
+  const l = elementsEpingles();
+  ui.epingles.hidden = l.length === 0;
+  if (!l.length) return;
+  const premier = l[0].m;
+  ui.epingles.replaceChildren(menu.icone("epingler", 16),
+    el("span", { class: "bandeau-texte", text: premier ? extrait(premier.body, 70) : "Message épinglé" }),
+    el("span", { class: "bandeau-nb", text: l.length > 1 ? `${l.length} épinglés` : "Épinglé" }));
+  ui.epingles.setAttribute("aria-label", `${l.length} message${l.length > 1 ? "s" : ""} épinglé${l.length > 1 ? "s" : ""} : afficher la liste`);
+}
+function ouvrirListeEpingles() {
+  const l = elementsEpingles();
+  menu.ouvrirEpingles({
+    elements: l.map(({ id, m }) => ({ id, auteur: m ? auteurDe(m.sender_id) : "Message", texte: m ? extrait(m.body, 140) : "Chargement…",
+      heure: m ? heure(m.created_at) : "", attente: actions.has("pin:" + id) })),
+    onChoisir: (id) => allerAuMessage(id),
+    onDesepingler: (id) => basculerEpingle(id),
+  });
+}
+
+// ----- Supprimer pour moi -----
+async function masquerPourMoi(id) {
+  const m = msgs.get(id);
+  if (!m || m.statut !== "ok") return;
+  const ok = await menu.confirmer({ titre: "Supprimer pour moi ?", texte: "Le message disparaîtra de votre conversation uniquement. Votre moitié le conservera.", bouton: "Supprimer pour moi" });
+  if (!ok) return;
+  masques.add(id);
+  if (reponseA === id) reponseA = null;
+  await local.ajouterMasques([id]);                                                   // effectif et durable tout de suite, même sans réseau
+  await poserAction({ cle: "hide:" + id, type: "hide", message_id: id, at: dateAction(), essais: 0 });   // copie serveur (autres appareils, reconnexion)
+  rendre({ conserverPosition: true });
+  notifier();
+  toast("Message supprimé pour vous", "info");
+  traiterActions();
+}
+
+// ----- Supprimer pour tout le monde (auteur uniquement : le serveur le vérifie aussi) -----
+async function supprimerPourTous(id) {
+  const m = msgs.get(id);
+  if (!m || m.statut !== "ok" || m.sender_id !== state.me.id || m.supprime) return;
+  const ok = await menu.confirmer({ titre: "Supprimer pour tout le monde ?", texte: "Le message disparaîtra des deux conversations et ne pourra pas être récupéré.", bouton: "Supprimer pour tout le monde" });
+  if (!ok) return;
+  // Le texte d'origine reste dans l'action (sur cet appareil seulement) tant que le serveur n'a pas confirmé : s'il refuse, on le restaure.
+  await poserAction({ cle: "suppr:" + id, type: "suppr", message_id: id, at: dateAction(), essais: 0, texte: m.body });
+  m.supprime = true; m.body = "";
+  const pin = actions.get("pin:" + id); if (pin) await finirAction("pin:" + id);
+  epingles.set(id, { pinned: false, changed_at: dateAction() });
+  if (reponseA === id) reponseA = null;
+  aSauvegarder(id);
+  rendre({ conserverPosition: true });
+  notifier();
+  toast(navigator.onLine === false ? "Suppression en attente de connexion" : "Message supprimé pour tout le monde", "info");
+  traiterActions();
+}
+
+// ----- File d'actions : envoi au serveur, sans doublon, sans jamais bloquer la discussion -----
+const refusDefinitif = (e) => Boolean(e) && /^(42501|22023|23503|22P02|P0001)$/.test(String(e.code || ""));
+async function traiterActions() {
+  if (!demarre || !state.me) return;
+  if (actionsEnCours) { actionsRelance = true; return; }
+  actionsEnCours = true;
+  try {
+    do {
+      actionsRelance = false;
+      const liste = [...actions.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      for (const a of liste) {
+        if (!demarre || actions.get(a.cle) !== a) continue;
+        let data = null, error = null;
+        try {
+          if (a.type === "pin") ({ data, error } = await sb.rpc("set_message_pin", { p_message_id: a.message_id, p_pinned: a.valeur, p_at: a.at }));
+          else if (a.type === "hide") ({ data, error } = await sb.rpc("hide_message", { p_message_id: a.message_id }));
+          else if (a.type === "suppr") ({ data, error } = await sb.rpc("delete_message_for_all", { p_message_id: a.message_id }));
+          else { await finirAction(a.cle); continue; }
+        } catch (e) { error = e; }
+        if (error && estReseau(error)) break;                               // hors ligne : elle reste EN ATTENTE
+        if (error) {
+          a.essais = (a.essais || 0) + 1;
+          if (refusDefinitif(error) || a.essais >= MAX_ESSAIS_ACTION) await echecAction(a, error);
+          else await local.ecrireAction(a);                                 // erreur passagère : nouvel essai plus tard
+          continue;
+        }
+        await actionSynchronisee(a, data);                                  // SYNCHRONISÉE : confirmée par le serveur
+      }
+    } while (actionsRelance);
+  } finally { actionsEnCours = false; }
+}
+
+async function actionSynchronisee(a, resultat) {
+  await finirAction(a.cle);
+  if (a.type === "pin") {
+    if (resultat === "ok") { epingles.set(a.message_id, { pinned: a.valeur, changed_at: a.at }); local.ecrireEpingles([{ message_id: a.message_id, pinned: a.valeur, changed_at: a.at }]); }
+    else synchroEtats();                                                    // « stale » (action plus récente ailleurs), supprimé ou inconnu : on prend l'état du serveur
+  } else if (a.type === "suppr" && resultat === "not_found") {
+    await restaurerSuppression(a, "Ce message n'existe plus sur le serveur.");
+    return;
+  }
+  rendre({ conserverPosition: true });
+}
+
+async function echecAction(a, error) {
+  await finirAction(a.cle);
+  if (a.type === "pin") {
+    toast("Épinglage non synchronisé : " + traduireErreur(error), "erreur");
+    synchroEtats();
+  } else if (a.type === "suppr") {
+    await restaurerSuppression(a, "Suppression refusée : " + traduireErreur(error));
+    return;
+  } else {
+    toast("Suppression non synchronisée avec vos autres appareils.", "erreur");   // le masquage reste effectif sur cet appareil
+  }
+  rendre({ conserverPosition: true });
+}
+
+async function restaurerSuppression(a, raison) {
+  const m = msgs.get(a.message_id);
+  if (m && a.texte) { m.supprime = false; m.body = a.texte; aSauvegarder(m.id); }
+  toast(raison, "erreur");
+  rendre({ conserverPosition: true });
+}
+
+// ----- État du serveur : suppressions, épingles et masquages (rattrapage et temps réel) -----
+function appliquerSuppression(id) {
+  const m = msgs.get(id);
+  if (m && !m.supprime) { m.supprime = true; m.body = ""; aSauvegarder(id); }
+  const p = parentsExt.get(id); if (p) { p.supprime = true; p.body = ""; }
+  const e = epingles.get(id); if (e) e.pinned = false;
+  fermerNotification(id);
+}
+
+let etatsEnCours = false;
+async function synchroEtats() {
+  if (!demarre || etatsEnCours) return;
+  etatsEnCours = true;
+  try {
+    // 1. Messages supprimés pour tout le monde : curseur propre aux suppressions (un message ancien supprimé aujourd'hui n'est pas rattrapé par la date de création).
+    const curs = await local.lireMeta("curseur_suppr");
+    let depuis = curs && curs.depuis ? new Date(Date.parse(curs.depuis) - MARGE_CURSEUR_MS).toISOString() : null;
+    let dernier = curs && curs.depuis ? curs.depuis : null, nb = 0;
+    const supprimes = [];
+    for (let page = 0; page < PAGES_RATTRAPAGE; page++) {
+      let q = sb.from("messages").select("id, deleted_at").not("deleted_at", "is", null);
+      if (depuis) q = q.gt("deleted_at", depuis);
+      const { data, error } = await q.order("deleted_at", { ascending: true }).limit(200);
+      if (error) throw error;
+      for (const r of data) { appliquerSuppression(r.id); supprimes.push(r.id); }
+      nb += data.length;
+      if (data.length) { dernier = data[data.length - 1].deleted_at; depuis = dernier; }
+      if (data.length < 200) break;
+    }
+    if (supprimes.length) await local.marquerSupprimes(supprimes);
+    if (await sauvegarder()) await local.ecrireMeta("curseur_suppr", { depuis: dernier || new Date(Date.now() - 10 * 60 * 1000).toISOString() });
+
+    // 2. Épingles communes : l'état du serveur remplace la copie locale (mes actions en attente restent visibles par-dessus).
+    const pins = await sb.from("message_pins").select("message_id, pinned, changed_at");
+    if (pins.error) throw pins.error;
+    epingles.clear();
+    for (const e of pins.data) epingles.set(e.message_id, { pinned: e.pinned, changed_at: e.changed_at });
+    await local.ecrireEpingles(pins.data, true);
+
+    // 3. Mes messages masqués (autres appareils, réinstallation) : on ne fait qu'ajouter.
+    const hides = await sb.from("message_hides").select("message_id").limit(1000);
+    if (hides.error) throw hides.error;
+    const nouveaux = hides.data.map((h) => h.message_id).filter((id) => !masques.has(id));
+    nouveaux.forEach((id) => masques.add(id));
+    await local.ajouterMasques(nouveaux);
+
+    if (nb || nouveaux.length || pins.data.length || epingles.size) { rendre({ conserverPosition: true }); notifier(); }
+  } catch { /* hors ligne : au prochain événement */ }
+  finally { etatsEnCours = false; }
 }
 
 // ---------- Envoi ----------
@@ -522,7 +945,10 @@ async function envoyer(texte) {
   if (!body) return;
   if (body.length > 4000) return toast("Message trop long (4000 caractères maximum).", "erreur");
   const id = crypto.randomUUID(); // id fixé par le client : pas de doublon avec l'écho temps réel
-  msgs.set(id, { id, sender_id: state.me.id, body, created_at: new Date().toISOString(), statut: "envoi" });
+  const origine = reponseA ? msgs.get(reponseA) : null;
+  const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
+  reponseA = null;
+  msgs.set(id, { id, sender_id: state.me.id, body, created_at: new Date().toISOString(), statut: "envoi", reply_to });
   await local.mettreEnAttente(msgs.get(id));   // V0.6 : survit à une fermeture avant l'envoi
   rendre({ versBas: true });
   notifier();
@@ -541,8 +967,15 @@ async function transmettre(id) {
   envoisEnVol.add(id);
   if (m.statut === "echec") { m.statut = "envoi"; rendre(); }
   let error = null;
-  try { ({ error } = await sb.from("messages").insert({ id, body: m.body })); }
+  try { ({ error } = await sb.from("messages").insert(m.reply_to ? { id, body: m.body, reply_to: m.reply_to } : { id, body: m.body })); }
   catch (e) { error = e; }
+  if (error && error.code === "23503" && m.reply_to) {
+    // Le message d'origine a été supprimé entre-temps (ou n'existe plus) : le texte part quand même, sans lien de réponse.
+    m.reply_to = null;
+    await local.mettreEnAttente(m);
+    toast("Le message d'origine a été supprimé : votre message est envoyé sans réponse liée.", "info");
+    try { ({ error } = await sb.from("messages").insert({ id, body: m.body })); } catch (e) { error = e; }
+  }
   envoisEnVol.delete(id);
   const actuel = msgs.get(id);
   if (!actuel) return;

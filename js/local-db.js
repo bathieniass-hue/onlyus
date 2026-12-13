@@ -29,7 +29,7 @@ const MIGRATIONS = {
   // V0.9 : actions sur les messages. Ajouts seulement : les 4 magasins de la version 1 ne sont pas touchés.
   2: (db) => {
     db.createObjectStore("epingles", { keyPath: "message_id" });     // copie locale des épingles communes (état serveur)
-    db.createObjectStore("masques", { keyPath: "message_id" });      // « supprimé pour moi » (mémorisé ici d'abord, puis confirmé par le serveur)
+    db.createObjectStore("masques", { keyPath: "message_id" });      // « supprimé pour moi » : LOCAL uniquement, jamais envoyé au serveur
     db.createObjectStore("actions", { keyPath: "cle" });             // actions faites sans réseau : épingler, masquer, supprimer pour tous
   },
 };

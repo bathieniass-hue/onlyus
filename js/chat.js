@@ -30,7 +30,7 @@ let initDone = false;
 // V0.6 : cache local persistant (voir local-db.js). Supabase reste la référence ; le cache n'est qu'une copie.
 const aSauver = new Set();
 // V0.9 : actions sur les messages
-const masques = new Set();        // « supprimé pour moi » : ids masqués dans MA conversation (mémorisés sur l'appareil, puis confirmés par le serveur)
+const masques = new Set();        // « supprimé pour moi » : ids masqués sur CE téléphone uniquement (IndexedDB). Jamais envoyé ni relu depuis le serveur.
 const epingles = new Map();       // id -> { pinned, changed_at } : épingles COMMUNES, dernier état confirmé par le serveur
 const actions = new Map();        // cle -> action en attente de confirmation du serveur (une seule par type et message : jamais de doublon)
 const parentsExt = new Map();     // id -> message d'origine d'une réponse, quand il est plus ancien que ce qui est affiché
@@ -117,7 +117,10 @@ async function chargerCache() {
   // V0.9 : masquages, épingles et actions en attente sont lus AVANT le premier affichage (rien ne « clignote » ni ne réapparaît).
   for (const x of mas) masques.add(x.message_id);
   for (const e of epi) epingles.set(e.message_id, { pinned: e.pinned, changed_at: e.changed_at });
-  for (const a of act) actions.set(a.cle, a);
+  for (const a of act) {
+    // Une action « hide » ne peut venir que d'une version intermédiaire : le masquage est LOCAL, on ne l'envoie jamais. On la retire sans l'exécuter.
+    if (a.type === "hide") local.retirerAction(a.cle); else actions.set(a.cle, a);
+  }
   let n = 0;
   for (const r of cache) n += fusionnerLocal(r);
   for (const a of attente) {
@@ -559,11 +562,6 @@ export async function start() {
       local.ecrireEpingles([{ message_id: p.new.message_id, pinned: p.new.pinned, changed_at: p.new.changed_at }]);
       rendre({ conserverPosition: true });
     })
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_hides" }, (p) => {
-      if (!p.new || masques.has(p.new.message_id)) return;
-      masques.add(p.new.message_id); local.ajouterMasques([p.new.message_id]);
-      rendre({ conserverPosition: true }); notifier();
-    })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reads" }, (p) => {
       // La base ne diffuse que ce que je suis autorisé à voir ; je ne retiens que mes propres messages.
       if (reglageActif && appliquerLecture(p.new.message_id)) rendre();
@@ -604,8 +602,8 @@ export function stop() {
 // ---------- V0.9 : actions sur un message ----------
 // États d'une action : EN ATTENTE (écrite sur l'appareil, pas encore confirmée par le serveur), SYNCHRONISÉE (confirmée :
 // elle sort de la file) ou ÉCHOUÉE (refusée par le serveur : l'effet local est annulé et l'utilisateur est prévenu).
-// « Supprimer pour moi » est effectif tout de suite sur l'appareil (il ne dépend pas du serveur), le serveur n'en garde
-// qu'une copie pour les autres appareils du même compte.
+// « Supprimer pour moi » est PUREMENT LOCAL : écrit dans IndexedDB de ce téléphone, jamais envoyé au serveur, jamais relu
+// depuis le serveur, jamais partagé avec l'autre compte ni avec les autres appareils.
 const dateAction = () => new Date().toISOString();
 async function poserAction(a) {
   actions.set(a.cle, a);
@@ -792,16 +790,14 @@ function ouvrirListeEpingles() {
 async function masquerPourMoi(id) {
   const m = msgs.get(id);
   if (!m || m.statut !== "ok") return;
-  const ok = await menu.confirmer({ titre: "Supprimer pour moi ?", texte: "Le message disparaîtra de votre conversation uniquement. Votre moitié le conservera.", bouton: "Supprimer pour moi" });
+  const ok = await menu.confirmer({ titre: "Supprimer pour moi ?", texte: "Le message disparaîtra de la conversation sur ce téléphone uniquement. Votre moitié et vos autres appareils le conserveront.", bouton: "Supprimer pour moi" });
   if (!ok) return;
   masques.add(id);
   if (reponseA === id) reponseA = null;
-  await local.ajouterMasques([id]);                                                   // effectif et durable tout de suite, même sans réseau
-  await poserAction({ cle: "hide:" + id, type: "hide", message_id: id, at: dateAction(), essais: 0 });   // copie serveur (autres appareils, reconnexion)
+  await local.ajouterMasques([id]);                                                   // effectif et durable tout de suite, même sans réseau ; AUCUN appel serveur
   rendre({ conserverPosition: true });
   notifier();
-  toast("Message supprimé pour vous", "info");
-  traiterActions();
+  toast("Message supprimé sur ce téléphone", "info");
 }
 
 // ----- Supprimer pour tout le monde (auteur uniquement : le serveur le vérifie aussi) -----
@@ -838,7 +834,6 @@ async function traiterActions() {
         let data = null, error = null;
         try {
           if (a.type === "pin") ({ data, error } = await sb.rpc("set_message_pin", { p_message_id: a.message_id, p_pinned: a.valeur, p_at: a.at }));
-          else if (a.type === "hide") ({ data, error } = await sb.rpc("hide_message", { p_message_id: a.message_id }));
           else if (a.type === "suppr") ({ data, error } = await sb.rpc("delete_message_for_all", { p_message_id: a.message_id }));
           else { await finirAction(a.cle); continue; }
         } catch (e) { error = e; }
@@ -875,8 +870,6 @@ async function echecAction(a, error) {
   } else if (a.type === "suppr") {
     await restaurerSuppression(a, "Suppression refusée : " + traduireErreur(error));
     return;
-  } else {
-    toast("Suppression non synchronisée avec vos autres appareils.", "erreur");   // le masquage reste effectif sur cet appareil
   }
   rendre({ conserverPosition: true });
 }
@@ -888,7 +881,7 @@ async function restaurerSuppression(a, raison) {
   rendre({ conserverPosition: true });
 }
 
-// ----- État du serveur : suppressions, épingles et masquages (rattrapage et temps réel) -----
+// ----- État du serveur : suppressions pour tous et épingles (rattrapage et temps réel) -----
 function appliquerSuppression(id) {
   const m = msgs.get(id);
   if (m && !m.supprime) { m.supprime = true; m.body = ""; aSauvegarder(id); }
@@ -927,14 +920,8 @@ async function synchroEtats() {
     for (const e of pins.data) epingles.set(e.message_id, { pinned: e.pinned, changed_at: e.changed_at });
     await local.ecrireEpingles(pins.data, true);
 
-    // 3. Mes messages masqués (autres appareils, réinstallation) : on ne fait qu'ajouter.
-    const hides = await sb.from("message_hides").select("message_id").limit(1000);
-    if (hides.error) throw hides.error;
-    const nouveaux = hides.data.map((h) => h.message_id).filter((id) => !masques.has(id));
-    nouveaux.forEach((id) => masques.add(id));
-    await local.ajouterMasques(nouveaux);
-
-    if (nb || nouveaux.length || pins.data.length || epingles.size) { rendre({ conserverPosition: true }); notifier(); }
+    // (Les messages « supprimés pour moi » ne passent JAMAIS par le serveur : rien à relire ici.)
+    if (nb || pins.data.length || epingles.size) { rendre({ conserverPosition: true }); notifier(); }
   } catch { /* hors ligne : au prochain événement */ }
   finally { etatsEnCours = false; }
 }

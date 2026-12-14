@@ -320,12 +320,15 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .sel-btn[hidden] { display: none; }
 .sel-btn svg { fill: currentColor; }
 .msg.selection { background: rgba(14, 165, 233, .22); }   /* bande pleine largeur, sans contour ni espace entre deux lignes */
+/* Le bloc écrit (la bulle) est sélectionné avec la bande : même teinte posée par-dessus son fond */
+.msg.selection .bulle { background-image: linear-gradient(rgba(14, 165, 233, .22), rgba(14, 165, 233, .22)); }
+.msg.selection.moi .bulle { background-image: linear-gradient(rgba(14, 165, 233, .22), rgba(14, 165, 233, .22)), linear-gradient(160deg, var(--c200), var(--c300)); }
 @media (forced-colors: active) { .msg.selection { outline: 2px solid Highlight; outline-offset: -2px; } }
 .feuille-texte { white-space: pre-line; }
 .msg { position: relative; touch-action: pan-y; }
 .msg .bulle { transform: translateX(var(--dx, 0)); transition: transform .18s ease-out; }
 .msg.glisse .bulle { transition: none; }
-.msg.glisse::after { content: "↩"; position: absolute; right: 8px; top: 50%; translate: 0 -50%; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--bordure); color: var(--texte); }
+.msg.glisse::after { content: "↩"; position: absolute; left: 8px; top: 50%; translate: 0 -50%; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--bordure); color: var(--texte); }
 .msg.glisse.pret::after { background: var(--c500); color: #fff; }
 @media (prefers-reduced-motion: reduce) { .msg .bulle { transition: none; } }
 body.en-selection .toast { top: auto; bottom: 150px; }

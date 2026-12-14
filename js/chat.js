@@ -162,7 +162,6 @@ export function init(racine) {
   });
   ui.bouton = el("button", { class: "envoyer", type: "submit", "aria-label": "Envoyer" });
   ui.bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
-  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.saisie, ui.bouton);
 
   // V0.9 : accès aux messages épinglés (dans la discussion, aucune nouvelle page) et aperçu de la réponse en cours.
   ui.epingles = el("button", { class: "bandeau-epingles", type: "button", hidden: true, onclick: ouvrirListeEpingles });
@@ -171,6 +170,9 @@ export function init(racine) {
   ui.apercu = el("div", { class: "apercu-reponse", hidden: true },
     el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte),
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
+  // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
+  ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, ui.saisie);
+  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
     epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
@@ -178,7 +180,7 @@ export function init(racine) {
     el("div", { class: "chat" },
       ui.barre.element,
       ui.entete = el("div", { class: "chat-entete" }, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
-      ui.epingles, ui.fil, ui.apercu, ui.form)
+      ui.epingles, ui.fil, ui.form)
   );
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
   menu.activerAppuiLong(ui.liste, (li) => selectionner(li.dataset.id));

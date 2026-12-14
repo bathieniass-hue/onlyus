@@ -1,21 +1,25 @@
-// OnlyUs V0.10 : barre de sélection multiple et glissement « Répondre ». Aucune donnée ici : chat.js décide.
+// OnlyUs V0.10.1 : barre de sélection multiple et glissement « Répondre ». Aucune donnée ici : chat.js décide.
 import { el } from "./ui.js";
 import { icone } from "./message-menu.js";
 
+// Ordre d'affichage : [retour] [nombre] ··· [répondre] [épingler] [copier] [supprimer] [⋮]
+// « Répondre » n'existe que pour un seul message : il est masqué dès que 2 messages ou plus sont sélectionnés.
 export function creerBarre(sur) {
   const bouton = (id, nom, libelle) => el("button", { type: "button", class: "sel-btn", "data-sel": id, "aria-label": libelle, title: libelle, onclick: sur[id] }, icone(nom, 22));
   const nb = el("strong", { class: "sel-nb", "aria-live": "polite" });
+  const repondre = bouton("repondre", "repondre", "Répondre");
+  const epingler = bouton("epingler", "epingler", "Épingler");
   const plus = bouton("plus", "plus", "Autres actions (bientôt)");
   plus.setAttribute("aria-disabled", "true");
-  const epingler = bouton("epingler", "epingler", "Épingler");
   const barre = el("div", { class: "chat-entete sel-barre", role: "toolbar", "aria-label": "Messages sélectionnés", hidden: true },
-    bouton("retour", "retour", "Annuler la sélection"), nb, plus, bouton("supprimer", "supprimer", "Supprimer"),
-    bouton("copier", "copier", "Copier"), epingler, bouton("repondre", "repondre", "Répondre"));
+    bouton("retour", "retour", "Annuler la sélection"), nb,
+    repondre, epingler, bouton("copier", "copier", "Copier"), bouton("supprimer", "supprimer", "Supprimer"), plus);
   return {
     element: barre,
     maj(n, desepingler) {
       barre.hidden = !n;
       nb.textContent = String(n);
+      repondre.hidden = n > 1;
       const l = desepingler ? "Désépingler" : "Épingler";
       epingler.setAttribute("aria-label", l); epingler.title = l;
       epingler.replaceChildren(icone(desepingler ? "desepingler" : "epingler", 22));

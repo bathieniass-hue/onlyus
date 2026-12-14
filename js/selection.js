@@ -27,7 +27,7 @@ export function creerBarre(sur) {
   };
 }
 
-// Glissement vers la gauche. Le défilement vertical reste au navigateur (CSS touch-action: pan-y).
+// Glissement vers la droite (de gauche à droite). Le défilement vertical reste au navigateur (CSS touch-action: pan-y).
 export function activerGlissement(zone, { peut, repondre }, { seuil = 56, max = 80 } = {}) {
   let g = null, avalerClic = false;
   const remettre = () => {
@@ -47,14 +47,14 @@ export function activerGlissement(zone, { peut, repondre }, { seuil = 56, max = 
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
     if (!g.horizontal) {
       if (Math.hypot(dx, dy) < 10) return;
-      if (dx >= 0 || Math.abs(dx) < Math.abs(dy) * 1.5) { g = null; return; }   // défilement ou autre geste
+      if (dx <= 0 || Math.abs(dx) < Math.abs(dy) * 1.5) { g = null; return; }   // défilement ou autre geste
       g.horizontal = true;
       g.li.classList.add("glisse");
       try { g.li.setPointerCapture(e.pointerId); } catch { /* ignoré */ }
     }
-    g.dx = Math.max(-max, Math.min(0, dx));
+    g.dx = Math.min(max, Math.max(0, dx));
     g.li.style.setProperty("--dx", `${g.dx}px`);
-    const pret = g.dx <= -seuil;
+    const pret = g.dx >= seuil;
     if (pret && !g.li.classList.contains("pret") && navigator.vibrate) { try { navigator.vibrate(8); } catch { /* ignoré */ } }
     g.li.classList.toggle("pret", pret);
   }, { passive: true });
@@ -63,7 +63,7 @@ export function activerGlissement(zone, { peut, repondre }, { seuil = 56, max = 
     const { li, dx, horizontal } = g;
     remettre();
     if (horizontal) avalerClic = true;
-    if (horizontal && dx <= -seuil) repondre(li);
+    if (horizontal && dx >= seuil) repondre(li);
   });
   window.addEventListener("pointercancel", remettre);
   zone.addEventListener("click", (e) => { if (avalerClic) { avalerClic = false; e.preventDefault(); e.stopPropagation(); } }, true);

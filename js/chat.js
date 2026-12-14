@@ -724,10 +724,12 @@ async function supprimerSelection() {
   if (!ok.length) return toast("Ces messages ne sont pas encore envoyés.", "info");
   const miens = ok.filter((m) => m.sender_id === state.me.id && !actions.has("suppr:" + m.id));
   const possibles = [{ id: "moi", libelle: "Supprimer pour moi" }];
-  if (miens.length) possibles.push({ id: "tous", libelle: "Supprimer pour tout le monde" });
+  // « Pour tout le monde » : seulement si TOUS les messages choisis sont les miens (un message reçu dans la sélection le retire).
+  const tousMiens = miens.length === ok.length;
+  if (tousMiens) possibles.push({ id: "tous", libelle: "Supprimer pour tout le monde" });
   const reponse = await menu.choisir({
     titre: `Supprimer ${pluriel(ok.length, "message")} ?`,
-    texte: miens.length ? "« Pour moi » ne concerne que ce téléphone." : "Sur ce téléphone uniquement. Seuls vos propres messages peuvent être supprimés pour tout le monde.",
+    texte: tousMiens ? "« Pour moi » ne concerne que ce téléphone." : "Sur ce téléphone uniquement. Seuls vos propres messages peuvent être supprimés pour tout le monde.",
     choix: possibles,
   });
   if (reponse === "moi") await masquerPourMoi(ok.map((m) => m.id));

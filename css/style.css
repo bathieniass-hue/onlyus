@@ -135,9 +135,10 @@ body.clavier .nav { display: none; }
 .point { width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; }
 .point.ok { background: #22c55e; }
 .chat-fil { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; overscroll-behavior: contain; }
-.msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.jour { align-self: center; margin: 12px 0 4px; padding: 3px 12px; border-radius: 99px; font-size: .75rem; font-weight: 600; color: var(--c700); background: var(--c100); }
-.msg { display: flex; max-width: 100%; }
+.msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }   /* espacement porté par .msg (padding) : voir « sélection » */
+.jour { align-self: center; margin: 14px 0 6px; padding: 3px 12px; border-radius: 99px; font-size: .75rem; font-weight: 600; color: var(--c700); background: var(--c100); }
+/* Chaque ligne déborde du padding du fil (marges négatives) pour que la bande de sélection occupe toute la largeur. */
+.msg { display: flex; max-width: none; margin-inline: -14px; padding: 3px 14px; }
 .msg.moi { justify-content: flex-end; }
 .bulle { max-width: 82%; padding: 8px 12px 6px; border-radius: 18px; box-shadow: 0 1px 2px rgba(12, 74, 110, .08); }
 .bulle { display: flow-root; }
@@ -254,7 +255,6 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 /* ---------- V0.9 : actions sur les messages ---------- */
 @media (pointer: coarse) { .msgs .bulle { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 .msg { -webkit-tap-highlight-color: transparent; }
-.msg.selection .bulle { outline: 2px solid var(--c500); outline-offset: 2px; }
 .msg.surligne .bulle { animation: surligne 2.2s ease-out; }
 @keyframes surligne { 0%, 55% { box-shadow: 0 0 0 4px var(--c300); } 100% { box-shadow: 0 1px 2px rgba(12, 74, 110, .08); } }
 @media (prefers-reduced-motion: reduce) { .msg.surligne .bulle { animation: none; outline: 2px solid var(--c400); } }
@@ -317,8 +317,10 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .sel-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--texte); cursor: pointer; }
 .sel-btn:active { background: rgba(14, 165, 233, .18); }
 .sel-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
+.sel-btn[hidden] { display: none; }
 .sel-btn svg { fill: currentColor; }
-.msg.selection { background: rgba(14, 165, 233, .16); border-radius: 10px; }
+.msg.selection { background: rgba(14, 165, 233, .22); }   /* bande pleine largeur, sans contour ni espace entre deux lignes */
+@media (forced-colors: active) { .msg.selection { outline: 2px solid Highlight; outline-offset: -2px; } }
 .feuille-texte { white-space: pre-line; }
 .msg { position: relative; touch-action: pan-y; }
 .msg .bulle { transform: translateX(var(--dx, 0)); transition: transform .18s ease-out; }

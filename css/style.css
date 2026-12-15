@@ -337,8 +337,5 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 @media (prefers-reduced-motion: reduce) { .msg .bulle { transition: none; } }
 body.en-selection .toast { top: auto; bottom: 150px; }
 
-/* V0.10.4 : message supprimé pour tout le monde -> la trace reste, sans texte */
-.msg.supprime .bulle { background: transparent; background-image: none; border: 1px dashed var(--bordure); box-shadow: none; color: var(--gris); }
-.msg.supprime .texte-supprime { font-style: italic; }
-.msg.supprime .texte-supprime::before { content: "\1F6AB\00a0"; font-style: normal; }
-.msg.supprime.selection .bulle { background-image: linear-gradient(rgba(14, 165, 233, .22), rgba(14, 165, 233, .22)); }
+/* V0.10.4 : message supprimé pour tout le monde -> même bulle qu'un message envoyé ou reçu, texte « Message supprimé » en italique */
+.msg.supprime .texte-supprime { font-style: italic; opacity: .8; }

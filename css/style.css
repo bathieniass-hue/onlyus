@@ -339,3 +339,18 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 
 /* V0.10.4 : message supprimé pour tout le monde -> même bulle qu'un message envoyé ou reçu, texte « Message supprimé » en italique */
 .msg.supprime .texte-supprime { font-style: italic; opacity: .8; }
+
+/* --- V0.10.6 : emojis dans la barre de saisie --- */
+.composer { position: relative; }
+.ligne-saisie { display: flex; align-items: flex-end; }
+.ligne-saisie textarea { flex: 1; min-width: 0; padding-left: 4px; }
+.btn-emoji { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--c600); display: grid; place-items: center; cursor: pointer; }
+.btn-emoji svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.emoji-panneau { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); max-width: 420px; z-index: 20; background: var(--carte); border: 1px solid var(--bordure); border-radius: var(--rayon); box-shadow: var(--ombre); overflow: hidden; }
+.emoji-panneau[hidden] { display: none; }
+.emoji-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); align-content: start; height: min(220px, 32vh); overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
+.emoji-grille p { grid-column: 1 / -1; color: var(--gris); text-align: center; }
+.emoji-panneau button { min-height: 42px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 1.5rem; cursor: pointer; }
+.emoji-onglets { display: flex; border-top: 1px solid var(--bordure); }
+.emoji-onglets button { flex: 1; border-radius: 0; font-size: 1.2rem; }
+.emoji-onglets button[aria-pressed="true"] { background: var(--c100); box-shadow: inset 0 -3px var(--c600); }

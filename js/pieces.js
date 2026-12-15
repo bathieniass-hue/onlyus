@@ -5,6 +5,7 @@ import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast } from "./ui.js";
 import { apresClavier } from "./viewport.js";
+import { ouvrirSelecteur } from "./selecteur-photos.js";
 
 const MAX = 10 * 1024 * 1024;
 const OOXML = "application/vnd.openxmlformats-officedocument.";
@@ -60,7 +61,7 @@ const ICONE_PHOTO = svg("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V
 const ICONE_CAMERA = svg("M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z");
 const ICONE_FICHIER = svg("M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h6");
 
-export function creerPieces(champ, { surPhotos = () => {} } = {}) {
+export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] } = {}) {
   const bouton = el("button", { type: "button", class: "btn-emoji", "aria-label": "Joindre un fichier", "aria-expanded": "false" });
   bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.500 12.3 19a5 5 0 0 1-7-7l8.200-8a3.300 3.300 0 0 1 4.700 4.700L10 16.600a1.700 1.700 0 0 1-2.400-2.400L15 7"/></svg>';
   const envoi = el("div", { class: "piece-envoi", hidden: true });
@@ -149,7 +150,6 @@ export function creerPieces(champ, { surPhotos = () => {} } = {}) {
     panneau.append(entree);   // dans le document (le panneau reste présent même masqué)
     return entree;
   };
-  const galerie = entreePhotos(undefined, true);
   const camera = entreePhotos("environment", false);
   const boutonBarre = (icone, nom, entree, classe) => {
     const b = el("button", { type: "button", class: `btn-emoji btn-photo ${classe}`, "aria-label": nom, title: nom });
@@ -158,14 +158,16 @@ export function creerPieces(champ, { surPhotos = () => {} } = {}) {
     b.addEventListener("click", () => { fermer(); entree.click(); });
     return b;
   };
-  const boutonGalerie = boutonBarre(ICONE_PHOTO, "Photos", galerie, "btn-galerie");
+  // V0.12 : « Photos » ouvre l'écran de sélection de l'application (selecteur-photos.js), puis l'aperçu avec légende.
+  const choisirPhotos = async () => { const fs = await ouvrirSelecteur({ recentes }); if (fs?.length) surPhotos(fs); };
+  const boutonGalerie = boutonBarre(ICONE_PHOTO, "Photos", { click: choisirPhotos }, "btn-galerie");
   const boutonCamera = boutonBarre(ICONE_CAMERA, "Appareil photo", camera, "btn-camera");
 
   // Panneau : Photo (galerie, vers la discussion) et Fichier (transfert temporaire).
   {
     const pastille = el("span", { class: "pj-icone" });
     pastille.innerHTML = ICONE_PHOTO;
-    grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Photo", onclick: () => { fermer(); galerie.click(); } },
+    grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Photo", onclick: () => { fermer(); choisirPhotos(); } },
       pastille, el("span", { class: "pj-nom", text: "Photo" })));
   }
   option(ICONE_FICHIER, "Fichier", ".pdf,.docx,.xlsx,.pptx,.txt");

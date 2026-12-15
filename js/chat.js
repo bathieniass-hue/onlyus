@@ -195,7 +195,7 @@ export function init(racine) {
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie);
-  ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos });   // V0.11 : photos dans la discussion
+  ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion });   // V0.11 : photos dans la discussion
   ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie, ui.pieces.boutonCamera));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
@@ -1095,6 +1095,14 @@ function oublierPhotoDe(m) {
   const chemin = (m && m.media && m.media.path) || (m && m.media_path) || null;
   if (m && m.id) imgs.delete(m.id);
   if (chemin) photos.oublier(chemin);
+}
+
+// V0.12 : photos déjà dans la discussion (les plus récentes d'abord), proposées dans l'écran de sélection.
+function photosDeLaDiscussion() {
+  return [...msgs.values()]
+    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path))
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .map((m) => (m.media && m.media.path) || m.media_path);
 }
 
 // ---------- Envoi ----------

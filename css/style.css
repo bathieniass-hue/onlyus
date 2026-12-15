@@ -396,7 +396,6 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 /* ===== V0.11 : photos dans la discussion (façon WhatsApp) ===== */
 /* Icônes de la barre de saisie : galerie et appareil photo à droite du champ (comme WhatsApp) */
 .btn-photo { width: 38px; }
-.composer.avec-texte .btn-camera { display: none; }   /* on écrit : l'appareil photo laisse la place */
 .ligne-saisie { align-items: flex-end; }
 .ligne-saisie .btn-emoji:last-child { margin-right: 2px; }
 

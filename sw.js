@@ -7,12 +7,13 @@
 // s'installe en arrière-plan et l'application propose d'actualiser.
 // V0.8 : « Distribué » confirmé par le téléphone lui-même : à chaque Push reçu, le service worker note la réception
 // sur l'appareil puis la confirme au serveur (voir js/delivery-queue.js et supabase/09_push_delivery_confirm.sql).
+// V0.11 : photos dans la discussion (js/photos.js) et mise en page suivant le clavier iPhone (js/viewport.js).
 // V0.10.9 : panneau d'emojis agrandi avec en-tête (recherche, GIF, autocollants, effacer), barre de saisie épurée.
 // V0.10.8 : sélecteur d'emojis façon WhatsApp (panneau à la place du clavier, icônes en trait).
 // V0.10.5 : « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.10.10";
+const VERSION = "onlyus-v0.11.0";
 const FRAICHEUR_MS = 30 * 60 * 1000;   // au-delà, la copie locale d'un fichier du site est revérifiée en arrière-plan
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
@@ -33,6 +34,8 @@ const COQUILLE = [
   "js/chat.js",
   "js/emoji.js",
   "js/pieces.js",
+  "js/photos.js",
+  "js/viewport.js",
   "js/home.js",
   "js/profile.js",
   "js/pwa.js",

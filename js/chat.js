@@ -1,6 +1,7 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
 import { creerSelecteur } from "./emoji.js";
+import { creerPieces } from "./pieces.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour } from "./ui.js";
@@ -173,8 +174,9 @@ export function init(racine) {
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie);
-  ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie));
-  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.emojis.panneau, ui.champ, ui.bouton);
+  ui.pieces = creerPieces();
+  ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton));
+  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.emojis.panneau, ui.pieces.menu, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
     epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
@@ -182,7 +184,7 @@ export function init(racine) {
     el("div", { class: "chat" },
       ui.barre.element,
       ui.entete = el("div", { class: "chat-entete" }, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
-      ui.epingles, ui.fil, ui.form)
+      ui.epingles, ui.fil, ui.pieces.zone, ui.form)
   );
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
   menu.activerAppuiLong(ui.liste, (li) => selectionner(li.dataset.id));

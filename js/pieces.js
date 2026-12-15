@@ -58,7 +58,6 @@ const retirer = async (id) => {
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICONE_PHOTO = svg("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5-8 8");
-const ICONE_CAMERA = svg("M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z");
 const ICONE_FICHIER = svg("M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h6");
 
 export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] } = {}) {
@@ -142,15 +141,6 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
       pastille, el("span", { class: "pj-nom", text: nom })));
   };
 
-  // V0.11 : photos -> envoyées dans la discussion. Une entrée « galerie » (plusieurs photos) et une entrée « appareil photo ».
-  const images = "image/*";
-  const entreePhotos = (capture, multiple) => {
-    const entree = el("input", { type: "file", accept: images, capture, multiple, hidden: true });
-    entree.addEventListener("change", () => { const fs = [...entree.files]; entree.value = ""; if (fs.length) surPhotos(fs); });
-    panneau.append(entree);   // dans le document (le panneau reste présent même masqué)
-    return entree;
-  };
-  const camera = entreePhotos("environment", false);
   const boutonBarre = (icone, nom, entree, classe) => {
     const b = el("button", { type: "button", class: `btn-emoji btn-photo ${classe}`, "aria-label": nom, title: nom });
     b.innerHTML = icone;
@@ -161,7 +151,6 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
   // V0.12 : « Photos » ouvre l'écran de sélection de l'application (selecteur-photos.js), puis l'aperçu avec légende.
   const choisirPhotos = async () => { const fs = await ouvrirSelecteur({ recentes }); if (fs?.length) surPhotos(fs); };
   const boutonGalerie = boutonBarre(ICONE_PHOTO, "Photos", { click: choisirPhotos }, "btn-galerie");
-  const boutonCamera = boutonBarre(ICONE_CAMERA, "Appareil photo", camera, "btn-camera");
 
   // Panneau : Photo (galerie, vers la discussion) et Fichier (transfert temporaire).
   {
@@ -227,5 +216,5 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
   window.addEventListener("online", rafraichir);
   document.addEventListener("visibilitychange", rafraichir);
   setInterval(rafraichir, 20000);
-  return { bouton, boutonGalerie, boutonCamera, panneau, zone, fermer };
+  return { bouton, boutonGalerie, panneau, zone, fermer };
 }

@@ -1,22 +1,50 @@
-// OnlyUs : sélecteur d'emojis de la barre de saisie (V0.10.6). Aucun réseau ; les récents restent sur l'appareil.
+// OnlyUs : sélecteur d'emojis façon WhatsApp (V0.10.8). Aucun réseau ; les récents restent sur l'appareil.
+// Le panneau prend la place du clavier, sous la barre de saisie, qui ne bouge pas.
 import { el } from "./ui.js";
 
-const CLE = "onlyus-emojis-recents";
+const CLE_RECENTS = "onlyus-emojis-recents";
+const CLE_HAUTEUR = "onlyus-clavier-hauteur";
 const liste = (s) => s.split(" ");
+
+// Icônes en trait (même style que les autres icônes de la barre de saisie).
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICONE_AUTOCOLLANT = svg("M21 12a9 9 0 1 0-9 9c0-5 4-9 9-9zM9 10h.01M15 10h.01M8.5 14c1 1.2 2 1.8 3 1.8");
+const ICONE_CLAVIER = svg("M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 9.5h.01M11 9.5h.01M15 9.5h.01M7 13.5h.01M17 13.5h.01M10 14.5h4");
+const ICONE_EFFACER = svg("M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9.5l-5 5M12 9.5l5 5");
+
+// [id, icône vectorielle, titre affiché, emojis]
 const CATEGORIES = [
-  ["recents", "🕘", "Récents", []],
-  ["visages", "😀", "Visages", liste("😀 😃 😄 😁 😆 😅 😂 🤣 🥲 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😚 😋 😛 😜 🤪 😝 🤗 🤭 🤫 🤔 😐 😑 😶 😏 😒 🙄 😬 😔 😪 😴 😷 🤒 🥵 🥶 🥴 😵 🤯 🥳 😎 🤓 😕 🙁 😮 😯 😲 😳 🥺 😢 😭 😱 😖 😞 😓 😩 😫 🥱 😤 😡 😠 😈 💩 👻 🙈 🙉 🙊")],
-  ["gestes", "👍", "Gestes", liste("👍 👎 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ ✋ 🤚 🖐️ 🖖 👋 💪 🙏 👏 🙌 👐 🤲 🤝 ✊ 👊 🤛 🤜 ✍️ 💅 🤳 🫶 🤷 🤦 🙋 💃 🕺")],
-  ["objets", "🎁", "Objets", liste("🎁 🎈 🎉 🎂 🍰 🍫 🍕 🍔 🍟 🍣 🍎 🍓 ☕ 🍵 🥂 🍷 🌹 🌷 🌸 🌻 🏠 🚗 ✈️ 🏖️ 📱 💻 📷 🎧 🎵 🎬 📚 ✏️ 💼 💡 🔑 ⏰ 💍 👗 👟 🛏️ ⚽ 🎮")],
-  ["symboles", "❤️", "Symboles", liste("❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 💘 💝 💋 ✨ ⭐ 🌟 🔥 💯 ✅ ❌ ❓ ❗ ⚠️ 💤 💬 ☀️ 🌙 🌈 ☔ ❄️ ⚡ ➕ ➖ 🔔 🔒")],
+  ["recents", svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"), "Récents", []],
+  ["visages", svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 14c1 1.5 2.2 2.2 3.5 2.2s2.5-.7 3.5-2.2M9 9.5h.01M15 9.5h.01"), "Émoticônes et personnes", liste(
+    "😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😙 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 🤥 😌 😔 😪 🤤 😴 😷 🤒 🤕 🤢 🤮 🤧 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 ☹️ 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 ☠️ 💩 🤡 👹 👺 👻 👽 👾 🤖 😺 😸 😹 😻 😼 😽 🙀 😿 😾 🙈 🙉 🙊 " +
+    "👋 🤚 🖐️ ✋ 🖖 👌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 🦾 🦵 🦶 👂 👃 🧠 👀 👁️ 👅 👄 💋 " +
+    "👶 🧒 👦 👧 🧑 👱 👨 🧔 👩 🧓 👴 👵 🙍 🙎 🙅 🙆 💁 🙋 🙇 🤦 🤷 👮 💂 👷 🤴 👸 👰 🤰 🤱 👼 🎅 🤶 🦸 🦹 🧙 🧚 🧛 🧜 🧝 💆 💇 🚶 🏃 💃 🕺 👯 🧘 👫 👭 👬 💏 💑 👪")],
+  ["animaux", svg("M20 4C10 4 5 9 5 15a5 5 0 0 0 5 5c6 0 10-5 10-16zM5 20l8-8"), "Animaux et nature", liste(
+    "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🕷️ 🦂 🐢 🐍 🦎 🐙 🦑 🦐 🦀 🐡 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🐘 🦛 🦏 🐪 🦒 🐃 🐂 🐄 🐎 🐑 🐐 🦌 🐕 🐩 🐈 🐓 🦃 🕊️ 🐇 🐁 🐀 🐿️ 🦔 🐾 " +
+    "🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🎍 🍃 🍂 🍁 🍄 🌾 💐 🌷 🌹 🥀 🌺 🌸 🌼 🌻 🌞 🌝 🌛 🌜 🌚 🌕 🌙 ⭐ 🌟 ✨ ⚡ 🔥 🌈 ☀️ ⛅ ☁️ 🌧️ ⛈️ ❄️ ☃️ 💧 🌊")],
+  ["nourriture", svg("M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8zM16 10h2a2.5 2.5 0 0 1 0 5h-2M8 3v2M12 3v2"), "Nourriture et boissons", liste(
+    "🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍈 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥬 🥒 🌶️ 🌽 🥕 🥔 🍠 🥐 🍞 🥖 🥨 🧀 🥚 🍳 🥞 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🥪 🌮 🌯 🥗 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍥 🥠 🍢 🍡 🍧 🍨 🍦 🥧 🧁 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🍯 🥛 🍼 ☕ 🍵 🥤 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🍾 🧊 🥄 🍴 🍽️")],
+  ["activites", svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3v18M3 12h18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8"), "Activités", liste(
+    "⚽ 🏀 🏈 ⚾ 🥎 🎾 🏐 🏉 🎱 🏓 🏸 🥅 🏒 🏑 🏏 ⛳ 🏹 🎣 🥊 🥋 ⛸️ 🎿 🛷 🏂 🏋️ 🤸 🤺 🤾 🏌️ 🏄 🏊 🚣 🧗 🚴 🏆 🥇 🥈 🥉 🏅 🎖️ 🎫 🎟️ 🎪 🎭 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🎻 🎲 🎯 🎳 🎮 🎰 🧩")],
+  ["voyages", svg("M4 12l2-5h12l2 5v5H4zM4 12h16M7 17v2M17 17v2M8 14.5h.01M16 14.5h.01"), "Voyages et lieux", liste(
+    "🚗 🚕 🚙 🚌 🚎 🏎️ 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🛵 🏍️ 🚲 🛴 🚨 🚔 🚆 🚇 🚊 🚉 ✈️ 🛫 🛬 🚀 🛸 🚁 🛶 ⛵ 🚤 🛳️ ⛴️ 🚢 ⚓ ⛽ 🚧 🚦 🗺️ 🗽 🗼 🏰 🏯 🏟️ 🎡 🎢 🎠 ⛲ ⛱️ 🏖️ 🏝️ 🏜️ 🌋 ⛰️ 🏔️ 🗻 🏕️ ⛺ 🏠 🏡 🏢 🏣 🏥 🏦 🏨 🏪 🏫 🏬 🏭 ⛪ 🕌 🕍 🌃 🌆 🌇 🌉 🌌 🌅 🌄")],
+  ["objets", svg("M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"), "Objets", liste(
+    "⌚ 📱 📲 💻 ⌨️ 🖥️ 🖨️ 🖱️ 💽 💾 💿 📷 📸 📹 🎥 📞 ☎️ 📺 📻 ⏰ ⏳ 🔋 🔌 💡 🔦 🕯️ 💸 💵 💰 💳 💎 🔧 🔨 🛠️ ⚙️ 🔪 🛡️ 🔮 📿 💈 🔭 🔬 💊 💉 🌡️ 🧹 🧺 🧻 🚿 🛁 🔑 🗝️ 🚪 🛋️ 🛏️ 🧸 🎁 🎈 🎉 🎊 🎀 ✉️ 📩 📦 📮 📜 📄 📊 📅 📌 📍 📎 ✂️ 🗑️ 🔒 🔓 📚 📖 📝 ✏️ 🖊️ 🖌️ 🔍 🔎 👓 🕶️ 👔 👕 👖 🧣 🧤 🧥 👗 👙 👘 👠 👡 👢 👞 👟 🧦 🎩 🧢 👒 🎓 👑 💍 💄 👜 👛 👝 🎒")],
+  ["symboles", svg("M12 20.5S4 15.8 4 9.8A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 8 2.2c0 6-8 10.7-8 10.7z"), "Symboles", liste(
+    "❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 💯 💢 💥 💫 💦 💨 🕳️ 💬 💭 💤 ✅ ❌ ❎ ➕ ➖ ➗ ✖️ ❓ ❔ ❕ ❗ ‼️ ⁉️ ⚠️ 🚫 ⛔ ♻️ 🔱 ⚜️ 🔰 ⭕ ✔️ ☑️ 🔔 🔕 🔈 🔊 🎵 🎶 ➡️ ⬅️ ⬆️ ⬇️ ↗️ ↘️ ↙️ ↖️ ↔️ ↕️ 🔄 🔁 🔙 🔚 🔛 🔜 🔝 ▶️ ⏸️ ⏹️ ⏺️ ⏭️ ⏮️ 🔀 🔼 🔽 ℹ️ 🆗 🆒 🆕 🆓 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪ 🟤 ⬛ ⬜ 🔶 🔷 🔸 🔹")],
+  ["drapeaux", svg("M5 21V4M5 4h12l-2 4 2 4H5"), "Drapeaux", liste(
+    "🏁 🚩 🎌 🏴 🏳️ 🇫🇷 🇧🇪 🇨🇭 🇨🇦 🇺🇸 🇬🇧 🇪🇸 🇮🇹 🇩🇪 🇵🇹 🇸🇳 🇨🇮 🇲🇦 🇩🇿 🇹🇳 🇨🇲 🇨🇩 🇨🇬 🇬🇦 🇬🇳 🇲🇱 🇧🇫 🇲🇬 🇭🇹 🇧🇷 🇯🇵 🇰🇷 🇨🇳 🇮🇳")],
 ];
 
 const lireRecents = () => {
-  try { const r = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(r) ? r.filter((x) => typeof x === "string").slice(0, 32) : []; }
+  try { const r = JSON.parse(localStorage.getItem(CLE_RECENTS)); return Array.isArray(r) ? r.filter((x) => typeof x === "string").slice(0, 32) : []; }
   catch { return []; }
 };
 const noterRecent = (e) => {
-  try { localStorage.setItem(CLE, JSON.stringify([e, ...lireRecents().filter((x) => x !== e)].slice(0, 32))); } catch { /* stockage indisponible */ }
+  try { localStorage.setItem(CLE_RECENTS, JSON.stringify([e, ...lireRecents().filter((x) => x !== e)].slice(0, 32))); } catch { /* stockage indisponible */ }
+};
+const lireHauteur = () => {
+  try { const h = Number(localStorage.getItem(CLE_HAUTEUR)); return h >= 220 && h <= 440 ? h : 300; } catch { return 300; }
 };
 
 /** Insère à la position du curseur (ou remplace la sélection) sans dépasser maxlength. */
@@ -29,40 +57,135 @@ export function inserer(champ, emoji) {
   return true;
 }
 
+/** Efface la sélection, ou le caractère (emoji complet compris) avant le curseur. */
+export function effacer(champ) {
+  const debut = champ.selectionStart ?? champ.value.length;
+  const fin = champ.selectionEnd ?? debut;
+  if (debut !== fin) champ.setRangeText("", debut, fin, "end");
+  else if (debut > 0) {
+    const avant = champ.value.slice(0, debut);
+    const morceaux = typeof Intl !== "undefined" && Intl.Segmenter
+      ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(avant)].map((s) => s.segment)
+      : [...avant];
+    const n = morceaux.length ? morceaux[morceaux.length - 1].length : 1;
+    champ.setRangeText("", debut - n, debut, "end");
+  } else return;
+  champ.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 export function creerSelecteur(champ) {
-  const garderFocus = (e) => e.preventDefault();   // le clavier ne s'ouvre ni ne se ferme : pas de saut de mise en page
+  let ouvert = false, construit = false;
   const bouton = el("button", { type: "button", class: "btn-emoji", "aria-label": "Emojis", "aria-expanded": "false" });
-  bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14c1 1.5 2.4 2.2 4 2.2s3-.7 4-2.2M9 9.500v.01M15 9.500v.01"/></svg>';
-  const grille = el("div", { class: "emoji-grille" });
+  bouton.innerHTML = ICONE_AUTOCOLLANT;
+  const defile = el("div", { class: "emoji-defile" });
   const onglets = el("div", { class: "emoji-onglets", role: "group", "aria-label": "Catégories" });
-  const panneau = el("div", { class: "emoji-panneau", hidden: true }, grille, onglets);
+  const panneau = el("div", { class: "emoji-clavier", hidden: true }, defile, onglets);
+  const sections = new Map(), tabs = new Map();
 
-  const fermer = () => { panneau.hidden = true; bouton.setAttribute("aria-expanded", "false"); };
-  const afficher = (id) => {
-    const [, , nom, fixes] = CATEGORIES.find((c) => c[0] === id);
-    const emojis = id === "recents" ? lireRecents() : fixes;
-    grille.replaceChildren(...emojis.map((e) => el("button", { type: "button", text: e, onclick: () => {
-      if (inserer(champ, e)) noterRecent(e);
-      fermer();
-    } })));
-    if (!emojis.length) grille.append(el("p", { text: "Vos emojis récents apparaîtront ici." }));
-    grille.setAttribute("aria-label", nom);
-    grille.scrollTop = 0;
-    for (const o of onglets.children) o.setAttribute("aria-pressed", String(o.dataset.id === id));
-  };
-  onglets.append(...CATEGORIES.map(([id, icone, nom]) =>
-    el("button", { type: "button", text: icone, "data-id": id, "aria-label": nom, title: nom, onclick: () => afficher(id) })));
+  const garderFocus = (e) => e.preventDefault();   // le champ garde le focus : le curseur reste, rien ne saute
 
-  bouton.addEventListener("click", () => {
-    if (!panneau.hidden) return fermer();
-    afficher(lireRecents().length ? "recents" : "visages");
-    panneau.hidden = false;
-    bouton.setAttribute("aria-expanded", "true");
+  function majBouton() {
+    bouton.innerHTML = ouvert ? ICONE_CLAVIER : ICONE_AUTOCOLLANT;
+    bouton.setAttribute("aria-label", ouvert ? "Clavier" : "Emojis");
+    bouton.setAttribute("aria-expanded", String(ouvert));
+  }
+
+  function construire() {
+    if (construit) return;
+    construit = true;
+    for (const [id, icone, nom, emojis] of CATEGORIES) {
+      const grille = el("div", { class: "emoji-grille" });
+      grille.append(...emojis.map((e) => el("button", { type: "button", "data-e": e, text: e })));
+      const s = el("section", { "data-id": id, "aria-label": nom }, el("h3", { text: nom }), grille);
+      sections.set(id, s);
+      defile.append(s);
+      const t = el("button", { type: "button", "data-id": id, "aria-label": nom, title: nom, "aria-pressed": "false",
+        onclick: () => aller(id) });
+      t.innerHTML = icone;
+      tabs.set(id, t);
+      onglets.append(t);
+    }
+    const eff = el("button", { type: "button", class: "emoji-effacer", "aria-label": "Effacer", title: "Effacer", onclick: () => effacer(champ) });
+    eff.innerHTML = ICONE_EFFACER;
+    onglets.append(eff);
+  }
+
+  function majRecents() {
+    const r = lireRecents();
+    const s = sections.get("recents");
+    s.querySelector(".emoji-grille").replaceChildren(...r.map((e) => el("button", { type: "button", "data-e": e, text: e })));
+    s.hidden = !r.length;
+    tabs.get("recents").hidden = !r.length;
+  }
+
+  function aller(id) {
+    defile.scrollTop = sections.get(id).offsetTop;
+    activer(id);
+  }
+  function activer(id) {
+    for (const [i, t] of tabs) t.setAttribute("aria-pressed", String(i === id));
+  }
+  let attente = 0;
+  defile.addEventListener("scroll", () => {
+    if (attente) return;
+    attente = requestAnimationFrame(() => {
+      attente = 0;
+      let courant = null;
+      for (const [id, s] of sections) if (!s.hidden && s.offsetTop <= defile.scrollTop + 12) courant = id;
+      if (courant) activer(courant);
+    });
+  }, { passive: true });
+
+  defile.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-e]");
+    if (!b) return;
+    if (inserer(champ, b.dataset.e)) noterRecent(b.dataset.e);   // le panneau reste ouvert, comme dans WhatsApp
   });
+
+  // Hauteur du panneau = hauteur du clavier de l'appareil (mesurée quand il s'ouvre, mémorisée ensuite).
+  const appliquerHauteur = (h) => panneau.style.setProperty("--h-clavier", h + "px");
+  appliquerHauteur(lireHauteur());
+  window.visualViewport?.addEventListener("resize", () => {
+    if (ouvert || document.activeElement !== champ) return;
+    const h = Math.round(window.innerHeight - window.visualViewport.height);
+    if (h < 220 || h > 440) return;
+    try { localStorage.setItem(CLE_HAUTEUR, String(h)); } catch { /* ignoré */ }
+    appliquerHauteur(h);
+  });
+
+  function ouvrir() {
+    construire();
+    majRecents();
+    ouvert = true;
+    panneau.hidden = false;
+    document.body.classList.add("emojis-ouverts");
+    majBouton();
+    // « inputmode=none » : le champ garde le focus et le curseur, mais le clavier de l'appareil se masque.
+    champ.inputMode = "none";
+    champ.blur();
+    champ.focus({ preventScroll: true });
+    const r = lireRecents().length;
+    aller(r ? "recents" : "visages");
+  }
+  function fermer({ clavier = false } = {}) {
+    if (!ouvert) return;
+    ouvert = false;
+    panneau.hidden = true;
+    document.body.classList.remove("emojis-ouverts");
+    majBouton();
+    champ.blur();
+    champ.inputMode = "text";
+    if (clavier) champ.focus();   // l'appui sur le bouton est un geste : le clavier s'ouvre
+  }
+
+  bouton.addEventListener("click", () => (ouvert ? fermer({ clavier: true }) : ouvrir()));
   bouton.addEventListener("pointerdown", garderFocus);
   panneau.addEventListener("pointerdown", garderFocus);
-  document.addEventListener("pointerdown", (e) => { if (!panneau.hidden && !panneau.contains(e.target) && !bouton.contains(e.target)) fermer(); }, true);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panneau.hidden) { fermer(); bouton.focus(); } });
-  window.addEventListener("hashchange", fermer);
+  champ.addEventListener("click", () => { if (ouvert) fermer({ clavier: true }); });   // toucher le champ = retour au clavier
+  document.addEventListener("pointerdown", (e) => {
+    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer")) fermer();
+  }, true);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ouvert) fermer(); });
+  window.addEventListener("hashchange", () => fermer());
   return { bouton, panneau, fermer };
 }

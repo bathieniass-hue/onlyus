@@ -1,7 +1,10 @@
-// OnlyUs : pièces jointes temporaires (V0.10.7, panneau V0.10.10). Indépendant de la file des messages : ne bloque jamais le texte.
+// OnlyUs : pièces jointes. Documents = transfert temporaire (V0.10.7, panneau V0.10.10), indépendant de la file des messages.
+// V0.11 : les PHOTOS (galerie ou appareil photo) ne passent plus par ce transfert : elles sont remises à chat.js
+// (surPhotos) qui les envoie DANS la discussion, comme WhatsApp (voir js/photos.js).
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast } from "./ui.js";
+import { apresClavier } from "./viewport.js";
 
 const MAX = 10 * 1024 * 1024;
 const OOXML = "application/vnd.openxmlformats-officedocument.";
@@ -57,7 +60,7 @@ const ICONE_PHOTO = svg("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V
 const ICONE_CAMERA = svg("M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z");
 const ICONE_FICHIER = svg("M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h6");
 
-export function creerPieces(champ) {
+export function creerPieces(champ, { surPhotos = () => {} } = {}) {
   const bouton = el("button", { type: "button", class: "btn-emoji", "aria-label": "Joindre un fichier", "aria-expanded": "false" });
   bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.500 12.3 19a5 5 0 0 1-7-7l8.200-8a3.300 3.300 0 0 1 4.700 4.700L10 16.600a1.700 1.700 0 0 1-2.400-2.400L15 7"/></svg>';
   const envoi = el("div", { class: "piece-envoi", hidden: true });
@@ -73,12 +76,20 @@ export function creerPieces(champ) {
     bouton.setAttribute("aria-expanded", "true");
     champ.blur();   // le clavier se masque, le panneau prend sa place
   };
-  const fermer = ({ clavier = false } = {}) => {
+  // clavier : on redonne le clavier ; attendre : le champ vient d'être touché, le clavier arrive.
+  // Dans les deux cas le panneau reste affiché jusqu'à l'arrivée du clavier (V0.11 : pas de saut de la barre de saisie sur iPhone).
+  const fermer = ({ clavier = false, attendre = false } = {}) => {
     if (!ouvert) return;
-    ouvert = false; panneau.hidden = true;
-    document.body.classList.remove("pieces-ouvertes");
+    ouvert = false;
     bouton.setAttribute("aria-expanded", "false");
-    if (clavier) champ.focus();
+    const masquer = () => {
+      if (ouvert) return;   // rouvert entre-temps
+      panneau.hidden = true;
+      document.body.classList.remove("pieces-ouvertes");
+    };
+    if (clavier) { champ.focus(); apresClavier(masquer); }
+    else if (attendre) apresClavier(masquer);
+    else masquer();
   };
   let courant = null;   // un seul fichier à la fois
 
@@ -120,8 +131,8 @@ export function creerPieces(champ) {
     };
   }
 
-  const option = (icone, nom, accept, capture) => {
-    const entree = el("input", { type: "file", accept, capture, hidden: true });
+  const option = (icone, nom, accept) => {
+    const entree = el("input", { type: "file", accept, hidden: true });
     entree.addEventListener("change", () => { const f = entree.files[0]; entree.value = ""; if (f) choisir(f); });
     const pastille = el("span", { class: "pj-icone" });
     pastille.innerHTML = icone;
@@ -129,9 +140,34 @@ export function creerPieces(champ) {
     grille.append(el("button", { type: "button", class: "pj-item", "aria-label": nom, onclick: () => { fermer(); entree.click(); } },
       pastille, el("span", { class: "pj-nom", text: nom })));
   };
-  const images = "image/jpeg,image/png,image/webp,image/gif";
-  option(ICONE_PHOTO, "Photo", images);
-  option(ICONE_CAMERA, "Caméra", images, "environment");
+
+  // V0.11 : photos -> envoyées dans la discussion. Une entrée « galerie » (plusieurs photos) et une entrée « appareil photo ».
+  const images = "image/*";
+  const entreePhotos = (capture, multiple) => {
+    const entree = el("input", { type: "file", accept: images, capture, multiple, hidden: true });
+    entree.addEventListener("change", () => { const fs = [...entree.files]; entree.value = ""; if (fs.length) surPhotos(fs); });
+    panneau.append(entree);   // dans le document (le panneau reste présent même masqué)
+    return entree;
+  };
+  const galerie = entreePhotos(undefined, true);
+  const camera = entreePhotos("environment", false);
+  const boutonBarre = (icone, nom, entree, classe) => {
+    const b = el("button", { type: "button", class: `btn-emoji btn-photo ${classe}`, "aria-label": nom, title: nom });
+    b.innerHTML = icone;
+    b.addEventListener("pointerdown", (e) => e.preventDefault());
+    b.addEventListener("click", () => { fermer(); entree.click(); });
+    return b;
+  };
+  const boutonGalerie = boutonBarre(ICONE_PHOTO, "Photos", galerie, "btn-galerie");
+  const boutonCamera = boutonBarre(ICONE_CAMERA, "Appareil photo", camera, "btn-camera");
+
+  // Panneau : Photo (galerie, vers la discussion) et Fichier (transfert temporaire).
+  {
+    const pastille = el("span", { class: "pj-icone" });
+    pastille.innerHTML = ICONE_PHOTO;
+    grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Photo", onclick: () => { fermer(); galerie.click(); } },
+      pastille, el("span", { class: "pj-nom", text: "Photo" })));
+  }
   option(ICONE_FICHIER, "Fichier", ".pdf,.docx,.xlsx,.pptx,.txt");
 
   const cartes = new Map();
@@ -180,7 +216,7 @@ export function creerPieces(champ) {
 
   bouton.addEventListener("pointerdown", (e) => e.preventDefault());
   bouton.addEventListener("click", () => (ouvert ? fermer({ clavier: true }) : ouvrir()));
-  champ.addEventListener("focus", () => fermer());   // toucher le champ = retour au clavier
+  champ.addEventListener("focus", () => fermer({ attendre: true }));   // toucher le champ = retour au clavier
   document.addEventListener("pointerdown", (e) => {
     if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer")) fermer();
   }, true);
@@ -189,5 +225,5 @@ export function creerPieces(champ) {
   window.addEventListener("online", rafraichir);
   document.addEventListener("visibilitychange", rafraichir);
   setInterval(rafraichir, 20000);
-  return { bouton, panneau, zone, fermer };
+  return { bouton, boutonGalerie, boutonCamera, panneau, zone, fermer };
 }

@@ -1,6 +1,7 @@
 // OnlyUs : sélecteur d'emojis façon WhatsApp (V0.10.10). Aucun réseau ; les récents restent sur l'appareil.
 // Le panneau prend la place du clavier, sous la barre de saisie, qui ne bouge pas.
 import { el } from "./ui.js";
+import { apresClavier } from "./viewport.js";
 
 const CLE_RECENTS = "onlyus-emojis-recents";
 const CLE_HAUTEUR = "onlyus-clavier-hauteur";
@@ -179,7 +180,7 @@ export function creerSelecteur(champ) {
   appliquerHauteur(lireHauteur());
   window.visualViewport?.addEventListener("resize", () => {
     if (ouvert || document.activeElement !== champ) return;
-    const h = Math.round(window.innerHeight - window.visualViewport.height);
+    const h = Math.round(window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);   // V0.11 : sans le décalage de page d'iOS
     if (h < 220 || h > 440) return;
     try { localStorage.setItem(CLE_HAUTEUR, String(h)); } catch { /* ignoré */ }
     appliquerHauteur(h);
@@ -202,12 +203,18 @@ export function creerSelecteur(champ) {
   function fermer({ clavier = false } = {}) {
     if (!ouvert) return;
     ouvert = false;
-    panneau.hidden = true;
-    document.body.classList.remove("emojis-ouverts");
     majBouton();
+    const masquer = () => {
+      if (ouvert) return;   // rouvert entre-temps
+      panneau.hidden = true;
+      document.body.classList.remove("emojis-ouverts");
+    };
     champ.blur();
     champ.inputMode = "text";
-    if (clavier) champ.focus();   // l'appui sur le bouton est un geste : le clavier s'ouvre
+    if (clavier) {
+      champ.focus();   // l'appui sur le bouton est un geste : le clavier s'ouvre
+      apresClavier(masquer);   // V0.11 : le panneau reste jusqu'à l'arrivée du clavier (pas de saut de la barre de saisie sur iPhone)
+    } else masquer();
   }
 
   (self.requestIdleCallback ?? ((f) => setTimeout(f, 400)))(() => construire());   // prêt avant le premier appui

@@ -18,7 +18,9 @@ import { viderPhotos } from "./avatar.js";
 import * as notif from "./notifications.js";
 import * as presence from "./presence.js";
 import { actualiserPhotoNotif, effacerPhotoNotif } from "./notif-photo.js";
+import { initViewport } from "./viewport.js";
 
+initViewport();   // V0.11 : mise en page suivant la zone réellement visible (clavier iPhone)
 initPWA();
 
 const VUES = { accueil: home, discussion: chat, profil };

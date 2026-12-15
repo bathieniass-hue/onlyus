@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.10.9";
+export const VERSION = "0.11.0";
 export const $ = (sel) => document.querySelector(sel);
 
 // Création d'éléments SANS innerHTML : tout texte passe par textContent (anti-XSS).
@@ -55,6 +55,8 @@ export function traduireErreur(err) {
   if (/exceeded the maximum allowed size|payload too large|entity too large/i.test(m)) return "Photo trop volumineuse.";
   if (/mime type|not supported|invalid_mime_type/i.test(m)) return "Format non accepté : choisissez une photo JPEG, PNG ou WebP.";
   if (/bucket not found/i.test(m)) return "Le stockage des photos n'est pas encore activé.";
+  if (/media_path|media_w|media_h|PGRST204/i.test(m)) return "Les photos ne sont pas encore activées sur le serveur (script SQL à exécuter).";
+  if (/row-level security.*object|new row violates.*storage|Unauthorized/i.test(m)) return "Envoi de la photo refusé par le serveur.";
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Connexion internet impossible.";
   return m;
 }

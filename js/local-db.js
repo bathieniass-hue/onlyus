@@ -11,7 +11,7 @@
 const PREFIXE = "onlyus-local-";
 export const CLE_REGLAGES = "onlyus.reglages.";          // V0.7 : réglages du compte (volume, contenu, lecture), copie sur l'appareil
 const CLE_DERNIER = "onlyus.dernierCompte";               // V0.7 : compte à rouvrir tout de suite depuis l'appareil (sans attendre le réseau)
-export const VERSION_BASE = 2;
+export const VERSION_BASE = 3;
 const MAX_MESSAGES = 5000;          // cache des messages confirmés (les plus récents) ; le serveur garde tout
 const MAX_MESSAGES_SERRE = 2000;    // si l'appareil manque de place
 export const VALIDITE_HORS_LIGNE_MS = 30 * 24 * 3600 * 1000;   // ouverture hors connexion : 30 jours après la dernière vérification
@@ -31,6 +31,10 @@ const MIGRATIONS = {
     db.createObjectStore("epingles", { keyPath: "message_id" });     // copie locale des épingles communes (état serveur)
     db.createObjectStore("masques", { keyPath: "message_id" });      // « supprimé pour moi » : LOCAL uniquement, jamais envoyé au serveur
     db.createObjectStore("actions", { keyPath: "cle" });             // actions faites sans réseau : épingler, masquer, supprimer pour tous
+  },
+  // V0.11 : photos de la discussion (copie sur l'appareil, comme dans WhatsApp). Ajout seulement.
+  3: (db) => {
+    db.createObjectStore("photos", { keyPath: "chemin" });           // Blob JPEG reçu ou envoyé ; le serveur reste la référence
   },
 };
 
@@ -102,7 +106,9 @@ async function operation(magasins, mode, fn, essai = 0) {
 // ---------- Messages confirmés ----------
 // V0.9 : reply_to (réponse) et supprime (supprimé pour tout le monde : le texte n'est JAMAIS conservé sur l'appareil).
 const propre = (m) => ({ id: m.id, sender_id: m.sender_id, body: m.supprime ? "" : m.body, created_at: m.created_at,
-  lu: Boolean(m.lu), distribue: Boolean(m.distribue), reply_to: m.reply_to || null, supprime: Boolean(m.supprime) });
+  lu: Boolean(m.lu), distribue: Boolean(m.distribue), reply_to: m.reply_to || null, supprime: Boolean(m.supprime),
+  // V0.11 : photo jointe (chemin + dimensions) ; jamais conservée pour un message supprimé pour tout le monde
+  media_path: !m.supprime && m.media ? m.media.path : null, media_w: !m.supprime && m.media ? m.media.w || null : null, media_h: !m.supprime && m.media ? m.media.h || null : null });
 
 // Écrit des messages confirmés. Les statuts ne font que progresser (jamais « Lu » -> « non lu ») ;
 // le texte et la date viennent toujours du serveur (dernière version reçue).
@@ -184,7 +190,7 @@ export const marquerSupprimes = (ids) => ids.length ? operation(["messages"], "r
   const st = tx.objectStore("messages");
   for (const id of ids) {
     const r = st.get(id);
-    r.onsuccess = () => { if (r.result) st.put({ ...r.result, body: "", supprime: true }); };
+    r.onsuccess = () => { if (r.result) st.put({ ...r.result, body: "", supprime: true, media_path: null, media_w: null, media_h: null }); };
   }
 }) : Promise.resolve(null);
 
@@ -229,6 +235,16 @@ export const garderFichiers = (chemins) => operation(["fichiers"], "readwrite", 
   const r = st.getAllKeys();
   r.onsuccess = () => { for (const c of r.result) if (!utiles.has(c)) st.delete(c); };
 });
+
+// ---------- V0.11 : photos de la discussion ----------
+export const lirePhoto = (chemin) => operation(["photos"], "readonly", (tx) => promesse(tx.objectStore("photos").get(chemin)))
+  .then((r) => (r && r.blob instanceof Blob ? r.blob : null));
+export const enregistrerPhoto = (chemin, blob) => operation(["photos"], "readwrite", (tx) => {
+  tx.objectStore("photos").put({ chemin, blob, enregistre_le: new Date().toISOString() });
+});
+export const retirerPhoto = (chemin) => operation(["photos"], "readwrite", (tx) => { tx.objectStore("photos").delete(chemin); });
+// Appareil presque plein : les photos locales sont retirées (elles se retéléchargent depuis le serveur à l'affichage).
+export const viderPhotos = () => operation(["photos"], "readwrite", (tx) => { tx.objectStore("photos").clear(); });
 
 // ---------- V0.7 : dernier compte ouvert sur cet appareil (identifiant + e-mail, jamais de mot de passe ni de jeton) ----------
 export function retenirCompte(user) {
@@ -279,7 +295,7 @@ export async function surveillerPlace() {
   try {
     if (!navigator.storage || !navigator.storage.estimate) return null;
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-    if (quota && usage / quota > 0.8) await elaguer(MAX_MESSAGES_SERRE);
+    if (quota && usage / quota > 0.8) { await elaguer(MAX_MESSAGES_SERRE); await viderPhotos(); }
     else await elaguer(MAX_MESSAGES);
     return { usage, quota };
   } catch { return null; }

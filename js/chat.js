@@ -12,12 +12,33 @@ import * as local from "./local-db.js";
 import * as reglages from "./reglages.js";
 import * as menu from "./message-menu.js";
 import { creerBarre, activerGlissement } from "./selection.js";
+import * as photos from "./photos.js";
 
 const choisis = new Set();   // V0.10 : ids des messages sélectionnés (mémoire seulement)
 let avalerClic = false;      // le « clic » qui suit un appui long ne doit pas désélectionner
 
 const PAGE = 40;
-const COLONNES = "id, sender_id, body, created_at, reply_to, deleted_at";
+const COLONNES_BASE = "id, sender_id, body, created_at, reply_to, deleted_at";
+const COLONNES_PHOTO = COLONNES_BASE + ", media_path, media_w, media_h";   // V0.11 : photos dans la discussion (supabase/chat_photos.sql)
+const CLE_PHOTOS = "onlyus.photos.serveur";
+const lireDrapeauPhotos = () => { try { return localStorage.getItem(CLE_PHOTOS); } catch { return null; } };
+const ecrireDrapeauPhotos = (v) => { try { localStorage.setItem(CLE_PHOTOS, v); } catch { /* ignoré */ } };
+let colonnes = lireDrapeauPhotos() === "0" ? COLONNES_BASE : COLONNES_PHOTO;
+// Serveur pas encore mis à jour (colonnes absentes) : la discussion continue en texte seul, sans rien casser.
+async function selectionner_messages(construire) {
+  let r = await construire(colonnes);
+  if (r.error && colonnes === COLONNES_PHOTO && /media_|42703|PGRST204/i.test(`${r.error.code} ${r.error.message}`)) {
+    colonnes = COLONNES_BASE; ecrireDrapeauPhotos("0");
+    r = await construire(colonnes);
+  } else if (!r.error && colonnes === COLONNES_PHOTO && lireDrapeauPhotos() !== "1") ecrireDrapeauPhotos("1");
+  return r;
+}
+async function sonderPhotos() {   // serveur mis à jour depuis ? (une seule requête, seulement si on l'avait cru absent)
+  if (lireDrapeauPhotos() !== "0") return;
+  try { const { error } = await sb.from("messages").select("media_path").limit(1); if (!error) { colonnes = COLONNES_PHOTO; ecrireDrapeauPhotos("1"); } } catch { /* ignoré */ }
+}
+const mediaDe = (r) => (r.media_path ? { path: r.media_path, w: r.media_w || 0, h: r.media_h || 0 } : null);
+const imgs = new Map();   // id du message -> <img> déjà chargée (la liste est reconstruite souvent : la photo ne clignote pas)
 const msgs = new Map(); // id -> { id, sender_id, body, created_at, statut: 'envoi'|'ok'|'echec', lu: boolean, distribue: boolean }
 let reglageActif = true;   // MES confirmations de lecture (la base applique le réglage ; ici : affichage seulement)
 let dernierMarque = null;  // dernier message de l'autre déjà signalé comme vu
@@ -70,9 +91,9 @@ function fusionner(row) {
   // V0.9 : une suppression ne recule jamais (ni par un rattrapage tardif, ni tant que le serveur n'a pas confirmé la mienne).
   const supprime = Boolean(row.deleted_at) || Boolean(prec && prec.supprime) || actions.has("suppr:" + row.id);
   msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: supprime ? "" : row.body, created_at: row.created_at, statut: "ok",
-    reply_to: row.reply_to || null, supprime,
+    reply_to: row.reply_to || null, supprime, media: supprime ? null : mediaDe(row),
     lu: prec ? prec.lu : false, distribue: prec ? prec.distribue : false });
-  if (supprime && !(prec && prec.supprime)) fermerNotification(row.id);
+  if (supprime && !(prec && prec.supprime)) { fermerNotification(row.id); oublierPhotoDe(prec || row); }
   aSauvegarder(row.id);
   return !prec || prec.statut !== "ok";   // nouveau pour l'affichage (un message du cache n'est jamais « entrant »)
 }
@@ -82,7 +103,7 @@ function fusionnerLocal(r) {
   if (msgs.has(r.id)) return false;
   const supprime = Boolean(r.supprime) || actions.has("suppr:" + r.id);
   msgs.set(r.id, { id: r.id, sender_id: r.sender_id, body: supprime ? "" : r.body, created_at: r.created_at, statut: "ok",
-    reply_to: r.reply_to || null, supprime,
+    reply_to: r.reply_to || null, supprime, media: supprime ? null : mediaDe(r),
     lu: reglageActif && Boolean(r.lu), distribue: Boolean(r.distribue) });
   return true;
 }
@@ -174,8 +195,8 @@ export function init(racine) {
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie);
-  ui.pieces = creerPieces(ui.saisie);
-  ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton));
+  ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos });   // V0.11 : photos dans la discussion
+  ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie, ui.pieces.boutonCamera));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
@@ -208,6 +229,7 @@ export function init(racine) {
   const ajuster = () => {
     ui.saisie.style.height = "auto";
     ui.saisie.style.height = Math.min(ui.saisie.scrollHeight, 140) + "px";
+    ui.form.classList.toggle("avec-texte", ui.saisie.value.trim() !== "");   // comme WhatsApp : l'appareil photo laisse la place au texte
   };
   ui.saisie.addEventListener("input", ajuster);
   ui.saisie.addEventListener("keydown", (e) => {
@@ -317,6 +339,37 @@ function elementSupprime(m) {
     el("div", { class: "bulle" }, el("p", { class: "texte-supprime", text: "Message supprimé" }), el("small", {}, heure(m.created_at))));
 }
 
+// V0.11 : photo dans la bulle (cadre à la bonne proportion, chargée à la demande, ouvre la visionneuse au toucher).
+function elementPhoto(m) {
+  const { path, w, h } = m.media;
+  const cadre = el("div", { class: "photo-cadre", role: "button", tabindex: "0", "aria-label": "Ouvrir la photo" });
+  cadre.style.aspectRatio = String(w && h ? Math.min(1.6, Math.max(0.7, w / h)) : 1);
+  let img = imgs.get(m.id);
+  if (!img) { img = el("img", { alt: "Photo", draggable: "false", decoding: "async" }); imgs.set(m.id, img); }
+  if (!img.getAttribute("src")) {
+    const connue = photos.urlConnue(path);
+    if (connue) img.src = connue;
+    else if (!img.dataset.attente) {
+      img.dataset.attente = "1";
+      photos.urlPhoto(path).then((u) => { delete img.dataset.attente; if (u) img.src = u; });   // hors ligne : on réessaiera au prochain affichage
+    }
+  }
+  cadre.append(img);
+  if (m.statut === "envoi") cadre.append(el("div", { class: "photo-etat" }, el("div", { class: "spinner", "aria-hidden": "true" })));
+  else if (m.statut === "echec") cadre.append(el("div", { class: "photo-etat echec" }, el("span", { text: "↻ Réessayer" })));
+  else {
+    const ouvrir = () => {
+      if (Date.now() - derniereOuverture < 700) return;
+      photos.ouvrirVisionneuse({ chemin: path, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`,
+        legende: legendeDe(m), onSupprimer: () => { selectionner(m.id); supprimerSelection(); } });
+    };
+    cadre.addEventListener("click", ouvrir);
+    cadre.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(); } });
+  }
+  return cadre;
+}
+const legendeDe = (m) => (m.media && m.body !== photos.LEGENDE_DEFAUT ? m.body : "");
+
 function elementMessage(m) {
   if (m.supprime) return elementSupprime(m);
   const moi = m.sender_id === state.me.id;
@@ -327,8 +380,12 @@ function elementMessage(m) {
   const epingle = estEpingle(m.id);
   const marque = epingle ? [menu.icone("epingler", 12)] : [];
   if (epingle) marque[0].classList.add("marque-epingle");
+  const legende = legendeDe(m);
+  const contenu = m.media
+    ? [elementPhoto(m), legende ? el("p", { class: "legende", text: legende }) : null]
+    : [el("p", { text: m.body })];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id },
-    el("div", { class: "bulle" }, m.reply_to ? elementCitation(m) : null, el("p", { text: m.body }), el("small", {}, ...marque, info, ...coches)));
+    el("div", { class: `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu, el("small", {}, ...marque, info, ...coches)));
   if (m.statut === "echec") {
     li.setAttribute("role", "button");
     li.tabIndex = 0;
@@ -496,8 +553,8 @@ export function show() {
 
 // ---------- Données ----------
 async function chargerRecents() {
-  const { data, error } = await sb.from("messages").select(COLONNES)
-    .order("created_at", { ascending: false }).limit(PAGE);
+  const { data, error } = await selectionner_messages((c) => sb.from("messages").select(c)
+    .order("created_at", { ascending: false }).limit(PAGE));
   if (error) throw error;
   data.forEach(fusionner);
   plusAnciens = plusAnciens || data.length === PAGE;
@@ -519,8 +576,8 @@ async function chargerAnciens() {
   let data = [];
   if (locaux.length < PAGE) {
     const depuis = locaux.length ? locaux[0].created_at : plusVieux.created_at;
-    const r = await sb.from("messages").select(COLONNES)
-      .lt("created_at", depuis).order("created_at", { ascending: false }).limit(PAGE - locaux.length);
+    const r = await selectionner_messages((c) => sb.from("messages").select(c)
+      .lt("created_at", depuis).order("created_at", { ascending: false }).limit(PAGE - locaux.length));
     if (r.error && !locaux.length) { ui.plus.disabled = false; return toast(traduireErreur(r.error), "erreur"); }
     data = r.error ? [] : r.data;
     data.forEach(fusionner);
@@ -546,8 +603,8 @@ async function rattraper() {
     const nouveaux = [];
     // V0.6 : après une longue absence (cache local ancien), on rattrape page par page, sans trou.
     for (let page = 0; page < PAGES_RATTRAPAGE; page++) {
-      const { data, error } = await sb.from("messages").select(COLONNES)
-        .gt("created_at", depuis).order("created_at", { ascending: true }).limit(200);
+      const { data, error } = await selectionner_messages((c) => sb.from("messages").select(c)
+        .gt("created_at", depuis).order("created_at", { ascending: true }).limit(200));
       if (error) throw error;
       nouveaux.push(...data.filter(fusionner));
       if (data.length) await avancerCurseur(data[data.length - 1].created_at);   // page reçue ET écrite : le curseur avance
@@ -570,6 +627,7 @@ export async function start() {
   // suite ; le serveur ne fait ensuite que compléter, en arrière-plan (une connexion lente ne bloque plus rien).
   reglageActif = reglages.lire("lecture");
   const debutReglage = Date.now();
+  sonderPhotos();
   const enCache = await chargerCache();
   lireReglage()
     .then((v) => { if (demarre && reglages.recevoirServeur("lecture", v, debutReglage)) reglageChange(v); })
@@ -632,7 +690,7 @@ export function stop() {
   dernierDistribue = null; distribEnCours = false; distribRelance = false;
   if (canal) { sb.removeChannel(canal); canal = null; }
   majConnexion(false);
-  msgs.clear();
+  msgs.clear(); imgs.clear(); photos.toutOublier();
   masques.clear(); epingles.clear(); actions.clear(); parentsExt.clear(); parentsEssayes.clear();
   reponseA = null; actionsEnCours = false; actionsRelance = false; etatsEnCours = false;
   menu.fermerFeuille();
@@ -705,7 +763,7 @@ function majSelection() {
 }
 
 async function copierSelection() {
-  const textes = choix().map((m) => m.body).filter((t) => t && t.trim());
+  const textes = choix().map((m) => (m.media ? legendeDe(m) : m.body)).filter((t) => t && t.trim());
   if (!textes.length) return toast("Aucun texte à copier.", "info");
   const ok = await copierTexte(textes.join("\n\n"));
   if (ok) quitterSelection();
@@ -794,7 +852,7 @@ async function allerAuMessage(id) {
   try {
     let c = cible || (await local.lireMessagesParId([id]))[0];
     if (!c) {
-      const { data, error } = await sb.from("messages").select(COLONNES).eq("id", id).maybeSingle();
+      const { data, error } = await selectionner_messages((c) => sb.from("messages").select(c).eq("id", id).maybeSingle());
       if (error) throw error;
       c = data;
     }
@@ -805,8 +863,8 @@ async function allerAuMessage(id) {
       const locaux = (await local.lireMessages({ avant: plusVieux.created_at, limite: 500 })).filter((m) => Date.parse(m.created_at) >= Date.parse(c.created_at));
       locaux.forEach(fusionnerLocal);
       if (!msgs.has(id)) {
-        const r = await sb.from("messages").select(COLONNES).gte("created_at", c.created_at).lt("created_at", plusVieux.created_at)
-          .order("created_at", { ascending: true }).limit(500);
+        const r = await selectionner_messages((col) => sb.from("messages").select(col).gte("created_at", c.created_at).lt("created_at", plusVieux.created_at)
+          .order("created_at", { ascending: true }).limit(500));
         if (r.error) throw r.error;
         r.data.forEach(fusionner);
       }
@@ -908,7 +966,7 @@ async function supprimerPourTous(ids, recus) {
   for (const m of liste) {
     if (m.statut !== "ok" || m.sender_id !== state.me.id || m.supprime) continue;
     const id = m.id;
-    await poserAction({ cle: "suppr:" + id, type: "suppr", message_id: id, at: dateAction(), essais: 0, texte: m.body });
+    await poserAction({ cle: "suppr:" + id, type: "suppr", message_id: id, at: dateAction(), essais: 0, texte: m.body, media: m.media || null });
     m.supprime = true; m.body = "";
     if (actions.get("pin:" + id)) await finirAction("pin:" + id);
     epingles.set(id, { pinned: false, changed_at: dateAction() });
@@ -961,6 +1019,9 @@ async function actionSynchronisee(a, resultat) {
   } else if (a.type === "suppr" && resultat === "not_found") {
     await restaurerSuppression(a, "Ce message n'existe plus sur le serveur.");
     return;
+  } else if (a.type === "suppr" && a.media) {
+    imgs.delete(a.message_id);
+    photos.supprimerFichier(a.media.path);   // la photo disparaît aussi du stockage du serveur
   }
   rendre({ conserverPosition: true });
 }
@@ -979,7 +1040,7 @@ async function echecAction(a, error) {
 
 async function restaurerSuppression(a, raison) {
   const m = msgs.get(a.message_id);
-  if (m && a.texte) { m.supprime = false; m.body = a.texte; aSauvegarder(m.id); }
+  if (m && a.texte) { m.supprime = false; m.body = a.texte; m.media = a.media || m.media || null; aSauvegarder(m.id); }
   toast(raison, "erreur");
   rendre({ conserverPosition: true });
 }
@@ -987,7 +1048,7 @@ async function restaurerSuppression(a, raison) {
 // ----- État du serveur : suppressions pour tous et épingles (rattrapage et temps réel) -----
 function appliquerSuppression(id) {
   const m = msgs.get(id);
-  if (m && !m.supprime) { m.supprime = true; m.body = ""; aSauvegarder(id); }
+  if (m && !m.supprime) { oublierPhotoDe(m); m.supprime = true; m.body = ""; m.media = null; aSauvegarder(id); }
   const p = parentsExt.get(id); if (p) { p.supprime = true; p.body = ""; }
   const e = epingles.get(id); if (e) e.pinned = false;
   fermerNotification(id);
@@ -1029,7 +1090,36 @@ async function synchroEtats() {
   finally { etatsEnCours = false; }
 }
 
+// Photo d'un message supprimé pour tout le monde : copie retirée de cet appareil.
+function oublierPhotoDe(m) {
+  const chemin = (m && m.media && m.media.path) || (m && m.media_path) || null;
+  if (m && m.id) imgs.delete(m.id);
+  if (chemin) photos.oublier(chemin);
+}
+
 // ---------- Envoi ----------
+// V0.11 : photos. Aperçu plein écran (légende, plusieurs photos) puis chaque photo devient un message de la discussion.
+async function envoyerPhotos(fichiers) {
+  if (!state.me) return;
+  const liste = await photos.ouvrirApercu(fichiers);
+  if (!liste || !liste.length) return;
+  for (const [i, p] of liste.entries()) await envoyerPhoto(p, i === 0);
+}
+
+async function envoyerPhoto({ blob, w, h, legende }, premiere) {
+  const id = crypto.randomUUID();
+  const chemin = `${state.me.id}/${id}.jpg`;   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
+  const origine = premiere && reponseA ? msgs.get(reponseA) : null;
+  const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
+  if (premiere) reponseA = null;
+  photos.retenir(chemin, blob);
+  msgs.set(id, { id, sender_id: state.me.id, body: legende || photos.LEGENDE_DEFAUT, created_at: new Date().toISOString(), statut: "envoi",
+    reply_to, media: { path: chemin, w, h }, fichier: blob });   // fichier : gardé en mémoire tant que l'envoi n'est pas confirmé
+  rendre({ versBas: true });
+  notifier();
+  await transmettre(id);
+}
+
 async function envoyer(texte) {
   const body = texte.trim();
   if (!body) return;
@@ -1056,29 +1146,46 @@ async function transmettre(id) {
   if (!m || envoisEnVol.has(id)) return;
   envoisEnVol.add(id);
   if (m.statut === "echec") { m.statut = "envoi"; rendre(); }
-  let error = null;
-  try { ({ error } = await sb.from("messages").insert(m.reply_to ? { id, body: m.body, reply_to: m.reply_to } : { id, body: m.body })); }
-  catch (e) { error = e; }
-  if (error && error.code === "23503" && m.reply_to) {
-    // Le message d'origine a été supprimé entre-temps (ou n'existe plus) : le texte part quand même, sans lien de réponse.
-    m.reply_to = null;
-    await local.mettreEnAttente(m);
-    toast("Le message d'origine a été supprimé : votre message est envoyé sans réponse liée.", "info");
-    try { ({ error } = await sb.from("messages").insert({ id, body: m.body })); } catch (e) { error = e; }
+  let error = null, reseau = false;
+  // V0.11 : photo -> d'abord le fichier (bucket privé), ensuite seulement le message.
+  if (m.media && !m.media.envoye) {
+    if (!m.fichier) error = new Error("Photo perdue (application fermée avant l'envoi). Renvoyez-la.");
+    else {
+      error = await photos.televerser(m.media.path, m.fichier);
+      reseau = photos.erreurReseau(error);
+      if (!error) m.media.envoye = true;
+    }
+  }
+  if (!error) {
+    const ligne = { id, body: m.body };
+    if (m.reply_to) ligne.reply_to = m.reply_to;
+    if (m.media) { ligne.media_path = m.media.path; ligne.media_w = m.media.w; ligne.media_h = m.media.h; }
+    try { ({ error } = await sb.from("messages").insert(ligne)); }
+    catch (e) { error = e; }
+    if (error && error.code === "23503" && m.reply_to) {
+      // Le message d'origine a été supprimé entre-temps (ou n'existe plus) : le texte part quand même, sans lien de réponse.
+      m.reply_to = null;
+      if (!m.media) await local.mettreEnAttente(m);
+      toast("Le message d'origine a été supprimé : votre message est envoyé sans réponse liée.", "info");
+      delete ligne.reply_to;
+      try { ({ error } = await sb.from("messages").insert(ligne)); } catch (e) { error = e; }
+    }
+    reseau = estReseau(error);
   }
   envoisEnVol.delete(id);
   const actuel = msgs.get(id);
   if (!actuel) return;
   if (error && error.code !== "23505") { // 23505 = déjà enregistré : succès
-    if (estReseau(error)) {
+    if (reseau) {
       actuel.statut = "envoi";                     // en attente (horloge), sans message d'erreur répété
     } else {
       actuel.statut = "echec";
-      local.mettreEnAttente({ ...actuel, bloque: true });
+      if (!actuel.media) local.mettreEnAttente({ ...actuel, bloque: true });
       toast(traduireErreur(error), "erreur");
     }
   } else {
     actuel.statut = "ok";
+    actuel.fichier = null;                         // la copie reste sur l'appareil (photos.retenir) et sur le serveur
     aSauvegarder(id);                              // passe de la file d'attente au cache confirmé
   }
   rendre();

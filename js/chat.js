@@ -1,5 +1,6 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
+import { creerSelecteur } from "./emoji.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour } from "./ui.js";
@@ -171,8 +172,9 @@ export function init(racine) {
     el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte),
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
-  ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, ui.saisie);
-  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
+  ui.emojis = creerSelecteur(ui.saisie);
+  ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie));
+  ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.emojis.panneau, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
     epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
@@ -218,6 +220,7 @@ export function init(racine) {
   ui.bouton.addEventListener("pointerdown", (e) => e.preventDefault()); // garde le clavier ouvert
   ui.form.addEventListener("submit", (e) => {
     e.preventDefault();
+    ui.emojis.fermer();
     const texte = ui.saisie.value;
     ui.saisie.value = "";
     ajuster();

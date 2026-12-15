@@ -58,7 +58,7 @@ const notifier = () => ecouteurs.change.forEach((f) => f());
 const ms = (m) => Date.parse(m.created_at);
 const triees = () => [...msgs.values()].sort((a, b) => ms(a) - ms(b) || (a.id < b.id ? -1 : 1));
 export function dernierMessage() {
-  const l = triees().filter((m) => !masques.has(m.id) && !m.supprime);
+  const l = triees().filter((m) => !masques.has(m.id));   // V0.10.4 : un message supprimé pour tous reste visible (« Message supprimé »)
   return l.length ? l[l.length - 1] : null;
 }
 
@@ -185,7 +185,7 @@ export function init(racine) {
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
   menu.activerAppuiLong(ui.liste, (li) => selectionner(li.dataset.id));
   activerGlissement(ui.liste, {
-    peut: (li) => !choisis.size && msgs.get(li.dataset.id)?.statut === "ok",
+    peut: (li) => { const m = msgs.get(li.dataset.id); return !choisis.size && m?.statut === "ok" && !m.supprime; },
     repondre: (li) => demarrerReponse(li.dataset.id),
   });
   ui.liste.addEventListener("pointerdown", () => { avalerClic = false; }, true);
@@ -303,7 +303,17 @@ function elementCitation(m) {
   return b;
 }
 
+// V0.10.4 : message supprimé pour tout le monde -> la trace reste dans la conversation (texte jamais conservé).
+// Il ne peut plus être supprimé que « pour moi » (masqué sur ce téléphone), comme dans WhatsApp.
+function elementSupprime(m) {
+  const moi = m.sender_id === state.me.id;
+  const texte = moi ? "Vous avez supprimé ce message" : "Ce message a été supprimé";
+  return el("li", { class: `msg ${moi ? "moi" : "autre"} supprime`, "data-id": m.id },
+    el("div", { class: "bulle" }, el("p", { class: "texte-supprime", text: texte }), el("small", {}, heure(m.created_at))));
+}
+
 function elementMessage(m) {
+  if (m.supprime) return elementSupprime(m);
   const moi = m.sender_id === state.me.id;
   let info = heure(m.created_at);
   if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
@@ -333,7 +343,7 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
   const frag = document.createDocumentFragment();
   let jourPrec = "";
   for (const m of liste) {
-    if (masques.has(m.id) || m.supprime) continue;   // « supprimé pour moi » / « pour tout le monde » : n'apparaît plus dans la conversation
+    if (masques.has(m.id)) continue;   // « supprimé pour moi » : n'apparaît plus sur ce téléphone. Un message supprimé pour tous reste affiché (« Message supprimé »).
     const j = jour(m.created_at);
     if (j !== jourPrec) { frag.append(el("li", { class: "jour", text: j })); jourPrec = j; }
     frag.append(elementMessage(m));
@@ -360,7 +370,7 @@ function dernierEntrantVisible() {
   const zone = ui.fil.getBoundingClientRect();
   if (zone.height < 40) return null; // zone non affichée
   let trouve = null;
-  for (const li of ui.liste.querySelectorAll("li.msg.autre")) {
+  for (const li of ui.liste.querySelectorAll("li.msg.autre:not(.supprime)")) {
     const b = li.getBoundingClientRect();
     if (b.top >= zone.bottom) break;
     if (b.bottom <= zone.bottom + 1 && b.bottom >= zone.top + 8) trouve = li.dataset.id;
@@ -660,8 +670,9 @@ async function copierTexte(t) {
 }
 
 // ----- V0.10 : sélection multiple -----
-const choix = () => triees().filter((m) => choisis.has(m.id) && !m.supprime && !masques.has(m.id));   // ordre chronologique
-const confirmes = () => choix().filter((m) => m.statut === "ok");
+const choix = () => triees().filter((m) => choisis.has(m.id) && !masques.has(m.id));   // ordre chronologique (V0.10.4 : inclut les messages supprimés pour tous)
+const confirmes = () => choix().filter((m) => m.statut === "ok" && !m.supprime);   // messages « vivants » : répondre, épingler, copier
+const supprimables = () => choix().filter((m) => m.statut === "ok");               // + les traces « Message supprimé » (suppression pour moi seulement)
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 function selectionner(id) {   // idempotent : appui long + « contextmenu » Android ne désélectionnent jamais
@@ -677,7 +688,8 @@ function majSelection() {
   const valides = new Set(choix().map((m) => m.id));
   for (const id of choisis) if (!valides.has(id)) choisis.delete(id);
   const ok = confirmes();
-  ui.barre.maj(choisis.size, ok.length > 0 && ok.every((m) => estEpingle(m.id)));
+  const seulementSupprimes = choisis.size > 0 && choix().every((m) => m.supprime);
+  ui.barre.maj(choisis.size, ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes);
   ui.entete.hidden = choisis.size > 0;
   document.body.classList.toggle("en-selection", choisis.size > 0);
   for (const li of ui.liste.querySelectorAll("li.msg")) {
@@ -722,16 +734,20 @@ async function epinglerSelection() {
 }
 
 async function supprimerSelection() {
-  const ok = confirmes();
+  const ok = supprimables();
   if (!ok.length) return toast("Ces messages ne sont pas encore envoyés.", "info");
-  const miens = ok.filter((m) => m.sender_id === state.me.id && !actions.has("suppr:" + m.id));
+  const miens = ok.filter((m) => m.sender_id === state.me.id && !m.supprime && !actions.has("suppr:" + m.id));
   const possibles = [{ id: "moi", libelle: "Supprimer pour moi" }];
-  // « Pour tout le monde » : seulement si TOUS les messages choisis sont les miens (un message reçu dans la sélection le retire).
+  // « Pour tout le monde » : seulement si TOUS les messages choisis sont les miens ET pas déjà supprimés pour tous.
+  // Un message déjà supprimé pour tout le monde ne peut plus l'être : il peut seulement disparaître de CE téléphone.
   const tousMiens = miens.length === ok.length;
   if (tousMiens) possibles.push({ id: "tous", libelle: "Supprimer pour tout le monde" });
+  const aSupprimes = ok.some((m) => m.supprime);
   const reponse = await menu.choisir({
     titre: `Supprimer ${pluriel(ok.length, "message")} ?`,
-    texte: tousMiens ? "« Pour moi » ne concerne que ce téléphone." : "Sur ce téléphone uniquement. Seuls vos propres messages peuvent être supprimés pour tout le monde.",
+    texte: tousMiens ? "« Pour moi » ne concerne que ce téléphone."
+      : aSupprimes ? "Déjà supprimé pour tout le monde : il sera retiré de ce téléphone uniquement."
+      : "Sur ce téléphone uniquement. Seuls vos propres messages peuvent être supprimés pour tout le monde.",
     choix: possibles,
   });
   if (reponse === "moi") await masquerPourMoi(ok.map((m) => m.id));

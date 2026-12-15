@@ -1,4 +1,4 @@
-// OnlyUs : pièces jointes temporaires (V0.10.7). Indépendant de la file des messages : ne bloque jamais le texte.
+// OnlyUs : pièces jointes temporaires (V0.10.7, panneau V0.10.10). Indépendant de la file des messages : ne bloque jamais le texte.
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast } from "./ui.js";
@@ -52,14 +52,34 @@ const retirer = async (id) => {
   if (r.error) throw r.error;
 };
 
-export function creerPieces() {
+const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICONE_PHOTO = svg("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5-8 8");
+const ICONE_CAMERA = svg("M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z");
+const ICONE_FICHIER = svg("M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h6");
+
+export function creerPieces(champ) {
   const bouton = el("button", { type: "button", class: "btn-emoji", "aria-label": "Joindre un fichier", "aria-expanded": "false" });
   bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.500 12.3 19a5 5 0 0 1-7-7l8.200-8a3.300 3.300 0 0 1 4.700 4.700L10 16.600a1.700 1.700 0 0 1-2.400-2.400L15 7"/></svg>';
   const envoi = el("div", { class: "piece-envoi", hidden: true });
   const recus = el("div", {});
   const zone = el("div", { class: "pieces" }, recus, envoi);
-  const menu = el("div", { class: "emoji-panneau pieces-menu", hidden: true });
-  const fermer = () => { menu.hidden = true; bouton.setAttribute("aria-expanded", "false"); };
+  // Panneau à la place du clavier : grille de 4 colonnes (Photo, Caméra, Fichier, une case libre), autant de lignes que nécessaire.
+  const grille = el("div", { class: "pj-grille" });
+  const panneau = el("div", { class: "emoji-clavier pj-clavier", hidden: true }, el("div", { class: "emoji-poignee", "aria-hidden": "true" }), grille);
+  let ouvert = false;
+  const ouvrir = () => {
+    ouvert = true; panneau.hidden = false;
+    document.body.classList.add("pieces-ouvertes");
+    bouton.setAttribute("aria-expanded", "true");
+    champ.blur();   // le clavier se masque, le panneau prend sa place
+  };
+  const fermer = ({ clavier = false } = {}) => {
+    if (!ouvert) return;
+    ouvert = false; panneau.hidden = true;
+    document.body.classList.remove("pieces-ouvertes");
+    bouton.setAttribute("aria-expanded", "false");
+    if (clavier) champ.focus();
+  };
   let courant = null;   // un seul fichier à la fois
 
   const annuler = () => {
@@ -100,15 +120,19 @@ export function creerPieces() {
     };
   }
 
-  const option = (texte, accept, capture) => {
-    const champ = el("input", { type: "file", accept, capture, hidden: true });
-    champ.addEventListener("change", () => { const f = champ.files[0]; champ.value = ""; if (f) choisir(f); });
-    menu.append(champ, el("button", { type: "button", text: texte, onclick: () => { fermer(); champ.click(); } }));
+  const option = (icone, nom, accept, capture) => {
+    const entree = el("input", { type: "file", accept, capture, hidden: true });
+    entree.addEventListener("change", () => { const f = entree.files[0]; entree.value = ""; if (f) choisir(f); });
+    const pastille = el("span", { class: "pj-icone" });
+    pastille.innerHTML = icone;
+    panneau.append(entree);
+    grille.append(el("button", { type: "button", class: "pj-item", "aria-label": nom, onclick: () => { fermer(); entree.click(); } },
+      pastille, el("span", { class: "pj-nom", text: nom })));
   };
   const images = "image/jpeg,image/png,image/webp,image/gif";
-  option("Photos et images", images);
-  option("Appareil photo", images, "environment");
-  option("Documents", ".pdf,.docx,.xlsx,.pptx,.txt");
+  option(ICONE_PHOTO, "Photo", images);
+  option(ICONE_CAMERA, "Caméra", images, "environment");
+  option(ICONE_FICHIER, "Fichier", ".pdf,.docx,.xlsx,.pptx,.txt");
 
   const cartes = new Map();
   function carte(t) {
@@ -155,12 +179,15 @@ export function creerPieces() {
   }
 
   bouton.addEventListener("pointerdown", (e) => e.preventDefault());
-  bouton.addEventListener("click", () => { menu.hidden = !menu.hidden; bouton.setAttribute("aria-expanded", String(!menu.hidden)); });
-  document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target) && !bouton.contains(e.target)) fermer(); }, true);
+  bouton.addEventListener("click", () => (ouvert ? fermer({ clavier: true }) : ouvrir()));
+  champ.addEventListener("focus", () => fermer());   // toucher le champ = retour au clavier
+  document.addEventListener("pointerdown", (e) => {
+    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer")) fermer();
+  }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
   window.addEventListener("hashchange", () => { fermer(); rafraichir(); });
   window.addEventListener("online", rafraichir);
   document.addEventListener("visibilitychange", rafraichir);
   setInterval(rafraichir, 20000);
-  return { bouton, menu, zone };
+  return { bouton, panneau, zone, fermer };
 }

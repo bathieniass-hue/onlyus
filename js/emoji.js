@@ -1,4 +1,4 @@
-// OnlyUs : sélecteur d'emojis façon WhatsApp (V0.10.9). Aucun réseau ; les récents restent sur l'appareil.
+// OnlyUs : sélecteur d'emojis façon WhatsApp (V0.10.10). Aucun réseau ; les récents restent sur l'appareil.
 // Le panneau prend la place du clavier, sous la barre de saisie, qui ne bouge pas.
 import { el } from "./ui.js";
 
@@ -175,7 +175,7 @@ export function creerSelecteur(champ) {
   });
 
   // Hauteur du panneau = hauteur du clavier de l'appareil (mesurée quand il s'ouvre, mémorisée ensuite).
-  const appliquerHauteur = (h) => panneau.style.setProperty("--h-clavier", h + "px");
+  const appliquerHauteur = (h) => document.documentElement.style.setProperty("--h-clavier", h + "px");   // partagée avec le panneau des pièces jointes
   appliquerHauteur(lireHauteur());
   window.visualViewport?.addEventListener("resize", () => {
     if (ouvert || document.activeElement !== champ) return;

@@ -307,9 +307,8 @@ function elementCitation(m) {
 // Il ne peut plus être supprimé que « pour moi » (masqué sur ce téléphone), comme dans WhatsApp.
 function elementSupprime(m) {
   const moi = m.sender_id === state.me.id;
-  const texte = moi ? "Vous avez supprimé ce message" : "Ce message a été supprimé";
   return el("li", { class: `msg ${moi ? "moi" : "autre"} supprime`, "data-id": m.id },
-    el("div", { class: "bulle" }, el("p", { class: "texte-supprime", text: texte }), el("small", {}, heure(m.created_at))));
+    el("div", { class: "bulle" }, el("p", { class: "texte-supprime", text: "Message supprimé" }), el("small", {}, heure(m.created_at))));
 }
 
 function elementMessage(m) {

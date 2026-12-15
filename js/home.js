@@ -46,7 +46,7 @@ function rendre() {
     const auteur = moi ? "Vous" : (p ? p.display_name : "…");
     contenuDernier = el("div", {},
       el("span", { class: "discret", text: `${auteur} · ${dateCourte(dernier.created_at)}` }),
-      el("p", { class: "apercu", text: dernier.supprime ? (moi ? "Vous avez supprimé ce message" : "Ce message a été supprimé") : dernier.body }));
+      el("p", { class: "apercu", text: dernier.supprime ? "Message supprimé" : dernier.body }));
   }
 
   const carteMessage = el("article", { class: "carte" },

@@ -98,7 +98,7 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--c500); ou
 .nav a.actif { color: var(--c600); }
 .nav a.actif svg { fill: var(--c100); }
 .pastille { position: absolute; top: 6px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; }
-body.clavier .nav { display: none; }
+body.clavier .nav, body.emojis-ouverts .nav { display: none; }
 
 /* --- Avatars --- */
 .avatar {
@@ -348,12 +348,20 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .btn-emoji svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .emoji-panneau { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); max-width: 420px; z-index: 20; background: var(--carte); border: 1px solid var(--bordure); border-radius: var(--rayon); box-shadow: var(--ombre); overflow: hidden; }
 .emoji-panneau[hidden] { display: none; }
-.emoji-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); align-content: start; height: min(220px, 32vh); overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
-.emoji-grille p { grid-column: 1 / -1; color: var(--gris); text-align: center; }
-.emoji-panneau button { min-height: 42px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 1.5rem; cursor: pointer; }
-.emoji-onglets { display: flex; border-top: 1px solid var(--bordure); }
-.emoji-onglets button { flex: 1; border-radius: 0; font-size: 1.2rem; }
-.emoji-onglets button[aria-pressed="true"] { background: var(--c100); box-shadow: inset 0 -3px var(--c600); }
+.emoji-panneau button { min-height: 42px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 1.5rem; cursor: pointer; }   /* menu des pièces jointes */
+/* V0.10.8 : panneau d'emojis à la place du clavier (sous la barre de saisie, qui ne bouge pas) */
+.emoji-clavier { flex: none; height: calc(var(--h-clavier, 300px) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; background: var(--carte); border-top: 1px solid var(--bordure); padding-bottom: env(safe-area-inset-bottom); }
+.emoji-clavier[hidden] { display: none; }
+.emoji-defile { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 6px 8px; }
+.emoji-defile h3 { margin: 0; padding: 12px 6px 4px; font-size: .8rem; font-weight: 600; color: var(--gris); }
+.emoji-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+.emoji-grille button { min-height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; font-size: 1.6rem; line-height: 1; cursor: pointer; }
+.emoji-grille button:active { background: var(--c100); }
+.emoji-onglets { flex: none; display: flex; border-top: 1px solid var(--bordure); }
+.emoji-onglets button { flex: 1; height: 44px; padding: 0; border: 0; background: none; color: var(--gris); display: grid; place-items: center; cursor: pointer; }
+.emoji-onglets svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.emoji-onglets button[aria-pressed="true"] { color: var(--c600); box-shadow: inset 0 -3px var(--c600); }
+.emoji-onglets .emoji-effacer { flex: none; width: 52px; border-left: 1px solid var(--bordure); }
 
 /* --- V0.10.7 : pièces jointes --- */
 .pieces { flex: none; max-height: 30vh; overflow-y: auto; }

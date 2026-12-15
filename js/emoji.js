@@ -1,4 +1,4 @@
-// OnlyUs : sélecteur d'emojis façon WhatsApp (V0.10.8). Aucun réseau ; les récents restent sur l'appareil.
+// OnlyUs : sélecteur d'emojis façon WhatsApp (V0.10.9). Aucun réseau ; les récents restent sur l'appareil.
 // Le panneau prend la place du clavier, sous la barre de saisie, qui ne bouge pas.
 import { el } from "./ui.js";
 
@@ -10,6 +10,9 @@ const liste = (s) => s.split(" ");
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICONE_AUTOCOLLANT = svg("M21 12a9 9 0 1 0-9 9c0-5 4-9 9-9zM9 10h.01M15 10h.01M8.5 14c1 1.2 2 1.8 3 1.8");
 const ICONE_CLAVIER = svg("M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 9.5h.01M11 9.5h.01M15 9.5h.01M7 13.5h.01M17 13.5h.01M10 14.5h4");
+const ICONE_RECHERCHE = svg("M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20");
+const ICONE_VISAGE = svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 14c1 1.5 2.2 2.2 3.5 2.2s2.5-.7 3.5-2.2M9 9.5h.01M15 9.5h.01");
+const ICONE_STICKER = svg("M7 3h10a4 4 0 0 1 4 4v6l-8 8H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM21 13h-4a4 4 0 0 0-4 4v4");
 const ICONE_EFFACER = svg("M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9.5l-5 5M12 9.5l5 5");
 
 // [id, icône vectorielle, titre affiché, emojis]
@@ -79,8 +82,35 @@ export function creerSelecteur(champ) {
   bouton.innerHTML = ICONE_AUTOCOLLANT;
   const defile = el("div", { class: "emoji-defile" });
   const onglets = el("div", { class: "emoji-onglets", role: "group", "aria-label": "Catégories" });
-  const panneau = el("div", { class: "emoji-clavier", hidden: true }, defile, onglets);
+
+  // En-tête : recherche, onglets Emojis / GIF / Autocollants (pas encore actifs), effacer.
+  const bientot = (nom, contenu, actif = false) => {
+    const b = el("button", { type: "button", class: "emoji-seg", "aria-label": nom, title: actif ? nom : nom + " (bientôt)", "aria-pressed": String(actif) });
+    if (contenu.startsWith("<")) b.innerHTML = contenu; else b.textContent = contenu;
+    return b;
+  };
+  const rech = el("button", { type: "button", class: "emoji-outil", "aria-label": "Rechercher (bientôt)", title: "Rechercher (bientôt)" });
+  rech.innerHTML = ICONE_RECHERCHE;
+  const segments = el("div", { class: "emoji-segments", role: "group", "aria-label": "Type" },
+    bientot("Emojis", ICONE_VISAGE, true), bientot("GIF", "GIF"), bientot("Autocollants", ICONE_STICKER));
+  const eff = el("button", { type: "button", class: "emoji-outil emoji-effacer", "aria-label": "Effacer", title: "Effacer" });
+  eff.innerHTML = ICONE_EFFACER;
+  const entete = el("div", { class: "emoji-entete" }, rech, segments, eff);
+
+  const panneau = el("div", { class: "emoji-clavier", hidden: true }, el("div", { class: "emoji-poignee", "aria-hidden": "true" }), entete, defile, onglets);
   const sections = new Map(), tabs = new Map();
+
+  // Effacer : un appui = un caractère ; appui prolongé = répétition (comme le clavier).
+  let delai = 0, boucle = 0;
+  const arreter = () => { clearTimeout(delai); clearInterval(boucle); delai = boucle = 0; };
+  eff.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    arreter();
+    effacer(champ);
+    delai = setTimeout(() => { boucle = setInterval(() => effacer(champ), 70); }, 380);
+  });
+  for (const ev of ["pointerup", "pointercancel", "pointerleave"]) eff.addEventListener(ev, arreter);
+  eff.addEventListener("click", (e) => { if (e.detail === 0) effacer(champ); });   // clavier / lecteur d'écran
 
   const garderFocus = (e) => e.preventDefault();   // le champ garde le focus : le curseur reste, rien ne saute
 
@@ -105,9 +135,6 @@ export function creerSelecteur(champ) {
       tabs.set(id, t);
       onglets.append(t);
     }
-    const eff = el("button", { type: "button", class: "emoji-effacer", "aria-label": "Effacer", title: "Effacer", onclick: () => effacer(champ) });
-    eff.innerHTML = ICONE_EFFACER;
-    onglets.append(eff);
   }
 
   function majRecents() {
@@ -118,16 +145,21 @@ export function creerSelecteur(champ) {
     tabs.get("recents").hidden = !r.length;
   }
 
-  function aller(id) {
-    defile.scrollTop = sections.get(id).offsetTop;
+  let verrou = 0;   // pendant un défilement doux, l'onglet visé reste actif (pas de clignotement)
+  function aller(id, doux = true) {
+    const haut = sections.get(id).offsetTop;
     activer(id);
+    if (doux && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      verrou = performance.now() + 700;
+      defile.scrollTo({ top: haut, behavior: "smooth" });
+    } else { verrou = 0; defile.scrollTop = haut; }
   }
   function activer(id) {
     for (const [i, t] of tabs) t.setAttribute("aria-pressed", String(i === id));
   }
   let attente = 0;
   defile.addEventListener("scroll", () => {
-    if (attente) return;
+    if (attente || performance.now() < verrou) return;
     attente = requestAnimationFrame(() => {
       attente = 0;
       let courant = null;
@@ -165,7 +197,7 @@ export function creerSelecteur(champ) {
     champ.blur();
     champ.focus({ preventScroll: true });
     const r = lireRecents().length;
-    aller(r ? "recents" : "visages");
+    aller(r ? "recents" : "visages", false);
   }
   function fermer({ clavier = false } = {}) {
     if (!ouvert) return;
@@ -177,6 +209,8 @@ export function creerSelecteur(champ) {
     champ.inputMode = "text";
     if (clavier) champ.focus();   // l'appui sur le bouton est un geste : le clavier s'ouvre
   }
+
+  (self.requestIdleCallback ?? ((f) => setTimeout(f, 400)))(() => construire());   // prêt avant le premier appui
 
   bouton.addEventListener("click", () => (ouvert ? fermer({ clavier: true }) : ouvrir()));
   bouton.addEventListener("pointerdown", garderFocus);

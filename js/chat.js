@@ -2,6 +2,7 @@
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
 import { creerSelecteur } from "./emoji.js";
 import { creerPieces } from "./pieces.js";
+import * as stickers from "./stickers.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour } from "./ui.js";
@@ -194,13 +195,13 @@ export function init(racine) {
     el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte),
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
-  ui.emojis = creerSelecteur(ui.saisie);
+  ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
   ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion });   // V0.11 : photos dans la discussion
   ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
-    epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
+    epingler: epinglerSelection, repondre: repondreSelection, favori: favoriSelection, plus: () => {} });
   racine.append(
     el("div", { class: "chat" },
       ui.barre.element,
@@ -368,7 +369,36 @@ function elementPhoto(m) {
   }
   return cadre;
 }
-const legendeDe = (m) => (m.media && m.body !== photos.LEGENDE_DEFAUT ? m.body : "");
+const stickerDe = (m) => (!m.supprime && m.media && stickers.formeDe(m.media.path)) || null;
+const legendeDe = (m) => (m.media && !stickerDe(m) && m.body !== photos.LEGENDE_DEFAUT ? m.body : "");
+
+// V0.14 : un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
+function elementSticker(m) {
+  const img = el("img", { alt: "Autocollant", draggable: "false" });
+  const connue = photos.urlConnue(m.media.path);
+  if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
+  return el("div", { class: `sticker-img stk-${stickerDe(m)}` }, img);
+}
+
+async function envoyerSticker({ blob, forme }) {
+  if (!state.me) return;
+  const m = msgs.get(await preparerPhoto({ blob, w: 384, h: 384 }, true, null, stickers.suffixe(forme)));
+  m.body = stickers.CORPS_STICKER;
+  rendre({ versBas: true });
+  notifier();
+  await transmettre(m.id);
+}
+
+async function favoriSelection() {
+  const liste = choix().filter(stickerDe);
+  let n = 0;
+  for (const m of liste) {
+    const blob = await photos.blobPhoto(m.media.path);
+    if (blob) { await stickers.noter({ blob, forme: stickerDe(m) }, { favori: true }); n++; }
+  }
+  quitterSelection();
+  toast(n ? "Ajouté aux favoris" : "Sticker pas encore disponible sur cet appareil", n ? "info" : "erreur");
+}
 
 // ---------- V0.13 : blocs de photos ----------
 const albumDe = (m) => (!m.supprime && m.media && /_a([0-9a-f]{8})\.jpg$/.exec(m.media.path)?.[1]) || null;
@@ -422,11 +452,12 @@ function elementMessage(premier, groupe = [premier]) {
   const legende = groupe.map(legendeDe).find(Boolean) || "";
   const pied = el("small", {}, ...marque, info, ...coches);
   // La légende et l'heure partagent un même pied : texte court = même ligne que l'heure.
-  const contenu = m.media
+  const sticker = !bloc && stickerDe(m);
+  const contenu = sticker ? [elementSticker(m), pied] : m.media
     ? [bloc ? elementAlbum(groupe) : elementPhoto(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende", text: legende }), pied) : pied]
     : [el("p", { text: m.body }), pied];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id, "data-ids": groupe.map((x) => x.id).join(" ") },
-    el("div", { class: `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
+    el("div", { class: sticker ? `bulle sticker${m.reply_to ? "" : " libre"}` : `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
   if (m.statut === "echec") {
     li.setAttribute("role", "button");
     li.tabIndex = 0;
@@ -801,7 +832,8 @@ function majSelection() {
   for (const id of choisis) if (!valides.has(id)) choisis.delete(id);
   const ok = confirmes();
   const seulementSupprimes = choisis.size > 0 && choix().every((m) => m.supprime);
-  ui.barre.maj(nbChoisis(), ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes);
+  ui.barre.maj(nbChoisis(), ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes,
+    { media: choix().some((m) => m.media), stickers: choisis.size > 0 && choix().every(stickerDe) });
   ui.entete.hidden = choisis.size > 0;
   document.body.classList.toggle("en-selection", choisis.size > 0);
   for (const li of ui.liste.querySelectorAll("li.msg")) {
@@ -1153,7 +1185,7 @@ function oublierPhotoDe(m) {
 // V0.12 : photos déjà dans la discussion (les plus récentes d'abord), proposées dans l'écran de sélection.
 function photosDeLaDiscussion() {
   return [...msgs.values()]
-    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path))
+    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
     .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
     .map((m) => (m.media && m.media.path) || m.media_path);
 }
@@ -1173,9 +1205,9 @@ async function envoyerPhotos(fichiers) {
   for (const id of ids) await transmettre(id);
 }
 
-async function preparerPhoto({ blob, w, h, legende }, premiere, album) {
+async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker = "") {
   const id = crypto.randomUUID();
-  const chemin = `${state.me.id}/${id}${album ? `_a${album}` : ""}.jpg`;   // « _a… » : identifiant du bloc (aucune colonne ajoutée)   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
+  const chemin = `${state.me.id}/${id}${album ? `_a${album}` : ""}${sticker}.jpg`;   // « _a… » : identifiant du bloc (aucune colonne ajoutée)   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
   const origine = premiere && reponseA ? msgs.get(reponseA) : null;
   const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
   if (premiere) reponseA = null;
@@ -1241,7 +1273,7 @@ async function transmettre(id) {
   const actuel = msgs.get(id);
   if (!actuel) return;
   // V0.13 : si le serveur refuse le nom de fichier d'un bloc, la photo repart seule sous le nom habituel.
-  if (error && !reseau && error.code !== "23505" && actuel.fichier && albumDe(actuel)) {
+  if (error && !reseau && error.code !== "23505" && actuel.fichier && (albumDe(actuel) || stickerDe(actuel))) {
     const ancien = actuel.media.path;
     actuel.media = { ...actuel.media, path: `${state.me.id}/${id}.jpg`, envoye: false };
     photos.retenir(actuel.media.path, actuel.fichier);

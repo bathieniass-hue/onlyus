@@ -10,20 +10,22 @@ export function creerBarre(sur) {
   const repondre = bouton("repondre", "repondre", "Répondre");
   const epingler = bouton("epingler", "epingler", "Épingler");
   const copier = bouton("copier", "copier", "Copier");
+  const favori = bouton("favori", "etoile", "Ajouter aux favoris");
   const plus = bouton("plus", "plus", "Autres actions (bientôt)");
   plus.setAttribute("aria-disabled", "true");
   const barre = el("div", { class: "chat-entete sel-barre", role: "toolbar", "aria-label": "Messages sélectionnés", hidden: true },
     bouton("retour", "retour", "Annuler la sélection"), nb,
-    repondre, epingler, copier, bouton("supprimer", "supprimer", "Supprimer"), plus);
+    repondre, favori, epingler, copier, bouton("supprimer", "supprimer", "Supprimer"), plus);
   return {
     element: barre,
     // seulementSupprimes (V0.10.4) : que des « Message supprimé » -> seule la suppression (pour moi) reste possible.
-    maj(n, desepingler, seulementSupprimes = false) {
+    maj(n, desepingler, seulementSupprimes = false, { media = false, stickers = false } = {}) {
       barre.hidden = !n;
       nb.textContent = String(n);
       repondre.hidden = n > 1 || seulementSupprimes;
       epingler.hidden = seulementSupprimes;
-      copier.hidden = seulementSupprimes;
+      copier.hidden = seulementSupprimes || media;
+      favori.hidden = !stickers;
       const l = desepingler ? "Désépingler" : "Épingler";
       epingler.setAttribute("aria-label", l); epingler.title = l;
       epingler.replaceChildren(icone(desepingler ? "desepingler" : "epingler", 22));

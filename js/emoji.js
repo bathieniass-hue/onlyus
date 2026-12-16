@@ -77,7 +77,7 @@ export function effacer(champ) {
   champ.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-export function creerSelecteur(champ) {
+export function creerSelecteur(champ, { autocollants } = {}) {
   let ouvert = false, construit = false;
   const bouton = el("button", { type: "button", class: "btn-emoji", "aria-label": "Emojis", "aria-expanded": "false" });
   bouton.innerHTML = ICONE_AUTOCOLLANT;
@@ -93,13 +93,28 @@ export function creerSelecteur(champ) {
   const rech = el("button", { type: "button", class: "emoji-outil", "aria-label": "Rechercher (bientôt)", title: "Rechercher (bientôt)" });
   rech.innerHTML = ICONE_RECHERCHE;
   const segments = el("div", { class: "emoji-segments", role: "group", "aria-label": "Type" },
-    bientot("Emojis", ICONE_VISAGE, true), bientot("GIF", "GIF"), bientot("Autocollants", ICONE_STICKER));
+    bientot("Emojis", ICONE_VISAGE, true), bientot("GIF", "GIF"), bientot("Autocollants", ICONE_STICKER, Boolean(autocollants)));
+  const [segEmojis, , segStickers] = segments.children;
+  segStickers.title = "Autocollants";
+  segStickers.setAttribute("aria-pressed", "false");
   const eff = el("button", { type: "button", class: "emoji-outil emoji-effacer", "aria-label": "Effacer", title: "Effacer" });
   eff.innerHTML = ICONE_EFFACER;
   const entete = el("div", { class: "emoji-entete" }, rech, segments, eff);
 
   const panneau = el("div", { class: "emoji-clavier", hidden: true }, el("div", { class: "emoji-poignee", "aria-hidden": "true" }), entete, defile, onglets);
   const sections = new Map(), tabs = new Map();
+  function montrer(stk) {
+    defile.hidden = onglets.hidden = stk;
+    autocollants.element.hidden = !stk;
+    segEmojis.setAttribute("aria-pressed", String(!stk));
+    segStickers.setAttribute("aria-pressed", String(stk));
+    if (stk) autocollants.afficher();
+  }
+  if (autocollants) {
+    panneau.append(autocollants.element);
+    segStickers.addEventListener("click", () => montrer(true));
+    segEmojis.addEventListener("click", () => montrer(false));
+  }
 
   // Effacer : un appui = un caractère ; appui prolongé = répétition (comme le clavier).
   let delai = 0, boucle = 0;

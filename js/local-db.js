@@ -269,6 +269,7 @@ export function effacerCompte(idCompte, raison) {
     // Jamais bloquant : si un autre onglet garde la base ouverte, l'effacement se termine dès qu'il la ferme.
     setTimeout(() => ok(false), 3000);
     try {
+      indexedDB.deleteDatabase(`onlyus-stickers-${idCompte}`);   // V0.14 : bibliothèque de stickers
       const r = indexedDB.deleteDatabase(PREFIXE + idCompte);
       r.onsuccess = () => ok(true);
       r.onerror = () => ok(false);

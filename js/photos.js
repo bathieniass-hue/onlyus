@@ -112,7 +112,7 @@ export function oublier(chemin) {
 
 export function toutOublier() {
   for (const u of connues.values()) URL.revokeObjectURL(u);
-  connues.clear(); blobs.clear(); promesses.clear();
+  connues.clear(); blobs.clear(); promesses.clear(); fermerAlbum();
 }
 
 // ---------- Serveur ----------
@@ -232,6 +232,28 @@ let visionneuseOuverte = null;
 export function fermerVisionneuse() { if (visionneuseOuverte) visionneuseOuverte(); }
 
 /** Ouvre une photo de la discussion en grand. onSupprimer (facultatif) : bouton corbeille. */
+// V0.13 : toutes les photos d'un bloc (ouvert par la case « +N »).
+let fermerBloc = null;
+export function fermerAlbum() { fermerBloc?.(); }
+export function ouvrirAlbum(liste, auteur = "") {
+  fermerAlbum();
+  const retour = el("button", { type: "button", class: "ap-bouton", "aria-label": "Fermer" }, icone("retour", 26));
+  const corps = el("div", { class: "album-liste" }, ...liste.map((p) => {
+    const img = el("img", { alt: "Photo", draggable: "false" });
+    urlPhoto(p.chemin).then((u) => { if (u) img.src = u; });
+    const b = el("button", { type: "button", "aria-label": "Ouvrir la photo" }, img);
+    b.addEventListener("click", p.ouvrir);
+    return b;
+  }));
+  const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photos" },
+    el("div", { class: "ap-barre" }, retour, el("div", { class: "vis-titre" }, el("strong", { text: auteur }), el("small", { text: `${liste.length} photos` }))), corps);
+  const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); fermerBloc = null; };
+  fermerBloc = fermer;
+  retour.addEventListener("click", fermer);
+  window.addEventListener("hashchange", fermer);
+  document.body.append(racine);
+}
+
 export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legende = "", onSupprimer = null }) {
   fermerVisionneuse();
   const image = el("img", { class: "vis-image", alt: "Photo" });

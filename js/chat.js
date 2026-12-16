@@ -208,7 +208,7 @@ export function init(racine) {
       ui.epingles, ui.fil, ui.pieces.zone, ui.form, ui.emojis.panneau, ui.pieces.panneau)
   );
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
-  menu.activerAppuiLong(ui.liste, (li) => selectionner(li.dataset.id));
+  menu.activerAppuiLong(ui.liste, (li) => idsDe(li).forEach(selectionner));
   activerGlissement(ui.liste, {
     peut: (li) => { const m = msgs.get(li.dataset.id); return !choisis.size && m?.statut === "ok" && !m.supprime; },
     repondre: (li) => demarrerReponse(li.dataset.id),
@@ -219,8 +219,9 @@ export function init(racine) {
     if (avalerClic) { avalerClic = false; e.stopPropagation(); return; }
     if (!choisis.size || !li) return;
     e.preventDefault(); e.stopPropagation();   // en sélection : ni citation ouverte, ni renvoi d'un échec
-    const id = li.dataset.id;
-    if (!choisis.delete(id)) choisis.add(id);
+    const ids = idsDe(li);
+    const retirer = ids.some((id) => choisis.has(id));
+    ids.forEach((id) => (retirer ? choisis.delete(id) : choisis.add(id)));
     majSelection();
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && choisis.size && !menu.feuilleOuverte()) quitterSelection(); });
@@ -360,8 +361,7 @@ function elementPhoto(m) {
   else {
     const ouvrir = () => {
       if (Date.now() - derniereOuverture < 700) return;
-      photos.ouvrirVisionneuse({ chemin: path, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`,
-        legende: legendeDe(m), onSupprimer: () => { selectionner(m.id); supprimerSelection(); } });
+      ouvrirPhoto(m);
     };
     cadre.addEventListener("click", ouvrir);
     cadre.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(); } });
@@ -370,26 +370,67 @@ function elementPhoto(m) {
 }
 const legendeDe = (m) => (m.media && m.body !== photos.LEGENDE_DEFAUT ? m.body : "");
 
-function elementMessage(m) {
-  if (m.supprime) return elementSupprime(m);
+// ---------- V0.13 : blocs de photos ----------
+const albumDe = (m) => (!m.supprime && m.media && /_a([0-9a-f]{8})\.jpg$/.exec(m.media.path)?.[1]) || null;
+const idsDe = (li) => (li.dataset.ids || li.dataset.id).split(" ");
+
+// 2 : deux moitiés ; 3 : une moitié + l'autre coupée en deux ; 4 et plus : quatre cases, la 4e (en bas à gauche) bleutée avec « +N ».
+function elementAlbum(groupe) {
+  const n = groupe.length;
+  const grille = el("div", { class: `album album-${Math.min(n, 4)}` });
+  groupe.slice(0, 4).forEach((m, i) => {
+    const c = elementPhoto(m);
+    if (n >= 4 && i === 3) {
+      const plus = el("div", { class: "album-plus", role: "button", tabindex: "0", "aria-label": `Voir les ${n} photos`, text: `+${n - 3}` });
+      const ouvrir = (e) => { e.stopPropagation(); ouvrirBloc(groupe); };
+      plus.addEventListener("click", ouvrir);
+      plus.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvrir(e); } });
+      c.append(plus);
+    }
+    grille.append(c);
+  });
+  return grille;
+}
+
+function ouvrirBloc(groupe) {
+  if (Date.now() - derniereOuverture < 700) return;
+  photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
+}
+
+function ouvrirPhoto(m) {
+  photos.ouvrirVisionneuse({ chemin: m.media.path, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`,
+    legende: legendeDe(m), onSupprimer: () => { photos.fermerAlbum(); selectionner(m.id); supprimerSelection(); } });
+}
+
+function elementMessage(premier, groupe = [premier]) {
+  if (premier.supprime) return elementSupprime(premier);
+  const bloc = groupe.length > 1;
+  const dernier = groupe[groupe.length - 1];
+  // État du bloc : le moins avancé de ses photos.
+  const m = bloc ? { ...dernier,
+    statut: ["echec", "envoi"].find((s) => groupe.some((x) => x.statut === s)) || "ok",
+    lu: groupe.every((x) => x.lu), distribue: groupe.every((x) => x.lu || x.distribue),
+    reply_to: groupe.find((x) => x.reply_to)?.reply_to || null } : premier;
   const moi = m.sender_id === state.me.id;
   let info = heure(m.created_at);
   if (m.statut === "echec") info += " · Échec, toucher pour réessayer";
   const etat = m.lu ? "lu" : m.distribue ? "distribue" : "envoye";
   const coches = moi && m.statut === "ok" ? [cochesEnvoi(etat)] : moi && m.statut === "envoi" ? [iconeHorloge()] : [];
-  const epingle = estEpingle(m.id);
+  const epingle = groupe.some((x) => estEpingle(x.id));
   const marque = epingle ? [menu.icone("epingler", 12)] : [];
   if (epingle) marque[0].classList.add("marque-epingle");
-  const legende = legendeDe(m);
+  const legende = groupe.map(legendeDe).find(Boolean) || "";
+  const pied = el("small", {}, ...marque, info, ...coches);
+  // La légende et l'heure partagent un même pied : texte court = même ligne que l'heure.
   const contenu = m.media
-    ? [elementPhoto(m), legende ? el("p", { class: "legende", text: legende }) : null]
-    : [el("p", { text: m.body })];
-  const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id },
-    el("div", { class: `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu, el("small", {}, ...marque, info, ...coches)));
+    ? [bloc ? elementAlbum(groupe) : elementPhoto(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende", text: legende }), pied) : pied]
+    : [el("p", { text: m.body }), pied];
+  const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id, "data-ids": groupe.map((x) => x.id).join(" ") },
+    el("div", { class: `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
   if (m.statut === "echec") {
     li.setAttribute("role", "button");
     li.tabIndex = 0;
-    li.addEventListener("click", () => { if (Date.now() - derniereOuverture > 700) transmettre(m.id); });
+    li.addEventListener("click", () => { if (Date.now() - derniereOuverture > 700) groupe.filter((x) => x.statut === "echec").forEach((x) => transmettre(x.id)); });
   }
   return li;
 }
@@ -404,11 +445,18 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
   const liste = triees();
   const frag = document.createDocumentFragment();
   let jourPrec = "";
+  const blocs = new Map();
+  for (const m of liste) {
+    const a = !masques.has(m.id) && albumDe(m);
+    if (a) { const cle = m.sender_id + a; if (!blocs.has(cle)) blocs.set(cle, []); blocs.get(cle).push(m); }
+  }
   for (const m of liste) {
     if (masques.has(m.id)) continue;   // « supprimé pour moi » : n'apparaît plus sur ce téléphone. Un message supprimé pour tous reste affiché (« Message supprimé »).
+    const groupe = albumDe(m) ? blocs.get(m.sender_id + albumDe(m)) : [m];
+    if (groupe[0] !== m) continue;   // déjà affichée dans son bloc
     const j = jour(m.created_at);
     if (j !== jourPrec) { frag.append(el("li", { class: "jour", text: j })); jourPrec = j; }
-    frag.append(elementMessage(m));
+    frag.append(elementMessage(m, groupe));
   }
   ui.liste.replaceChildren(frag);
   ui.vide.hidden = liste.length > 0;
@@ -745,6 +793,7 @@ function selectionner(id) {   // idempotent : appui long + « contextmenu » And
   choisis.add(id);
   majSelection();
 }
+const nbChoisis = () => [...ui.liste.querySelectorAll("li.msg")].filter((li) => idsDe(li).some((id) => choisis.has(id))).length;
 function quitterSelection() { if (!choisis.size) return; choisis.clear(); majSelection(); }
 function majSelection() {
   if (!ui.barre) return;
@@ -752,11 +801,11 @@ function majSelection() {
   for (const id of choisis) if (!valides.has(id)) choisis.delete(id);
   const ok = confirmes();
   const seulementSupprimes = choisis.size > 0 && choix().every((m) => m.supprime);
-  ui.barre.maj(choisis.size, ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes);
+  ui.barre.maj(nbChoisis(), ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes);
   ui.entete.hidden = choisis.size > 0;
   document.body.classList.toggle("en-selection", choisis.size > 0);
   for (const li of ui.liste.querySelectorAll("li.msg")) {
-    const oui = choisis.has(li.dataset.id);
+    const oui = idsDe(li).some((id) => choisis.has(id));
     li.classList.toggle("selection", oui);
     if (choisis.size) li.setAttribute("aria-selected", String(oui)); else li.removeAttribute("aria-selected");
   }
@@ -771,7 +820,7 @@ async function copierSelection() {
 }
 
 function repondreSelection() {
-  if (choisis.size > 1) return toast("Sélectionnez un seul message pour répondre.", "info");
+  if (nbChoisis() > 1) return toast("Sélectionnez un seul message pour répondre.", "info");
   const m = confirmes()[0];
   if (!m) return toast("Ce message n'est pas encore envoyé.", "info");
   quitterSelection();
@@ -783,7 +832,11 @@ async function epinglerSelection() {
   const ok = confirmes();
   if (!ok.length) return toast("Ces messages ne sont pas encore envoyés.", "info");
   const valeur = !ok.every((m) => estEpingle(m.id));
-  const cibles = ok.filter((m) => estEpingle(m.id) !== valeur);
+  let cibles = ok.filter((m) => estEpingle(m.id) !== valeur);
+  if (valeur) {   // un bloc de photos ne s'épingle qu'une fois
+    const vus = new Set();
+    cibles = cibles.filter((m) => { const a = albumDe(m); if (!a) return true; if (vus.has(a) || ok.some((x) => albumDe(x) === a && estEpingle(x.id))) return false; vus.add(a); return true; });
+  }
   const deja = ok.length - cibles.length, ignores = choisis.size - ok.length;
   quitterSelection();
   for (const m of cibles) await poserAction({ cle: "pin:" + m.id, type: "pin", message_id: m.id, valeur, at: dateAction(), essais: 0 });
@@ -838,7 +891,7 @@ function majApercuReponse() {
 
 // Retrouver le message d'origine (dans l'écran, sur l'appareil, ou sur le serveur) puis le mettre en évidence.
 function montrer(id) {
-  const li = ui.liste.querySelector(`li.msg[data-id="${CSS.escape(id)}"]`);
+  const li = ui.liste.querySelector(`li.msg[data-id="${CSS.escape(id)}"], li.msg[data-ids~="${CSS.escape(id)}"]`);
   if (!li) return false;
   li.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   li.classList.remove("surligne"); void li.offsetWidth; li.classList.add("surligne");
@@ -1111,21 +1164,25 @@ async function envoyerPhotos(fichiers) {
   if (!state.me) return;
   const liste = await photos.ouvrirApercu(fichiers);
   if (!liste || !liste.length) return;
-  for (const [i, p] of liste.entries()) await envoyerPhoto(p, i === 0);
+  // V0.13 : plusieurs photos avec une seule légende (ou aucune) = un seul bloc. Deux légendes ou plus = messages séparés.
+  const album = liste.length > 1 && liste.filter((p) => p.legende).length <= 1 ? crypto.randomUUID().slice(0, 8) : null;
+  const ids = [];
+  for (const [i, p] of liste.entries()) ids.push(await preparerPhoto(p, i === 0, album));
+  rendre({ versBas: true });
+  notifier();
+  for (const id of ids) await transmettre(id);
 }
 
-async function envoyerPhoto({ blob, w, h, legende }, premiere) {
+async function preparerPhoto({ blob, w, h, legende }, premiere, album) {
   const id = crypto.randomUUID();
-  const chemin = `${state.me.id}/${id}.jpg`;   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
+  const chemin = `${state.me.id}/${id}${album ? `_a${album}` : ""}.jpg`;   // « _a… » : identifiant du bloc (aucune colonne ajoutée)   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
   const origine = premiere && reponseA ? msgs.get(reponseA) : null;
   const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
   if (premiere) reponseA = null;
   photos.retenir(chemin, blob);
   msgs.set(id, { id, sender_id: state.me.id, body: legende || photos.LEGENDE_DEFAUT, created_at: new Date().toISOString(), statut: "envoi",
     reply_to, media: { path: chemin, w, h }, fichier: blob });   // fichier : gardé en mémoire tant que l'envoi n'est pas confirmé
-  rendre({ versBas: true });
-  notifier();
-  await transmettre(id);
+  return id;
 }
 
 async function envoyer(texte) {
@@ -1183,6 +1240,14 @@ async function transmettre(id) {
   envoisEnVol.delete(id);
   const actuel = msgs.get(id);
   if (!actuel) return;
+  // V0.13 : si le serveur refuse le nom de fichier d'un bloc, la photo repart seule sous le nom habituel.
+  if (error && !reseau && error.code !== "23505" && actuel.fichier && albumDe(actuel)) {
+    const ancien = actuel.media.path;
+    actuel.media = { ...actuel.media, path: `${state.me.id}/${id}.jpg`, envoye: false };
+    photos.retenir(actuel.media.path, actuel.fichier);
+    photos.supprimerFichier(ancien);
+    return transmettre(id);
+  }
   if (error && error.code !== "23505") { // 23505 = déjà enregistré : succès
     if (reseau) {
       actuel.statut = "envoi";                     // en attente (horloge), sans message d'erreur répété

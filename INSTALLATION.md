@@ -1,10 +1,10 @@
-# OnlyUs V0.13.2 : panneau « Photos » (inclut V0.13 et V0.13.1)
+# OnlyUs V0.13.3 (inclut V0.13 à V0.13.2)
 
-Copier js/chat.js, js/photos.js, js/selecteur-photos.js, css/style.css et sw.js (mêmes chemins), puis publier.
+Copier index.html, sw.js, css/style.css, js/chat.js, js/photos.js et js/selecteur-photos.js (mêmes chemins), puis publier.
 Aucun changement Supabase.
 
-- « Photos » ouvre un panneau qui monte du bas, à la hauteur du clavier.
-- Glisser vers le haut : il s'agrandit, avec un petit espace en haut.
-- Glisser vers le bas : il se réduit puis se ferme. Toucher au-dessus le ferme aussi.
+- Bloc « OnlyUs » du haut retiré (bouton « Installer » conservé quand il est proposé).
+- Texte des messages un peu plus grand.
+- Pendant la saisie, l'icône Photos disparaît et le trombone prend sa place.
 
-Gestes testés dans Chromium avec un écran tactile simulé, pas sur un vrai téléphone.
+Non testé sur téléphone.

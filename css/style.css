@@ -463,8 +463,15 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .bulle.photo.sans-legende .horloge { stroke: #fff; color: #fff; }
 
 /* ===== V0.12 : écran de sélection de photos (js/selecteur-photos.js) ===== */
-.selecteur-photos { position: absolute; inset: 0; z-index: 70; display: flex; flex-direction: column; background: #fff; color: var(--texte); }
-.sp-barre { flex: none; display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top) + 6px) 8px 6px; border-bottom: 1px solid var(--bordure); }
+.selecteur-photos { position: absolute; inset: 0; z-index: 70; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(0, 0, 0, .25); color: var(--texte); transition: background .2s; }
+.selecteur-photos.sortie { background: transparent; pointer-events: none; }
+.sp-feuille { flex: none; display: flex; flex-direction: column; overflow: hidden; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -4px 20px rgba(12, 74, 110, .18); transition: height .22s ease-out, transform .22s ease-out; animation: sp-monte .22s ease-out; touch-action: pan-x; }
+.sp-feuille.glisse { transition: none; }
+.sp-poignee { flex: none; height: 18px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.sp-poignee::before { content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--bordure); }
+@keyframes sp-monte { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .sp-feuille { transition: none; animation: none; } }
+.sp-barre { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 6px; border-bottom: 1px solid var(--bordure); }
 .sp-titre { flex: 1; text-align: center; font-size: 1rem; }
 .sp-bouton { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--texte); cursor: pointer; }
 .sp-bouton:active { background: var(--c100); }
@@ -474,9 +481,10 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .sp-mini { position: relative; flex: none; width: 64px; height: 64px; padding: 0; border: 0; border-radius: 12px; overflow: visible; background: var(--c100); cursor: pointer; }
 .sp-mini img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block; }
 .sp-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--texte); color: #fff; border: 2px solid #fff; }
-.sp-corps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
+.sp-corps { flex: 1; min-height: 0; overflow: hidden; overscroll-behavior: contain; touch-action: pan-x; padding: 12px 14px calc(16px + env(safe-area-inset-bottom)); }
+.sp-feuille.grand .sp-corps { overflow-y: auto; touch-action: pan-y; }
 .sp-tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.sp-tuile { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 20px 8px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--c50); color: var(--texte); font-weight: 600; cursor: pointer; touch-action: manipulation; }
+.sp-tuile { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--c50); color: var(--texte); font-weight: 600; cursor: pointer; touch-action: manipulation; }
 .sp-tuile:active { background: var(--c100); }
 .sp-pastille { width: 56px; height: 56px; border-radius: 50%; background: var(--c100); color: var(--c700); display: grid; place-items: center; }
 .sp-aide { margin: 12px 4px 0; font-size: .8rem; color: var(--gris); text-align: center; }

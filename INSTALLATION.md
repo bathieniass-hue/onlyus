@@ -1,11 +1,10 @@
-# OnlyUs V0.13.1 : blocs de photos et légende
+# OnlyUs V0.13.2 : panneau « Photos » (inclut V0.13 et V0.13.1)
 
-Copier js/chat.js, js/photos.js, css/style.css et sw.js (mêmes chemins), puis publier.
-Remplace la V0.13. Aucun changement Supabase.
+Copier js/chat.js, js/photos.js, js/selecteur-photos.js, css/style.css et sw.js (mêmes chemins), puis publier.
+Aucun changement Supabase.
 
-- 4 photos : toutes visibles. 5 et plus : « +N » en bas à droite (N = total moins 3).
-- « +N » ouvre les photos en plein écran, à faire défiler ; toucher une photo l'ouvre.
-- Champ de saisie : « Message ».
-- Légende : la photo reste dans sa zone, la barre reste au-dessus du clavier.
+- « Photos » ouvre un panneau qui monte du bas, à la hauteur du clavier.
+- Glisser vers le haut : il s'agrandit, avec un petit espace en haut.
+- Glisser vers le bas : il se réduit puis se ferme. Toucher au-dessus le ferme aussi.
 
-Non testé sur téléphone : clavier iPhone/Android, envoi réel des blocs.
+Gestes testés dans Chromium avec un écran tactile simulé, pas sur un vrai téléphone.

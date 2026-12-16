@@ -56,7 +56,64 @@ export function ouvrirSelecteur({ recentes = () => [] } = {}) {
       el("p", { class: "sp-aide", text: "Sur téléphone, l'accès à la galerie passe par le sélecteur de votre appareil. Vous pouvez en ajouter plusieurs fois." }),
       sectionRecentes);
     const racine = el("div", { class: "selecteur-photos", role: "dialog", "aria-modal": "true", "aria-label": "Choisir des photos" },
-      el("div", { class: "sp-barre" }, btnFermer, titre, btnEnvoyer), plateau, corps, entreeGalerie, entreeCamera);
+      el("div", { class: "sp-feuille" },
+        el("div", { class: "sp-poignee", "aria-hidden": "true" }),
+        el("div", { class: "sp-barre" }, btnFermer, titre, btnEnvoyer), plateau, corps),
+      entreeGalerie, entreeCamera);
+    const feuille = racine.querySelector(".sp-feuille");
+
+    // ---------- Panneau du bas : hauteur du clavier, agrandi vers le haut, fermé vers le bas ----------
+    let grand = false, geste = null;
+    const hautMax = () => racine.clientHeight - 48;   // laisse un petit espace en haut
+    const hautBas = () => Math.min(hautMax(), parseInt(getComputedStyle(document.documentElement).getPropertyValue("--h-clavier"), 10) || 300);
+    function poser(etendu) {
+      grand = etendu;
+      feuille.classList.remove("glisse");
+      feuille.classList.toggle("grand", grand);
+      feuille.style.height = (grand ? hautMax() : hautBas()) + "px";
+      feuille.style.transform = "";
+      if (!grand) corps.scrollTop = 0;
+    }
+    const debut = (x, y, cible) => {
+      geste = { x, y, h: feuille.offsetHeight, actif: false, dy: 0, v: 0, t: performance.now(), dernier: y, dansCorps: corps.contains(cible) };
+    };
+    // Renvoie true quand le geste déplace le panneau (et non le contenu).
+    function bouger(x, y) {
+      if (!geste) return false;
+      const dx = x - geste.x, dy = y - geste.y;
+      if (!geste.actif) {
+        if (Math.hypot(dx, dy) < 8) return false;
+        // Geste horizontal, ou défilement normal des photos quand le panneau est agrandi.
+        if (Math.abs(dx) > Math.abs(dy) || (grand && geste.dansCorps && (dy < 0 || corps.scrollTop > 0))) { geste = null; return false; }
+        geste.actif = true;
+        feuille.classList.add("glisse");
+      }
+      const t = performance.now();
+      geste.v = (y - geste.dernier) / Math.max(1, t - geste.t); geste.t = t; geste.dernier = y; geste.dy = dy;
+      const h = Math.min(hautMax(), geste.h - dy), bas = hautBas();
+      feuille.style.height = Math.max(bas, h) + "px";
+      feuille.style.transform = h < bas ? `translateY(${bas - h}px)` : "";
+      return true;
+    }
+    function lacher() {
+      const g = geste; geste = null;
+      if (!g?.actif) return;
+      const h = g.h - g.dy, bas = hautBas(), vite = Math.abs(g.v) > 0.5;
+      if (h < bas - 70 || (vite && g.v > 0 && g.h <= bas + 1)) return annuler();
+      poser(vite ? g.v < 0 : h > (bas + hautMax()) / 2);
+    }
+    feuille.addEventListener("touchstart", (e) => { if (e.touches.length === 1) debut(e.touches[0].clientX, e.touches[0].clientY, e.target); }, { passive: true });
+    feuille.addEventListener("touchmove", (e) => { if (bouger(e.touches[0].clientX, e.touches[0].clientY) && e.cancelable) e.preventDefault(); }, { passive: false });
+    feuille.addEventListener("touchend", lacher);
+    feuille.addEventListener("touchcancel", lacher);
+    // Souris (ordinateur) : on tire la poignée.
+    const poignee = feuille.querySelector(".sp-poignee");
+    poignee.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") { poignee.setPointerCapture(e.pointerId); debut(e.clientX, e.clientY, e.target); } });
+    poignee.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") bouger(e.clientX, e.clientY); });
+    poignee.addEventListener("pointerup", (e) => { if (e.pointerType === "mouse") lacher(); });
+    corps.addEventListener("wheel", (e) => { if (!grand && e.deltaY > 0) poser(true); }, { passive: true });
+    racine.addEventListener("click", (e) => { if (e.target === racine) annuler(); });   // toucher au-dessus du panneau
+    const ajuster = () => poser(grand);
 
     // ---------- Sélection ----------
     function maj() {
@@ -164,8 +221,14 @@ export function ouvrirSelecteur({ recentes = () => [] } = {}) {
       camera?.();
       document.removeEventListener("keydown", touche, true);
       window.removeEventListener("hashchange", annuler);
-      racine.remove();
-      nettoyer();
+      window.removeEventListener("resize", ajuster);
+      if (res) { racine.remove(); nettoyer(); }
+      else {   // fermeture : le panneau redescend
+        racine.classList.add("sortie");
+        feuille.classList.remove("glisse");
+        feuille.style.transform = "translateY(100%)";
+        setTimeout(() => { racine.remove(); nettoyer(); }, 220);
+      }
       fin(res);
     };
     const annuler = () => terminer(null);
@@ -181,7 +244,10 @@ export function ouvrirSelecteur({ recentes = () => [] } = {}) {
     btnEnvoyer.addEventListener("click", () => { if (choix.length) terminer(choix.map((c) => c.fichier)); });
     document.addEventListener("keydown", touche, true);
     window.addEventListener("hashchange", annuler);
+    window.addEventListener("resize", ajuster);
+    document.activeElement?.blur?.();   // le panneau prend la place du clavier
     document.body.append(racine);
     maj();
+    poser(false);
   });
 }

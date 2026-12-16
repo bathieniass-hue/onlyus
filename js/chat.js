@@ -180,7 +180,7 @@ export function init(racine) {
   ui.fil = el("div", { class: "chat-fil", role: "log", "aria-live": "polite" }, ui.plus, ui.liste, ui.vide);
 
   ui.saisie = el("textarea", {
-    rows: "1", maxlength: "4000", placeholder: "Écrire un message…", "aria-label": "Message",
+    rows: "1", maxlength: "4000", placeholder: "Message", "aria-label": "Message",
     enterkeyhint: "send", autocomplete: "off",
   });
   ui.bouton = el("button", { class: "envoyer", type: "submit", "aria-label": "Envoyer" });
@@ -374,13 +374,13 @@ const legendeDe = (m) => (m.media && m.body !== photos.LEGENDE_DEFAUT ? m.body :
 const albumDe = (m) => (!m.supprime && m.media && /_a([0-9a-f]{8})\.jpg$/.exec(m.media.path)?.[1]) || null;
 const idsDe = (li) => (li.dataset.ids || li.dataset.id).split(" ");
 
-// 2 : deux moitiés ; 3 : une moitié + l'autre coupée en deux ; 4 et plus : quatre cases, la 4e (en bas à gauche) bleutée avec « +N ».
+// 2 : deux moitiés ; 3 : une moitié + l'autre coupée en deux ; 4 : quatre cases ; 5 et plus : la 4e (en bas à droite) bleutée avec « +N ».
 function elementAlbum(groupe) {
   const n = groupe.length;
   const grille = el("div", { class: `album album-${Math.min(n, 4)}` });
   groupe.slice(0, 4).forEach((m, i) => {
     const c = elementPhoto(m);
-    if (n >= 4 && i === 3) {
+    if (n >= 5 && i === 3) {
       const plus = el("div", { class: "album-plus", role: "button", tabindex: "0", "aria-label": `Voir les ${n} photos`, text: `+${n - 3}` });
       const ouvrir = (e) => { e.stopPropagation(); ouvrirBloc(groupe); };
       plus.addEventListener("click", ouvrir);
@@ -394,7 +394,7 @@ function elementAlbum(groupe) {
 
 function ouvrirBloc(groupe) {
   if (Date.now() - derniereOuverture < 700) return;
-  photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
+  photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, w: m.media.w, h: m.media.h, ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
 }
 
 function ouvrirPhoto(m) {

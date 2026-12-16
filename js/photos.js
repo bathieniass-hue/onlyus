@@ -240,6 +240,7 @@ export function ouvrirAlbum(liste, auteur = "") {
   const retour = el("button", { type: "button", class: "ap-bouton", "aria-label": "Fermer" }, icone("retour", 26));
   const corps = el("div", { class: "album-liste" }, ...liste.map((p) => {
     const img = el("img", { alt: "Photo", draggable: "false" });
+    if (p.w && p.h) img.style.aspectRatio = `${p.w} / ${p.h}`;
     urlPhoto(p.chemin).then((u) => { if (u) img.src = u; });
     const b = el("button", { type: "button", "aria-label": "Ouvrir la photo" }, img);
     b.addEventListener("click", p.ouvrir);

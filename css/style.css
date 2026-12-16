@@ -515,3 +515,11 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .apercu-photo .ap-image { position: absolute; inset: 0; width: 100%; height: 100%; }
 .apercu-photo .ap-pied { position: relative; z-index: 1; }
 .apercu-photo .ap-pied:focus-within { padding-bottom: 8px; }
+
+/* V0.13.3 : bloc « OnlyUs » retiré (le bouton « Installer » reste quand le navigateur le propose) ; texte des messages
+   un peu plus grand ; pendant la saisie, l'icône Photos disparaît et le trombone prend sa place. */
+.topbar { justify-content: flex-end; padding: env(safe-area-inset-top) 16px 0; border-bottom: 0; }
+.topbar:has(#btn-installer:not([hidden])) { padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; }
+.msgs .bulle p { font-size: 1.08rem; }
+.composer.avec-texte .btn-galerie { display: none; }
+.composer.avec-texte .ligne-saisie > .btn-photo:not(.btn-galerie) { margin-right: 2px; }

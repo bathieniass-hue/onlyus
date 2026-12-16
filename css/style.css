@@ -406,8 +406,21 @@ body.en-selection .toast { top: auto; bottom: 150px; }
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .photo-cadre:focus-visible { outline: 2px solid var(--c500); outline-offset: 1px; }
 .bulle.photo .citation { margin: 3px 3px 5px; }
-.bulle.photo .legende { display: block; padding: 6px 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.bulle.photo small { padding: 0 8px 3px; }
+.bulle.photo .legende { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bulle.photo .pied-photo { display: flow-root; padding: 6px 8px 3px; }
+.bulle.photo > small { padding: 0 8px 3px; }
+/* V0.13 : blocs de photos */
+.album { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 3px; aspect-ratio: 1; border-radius: 15px; overflow: hidden; }
+.album-2 { grid-template-rows: 1fr; }
+.album .photo-cadre { aspect-ratio: auto !important; width: 100%; height: 100%; max-height: none; min-width: 0; min-height: 0; border-radius: 0; }
+.album .photo-cadre img { position: absolute; inset: 0; }
+.album-3 > :first-child { grid-row: span 2; }
+.album-4 > :nth-child(3) { grid-area: 2 / 2; }
+.album-4 > :nth-child(4) { grid-area: 2 / 1; }
+.album-plus { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(125, 211, 252, .62); color: #fff; font-size: 2.4rem; font-weight: 700; text-shadow: 0 1px 6px rgba(12, 74, 110, .6); }
+.album-liste { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; align-content: start; }
+.album-liste button { aspect-ratio: 1; padding: 0; border: 0; background: #222; overflow: hidden; cursor: pointer; }
+.album-liste img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Sans légende : l'heure et les coches se posent sur la photo, en bas à droite */
 .bulle.photo.sans-legende small { position: absolute; right: 9px; bottom: 8px; margin: 0; padding: 1px 7px; border-radius: 99px;
   background: rgba(0, 0, 0, .42); color: #fff; opacity: 1; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }

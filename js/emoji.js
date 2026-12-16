@@ -239,7 +239,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   panneau.addEventListener("pointerdown", garderFocus);
   champ.addEventListener("click", () => { if (ouvert) fermer({ clavier: true }); });   // toucher le champ = retour au clavier
   document.addEventListener("pointerdown", (e) => {
-    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer")) fermer();
+    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer, .stk-fiche, .stk-editeur")) fermer();
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ouvert) fermer(); });
   window.addEventListener("hashchange", () => fermer());

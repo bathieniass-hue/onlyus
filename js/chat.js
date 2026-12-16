@@ -201,7 +201,7 @@ export function init(racine) {
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
-    epingler: epinglerSelection, repondre: repondreSelection, favori: favoriSelection, plus: () => {} });
+    epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
   racine.append(
     el("div", { class: "chat" },
       ui.barre.element,
@@ -377,7 +377,13 @@ function elementSticker(m) {
   const img = el("img", { alt: "Autocollant", draggable: "false" });
   const connue = photos.urlConnue(m.media.path);
   if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
-  return el("div", { class: `sticker-img stk-${stickerDe(m)}` }, img);
+  const cadre = el("div", { class: `sticker-img stk-${stickerDe(m)}` }, img);
+  cadre.addEventListener("click", async () => {
+    if (choisis.size || m.statut === "echec" || Date.now() - derniereOuverture < 700) return;
+    const blob = await photos.blobPhoto(m.media.path);
+    if (blob) stickers.ouvrirFiche({ blob, forme: stickerDe(m) }); else toast("Sticker pas encore disponible sur cet appareil", "erreur");
+  });
+  return cadre;
 }
 
 async function envoyerSticker({ blob, forme }) {
@@ -389,16 +395,6 @@ async function envoyerSticker({ blob, forme }) {
   await transmettre(m.id);
 }
 
-async function favoriSelection() {
-  const liste = choix().filter(stickerDe);
-  let n = 0;
-  for (const m of liste) {
-    const blob = await photos.blobPhoto(m.media.path);
-    if (blob) { await stickers.noter({ blob, forme: stickerDe(m) }, { favori: true }); n++; }
-  }
-  quitterSelection();
-  toast(n ? "Ajouté aux favoris" : "Sticker pas encore disponible sur cet appareil", n ? "info" : "erreur");
-}
 
 // ---------- V0.13 : blocs de photos ----------
 const albumDe = (m) => (!m.supprime && m.media && /_a([0-9a-f]{8})\.jpg$/.exec(m.media.path)?.[1]) || null;
@@ -833,7 +829,7 @@ function majSelection() {
   const ok = confirmes();
   const seulementSupprimes = choisis.size > 0 && choix().every((m) => m.supprime);
   ui.barre.maj(nbChoisis(), ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes,
-    { media: choix().some((m) => m.media), stickers: choisis.size > 0 && choix().every(stickerDe) });
+    choix().some((m) => m.media));
   ui.entete.hidden = choisis.size > 0;
   document.body.classList.toggle("en-selection", choisis.size > 0);
   for (const li of ui.liste.querySelectorAll("li.msg")) {

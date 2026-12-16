@@ -36,40 +36,111 @@ export async function noter({ blob, forme }, champs) {
   await base("readwrite", (s) => s.put({ mien: false, favori: false, utilise: 0, ...ancien, id, blob, forme, ...champs }));
 }
 
-// ---------- Panneau ----------
-export function creerPanneau({ envoyer }) {
-  const ONGLETS = [["recents", "Récents"], ["favoris", "Favoris"], ["miens", "Mes stickers"]];
-  let onglet = "recents", urls = [], choisi = null;
-  const entree = el("input", { type: "file", accept: "image/*", hidden: true, "aria-hidden": "true" });
-  entree.addEventListener("change", () => {
-    const f = entree.files?.[0]; entree.value = "";
-    if (f) ouvrirEditeur(f, async (s) => { await noter(s, { mien: true, utilise: Date.now() }); envoyer(s); afficher(); });
-  });
-  const barre = el("div", { class: "stk-onglets", role: "group", "aria-label": "Stickers" }, ...ONGLETS.map(([id, nom]) =>
-    el("button", { type: "button", "data-id": id, text: nom, onclick: () => { onglet = id; afficher(); } })));
-  const actions = el("div", { class: "stk-actions", hidden: true });
-  const grille = el("div", { class: "stk-grille" });
-  const element = el("div", { class: "stk-vue", hidden: true }, barre, actions, grille, entree);
+// ---------- Fiche d'un sticker (envoyé, reçu : toucher ; dans le panneau : appui long) ----------
+let envoyerSticker = () => {}, rafraichir = () => {};
+const PACK_DEFAUT = "Mes stickers";
+const packDe = (s) => s.pack || (s.mien ? PACK_DEFAUT : "");
+const TRAITS = {
+  favori: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z",
+  retirer: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8zM4 4l16 16",
+  pack: "M9 7h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zM4 15V6a2 2 0 0 1 2-2h9M13.500 10.500v6M10.500 13.500h6",
+  modifier: "M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4",
+  creer: "M7 4h10a3 3 0 0 1 3 3v6l-7 7H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 13h-4a3 3 0 0 0-3 3v4",
+  supprimer: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
+  recents: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+};
+function trait(nom) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); p.setAttribute("d", TRAITS[nom]); svg.append(p);
+  return svg;
+}
 
-  function menu(s) {
-    choisi = s;
-    const bouton = (text, faire) => el("button", { type: "button", text, onclick: async () => { actions.hidden = true; await faire?.(); afficher(); } });
-    actions.replaceChildren(
-      bouton(s.favori ? "Retirer des favoris" : "Ajouter aux favoris", () => base("readwrite", (st) => st.put({ ...choisi, favori: !choisi.favori }))),
-      bouton("Supprimer", () => base("readwrite", (st) => st.delete(choisi.id))),
-      bouton("Annuler"));
-    actions.hidden = false;
+function choisirImage(fini) {
+  const entree = el("input", { type: "file", accept: "image/*" });
+  entree.addEventListener("change", () => { const f = entree.files?.[0]; if (f) ouvrirEditeur(f, fini); });
+  entree.click();
+}
+async function garderEtEnvoyer(s, champs = {}) {
+  await noter(s, { mien: true, utilise: Date.now(), ...champs });
+  envoyerSticker(s);
+  rafraichir();
+}
+
+let fermerFiche = null;
+export async function ouvrirFiche({ blob, forme }, { rangee = false } = {}) {
+  fermerFiche?.();
+  let id, garde;
+  try { id = await empreinte(blob); garde = await base("readonly", (s) => s.get(id)); }
+  catch { return toast("Stickers indisponibles sur cet appareil.", "erreur"); }
+  fermerFiche?.();
+  const url = URL.createObjectURL(blob), ouverte = Date.now();
+  const action = (icone, nom, faire) => el("button", { type: "button", class: "stk-action", onclick: faire }, trait(icone), el("span", { text: nom }));
+  const liste = el("div", { class: "stk-menu" });
+  const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); URL.revokeObjectURL(url); fermerFiche = null; };
+  const terminer = async (champs, message) => { fermer(); await noter({ blob, forme }, champs); rafraichir(); toast(message, "info"); };
+
+  async function choisirPack() {
+    const noms = [...new Set((await tous()).map(packDe).filter(Boolean))];
+    const nom = el("input", { type: "text", class: "stk-nom", maxlength: "24", placeholder: "Nom du nouveau pack" });
+    const ranger = (n) => { n = n.trim(); if (n) terminer({ pack: n, packLe: Date.now() }, `Ajouté au pack « ${n} »`); };
+    nom.addEventListener("keydown", (e) => { if (e.key === "Enter") ranger(nom.value); });
+    liste.replaceChildren(...noms.map((n) => action("pack", n, () => ranger(n))), nom, action("pack", "Créer ce pack", () => (nom.value.trim() ? ranger(nom.value) : nom.focus())));
   }
+
+  liste.append(
+    action(garde?.favori ? "retirer" : "favori", garde?.favori ? "Retirer des favoris" : "Ajouter aux favoris",
+      () => terminer({ favori: !garde?.favori }, garde?.favori ? "Retiré des favoris" : "Ajouté aux favoris")),
+    action("pack", "Ajouter au pack de stickers", choisirPack),
+    action("modifier", "Modifier", () => { fermer(); ouvrirEditeur(blob, async (s) => {
+      // Depuis le panneau, la version modifiée remplace l'ancienne ; depuis la discussion, elle s'ajoute.
+      if (rangee) await base("readwrite", (st) => st.delete(id));
+      await garderEtEnvoyer(s, garde ? { favori: garde.favori, pack: garde.pack, packLe: garde.packLe } : {});
+    }); }),
+    action("creer", "Créez le vôtre", () => { fermer(); choisirImage(garderEtEnvoyer); }),
+    ...(rangee ? [action("supprimer", "Supprimer", async () => { fermer(); await base("readwrite", (st) => st.delete(id)); rafraichir(); })] : []));
+
+  const feuille = el("div", { class: "stk-feuille" },
+    el("div", { class: "stk-tete" }, el("div", { class: "sp-poignee", "aria-hidden": "true" }),
+      el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }),
+      el("img", { class: `stk-apercu stk-${forme}`, src: url, alt: "Autocollant" })),
+    liste);
+  const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Sticker" }, feuille);
+  // Le relâchement de l'appui long ne doit pas refermer la fiche.
+  racine.addEventListener("click", (e) => { if (e.target === racine && Date.now() - ouverte > 500) fermer(); });
+  let y = null;
+  const tete = feuille.firstChild;
+  tete.addEventListener("touchstart", (e) => { y = e.touches[0].clientY; }, { passive: true });
+  tete.addEventListener("touchend", (e) => { if (y !== null && e.changedTouches[0].clientY - y > 60) fermer(); y = null; });
+  fermerFiche = fermer;
+  window.addEventListener("hashchange", fermer);
+  document.activeElement?.blur?.();
+  document.body.append(racine);
+}
+
+// ---------- Panneau : sections qui défilent, barre en bas (comme les emojis) ----------
+export function creerPanneau({ envoyer }) {
+  envoyerSticker = envoyer;
+  let urls = [], sections = new Map(), tabs = new Map(), rang = 0;
+  const defile = el("div", { class: "emoji-defile stk-defile" });
+  const onglets = el("div", { class: "emoji-onglets stk-barre", role: "group", "aria-label": "Stickers" });
+  const element = el("div", { class: "stk-vue", hidden: true }, defile, onglets);
+  const activer = (cle) => { for (const [c, t] of tabs) t.setAttribute("aria-pressed", String(c === cle)); };
+  defile.addEventListener("scroll", () => {
+    let courant = null;
+    for (const [c, s] of sections) if (s.offsetTop <= defile.scrollTop + 12) courant = c;
+    if (courant) activer(courant);
+  }, { passive: true });
 
   function tuile(s) {
     const url = URL.createObjectURL(s.blob); urls.push(url);
     const b = el("button", { type: "button", class: `stk-tuile stk-${s.forme}`, "aria-label": "Envoyer le sticker" }, el("img", { src: url, alt: "", draggable: "false" }));
     let delai = 0, long = false, x = 0, y = 0;
     const annuler = () => clearTimeout(delai);
-    b.addEventListener("pointerdown", (e) => { long = false; x = e.clientX; y = e.clientY; delai = setTimeout(() => { long = true; menu(s); }, 450); });
+    const fiche = () => { annuler(); if (!long) { long = true; ouvrirFiche(s, { rangee: true }); } };
+    b.addEventListener("pointerdown", (e) => { long = false; x = e.clientX; y = e.clientY; delai = setTimeout(fiche, 450); });
     b.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) annuler(); });
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, annuler);
-    b.addEventListener("contextmenu", (e) => { e.preventDefault(); annuler(); long = true; menu(s); });
+    b.addEventListener("contextmenu", (e) => { e.preventDefault(); fiche(); });
     b.addEventListener("click", async () => {
       if (long) return;
       envoyer({ blob: s.blob, forme: s.forme });
@@ -79,15 +150,39 @@ export function creerPanneau({ envoyer }) {
   }
 
   async function afficher() {
-    for (const b of barre.children) b.setAttribute("aria-pressed", String(b.dataset.id === onglet));
-    actions.hidden = true;
+    const mien = ++rang;
     let liste = [];
     try { liste = await tous(); } catch { toast("Stickers indisponibles sur cet appareil.", "erreur"); }
-    liste = liste.filter((s) => (onglet === "favoris" ? s.favori : onglet === "miens" ? s.mien : s.utilise)).sort((a, b) => b.utilise - a.utilise);
+    if (mien !== rang) return;
+    const position = defile.scrollTop;
     urls.forEach(URL.revokeObjectURL); urls = [];
-    const creer = el("button", { type: "button", class: "stk-tuile stk-creer", onclick: () => entree.click() }, el("span", { text: "+" }), el("small", { text: "Créer" }));
-    grille.replaceChildren(creer, ...liste.map(tuile));
+    const packs = new Map();
+    for (const s of [...liste].sort((a, b) => (a.packLe || 0) - (b.packLe || 0))) {
+      const n = packDe(s);
+      if (n) { if (!packs.has(n)) packs.set(n, []); packs.get(n).push(s); }
+    }
+    const groupes = [
+      ["recents", "Récents", liste.filter((s) => s.utilise).sort((a, b) => b.utilise - a.utilise).slice(0, 24), trait("recents")],
+      ["favoris", "Favoris", liste.filter((s) => s.favori), trait("favori")],
+      // L'icône d'un pack est son premier sticker.
+      ...[...packs].map(([n, l]) => { const u = URL.createObjectURL(l[0].blob); urls.push(u); return [`pack:${n}`, n, l, el("img", { src: u, alt: "" })]; }),
+    ];
+    sections = new Map(); tabs = new Map();
+    for (const [cle, nom, contenu, icone] of groupes) {
+      const grille = el("div", { class: "stk-grille" });
+      if (cle === "recents") grille.append(el("button", { type: "button", class: "stk-tuile stk-creer", onclick: () => choisirImage(garderEtEnvoyer) },
+        el("span", { text: "+" }), el("small", { text: "Créer" })));
+      grille.append(...contenu.map(tuile));
+      sections.set(cle, el("section", {}, el("h3", { text: nom }), grille));
+      tabs.set(cle, el("button", { type: "button", "aria-label": nom, title: nom, onclick: () => { activer(cle); defile.scrollTop = sections.get(cle).offsetTop; } }, icone));
+    }
+    defile.replaceChildren(...sections.values());
+    onglets.replaceChildren(...tabs.values());
+    defile.scrollTop = position;
+    activer("recents");
+    defile.dispatchEvent(new Event("scroll"));
   }
+  rafraichir = () => { if (!element.hidden) afficher(); };
   return { element, afficher };
 }
 

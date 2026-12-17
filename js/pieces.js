@@ -4,7 +4,7 @@
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast } from "./ui.js";
-import { apresFermetureClavier } from "./viewport.js";
+import { apresFermetureClavier, apresOuvertureClavier, figerSaisie, libererSaisie, tactile } from "./viewport.js";
 import { couche } from "./navigation.js";
 import { ouvrirSelecteur } from "./selecteur-photos.js";
 
@@ -74,23 +74,37 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
   const ouvrir = () => {
     ouvert = true;
     bouton.setAttribute("aria-expanded", "true");
-    const clavier = document.activeElement === champ;
-    champ.blur();   // la saisie se ferme complètement (clavier et curseur)
-    // V0.16.2 : le panneau n'apparaît qu'une fois le clavier refermé (jamais les deux ensemble).
-    apresFermetureClavier(() => {
-      if (!ouvert) return;   // refermé entre-temps
+    const afficher = () => {
+      panneau.classList.remove("reserve");
       panneau.hidden = false;
       document.body.classList.add("pieces-ouvertes");
-    }, clavier);
+    };
+    // V0.16.2 / V0.16.3 : jamais avec le clavier, et la barre de saisie ne bouge pas (voir emoji.js).
+    if (document.activeElement === champ && tactile()) {
+      figerSaisie();
+      champ.blur();   // la saisie se ferme complètement (clavier et curseur)
+      apresFermetureClavier(() => { if (ouvert) afficher(); libererSaisie(); });
+    } else { champ.blur(); afficher(); }
   };
   // clavier : on redonne le clavier ; attendre : le champ vient d'être touché, le clavier arrive.
   // V0.16.2 : dans tous les cas le panneau disparaît AU MÊME INSTANT (jamais affiché en même temps que le clavier).
-  const fermer = ({ clavier = false } = {}) => {
+  const fermer = ({ clavier = false, attendre = false } = {}) => {
     if (!ouvert) return;
     ouvert = false;
     bouton.setAttribute("aria-expanded", "false");
-    panneau.hidden = true;
-    document.body.classList.remove("pieces-ouvertes");
+    const retirer = () => {
+      panneau.classList.remove("reserve");
+      panneau.hidden = true;
+      document.body.classList.remove("pieces-ouvertes");
+    };
+    if ((clavier || attendre) && tactile()) {
+      figerSaisie();
+      panneau.classList.add("reserve");
+      if (clavier) champ.focus();
+      apresOuvertureClavier(() => { if (!ouvert) retirer(); libererSaisie(); });
+      return;
+    }
+    retirer();
     if (clavier) champ.focus();
   };
   let courant = null;   // un seul fichier à la fois

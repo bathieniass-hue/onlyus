@@ -1,5 +1,6 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
+import { ouvrirVolet } from "./volet.js";
 import { creerSelecteur } from "./emoji.js";
 import { creerPieces } from "./pieces.js";
 import * as stickers from "./stickers.js";
@@ -208,15 +209,16 @@ export function init(racine) {
   const troisPoints = el("button", { type: "button", class: "btn-points", "aria-label": "Plus d'options (bientôt)", "aria-disabled": "true", text: "⋮" });
   ui.form.append(troisPoints);
   const voile = el("button", { type: "button", class: "chat-voile", "aria-label": "Ouvrir la conversation", onclick: () => { location.hash = CONVERSATION; } });
-  const puis = (faire) => () => {   // ouvre la conversation puis lance la fonction existante
-    window.addEventListener("hashchange", () => setTimeout(faire), { once: true });
-    location.hash = CONVERSATION;
+  // Trois boutons : chacun ouvre un volet par le bas, sans quitter la page Discussion.
+  const action = (nom, trace, faire) => {
+    const bloc = el("span", { class: "bloc", "aria-hidden": "true" });
+    bloc.innerHTML = `<svg viewBox="0 0 24 24">${trace}</svg>`;
+    return el("button", { type: "button", "aria-haspopup": "dialog", onclick: faire }, bloc, el("small", { text: nom }));
   };
-  const action = (nom, icone, faire) => el("button", { type: "button", onclick: puis(faire) }, el("span", { "aria-hidden": "true", text: icone }), el("small", { text: nom }));
   const actionsHaut = el("div", { class: "chat-actions" },
-    action("Photos", "🖼️", () => ui.pieces.boutonGalerie.click()),
-    action("Épinglés", "📌", () => ouvrirListeEpingles()),
-    action("Stickers", "💟", () => { ui.emojis.bouton.click(); ui.emojis.panneau.querySelector('[title="Autocollants"]')?.click(); }));
+    action("Photos", '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/>', voletPhotos),
+    action("Épinglés", '<path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6"/>', voletEpingles),
+    action("Stickers", '<path d="M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h7l7-7V7a4 4 0 0 0-4-4zM14 21v-3a4 4 0 0 1 4-4h3M8 10h.01M15 10h.01M8.500 14c1 1.200 2.200 1.700 3.500 1.600"/>', voletStickers));
   racine.append(
     actionsHaut,
     ui.chat = el("div", { class: "chat compact" },
@@ -1208,6 +1210,48 @@ function oublierPhotoDe(m) {
 }
 
 // V0.12 : photos déjà dans la discussion (les plus récentes d'abord), proposées dans l'écran de sélection.
+// ----- Volets des trois boutons -----
+const volet_vide = (texte) => el("p", { class: "volet-vide", text: texte });
+function ouvrirPuis(faire) {
+  window.addEventListener("hashchange", () => setTimeout(faire), { once: true });
+  location.hash = CONVERSATION;
+}
+
+function voletPhotos() {
+  const { corps } = ouvrirVolet("Photos");
+  const chemins = photosDeLaDiscussion();
+  if (!chemins.length) return corps.append(volet_vide("Les photos de la discussion apparaîtront ici."));
+  corps.append(el("div", { class: "volet-grille" }, ...chemins.map((chemin) => {
+    const img = el("img", { alt: "", draggable: "false", loading: "lazy" });
+    Promise.resolve(photos.urlPhoto(chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
+    return el("button", { type: "button", "aria-label": "Voir la photo", onclick: () => photos.ouvrirVisionneuse({ chemin }) }, img);
+  })));
+}
+
+function voletEpingles() {
+  const { corps } = ouvrirVolet("Épinglés");
+  const liste = elementsEpingles();
+  if (!liste.length) return corps.append(volet_vide("Aucun message épinglé. Appuyez longuement sur un message pour l'épingler."));
+  corps.append(...liste.map(({ id, m }) => el("button", { type: "button", class: "volet-ligne", onclick: () => ouvrirPuis(() => allerAuMessage(id)) },
+    el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
+    el("span", { text: m ? extrait(m.body, 140) : "Chargement…" }),
+    el("small", { text: m ? heure(m.created_at) : "" }))));
+}
+
+async function voletStickers() {
+  const { corps, fermer } = ouvrirVolet("Stickers");
+  let liste = [];
+  try { liste = await stickers.lister(); } catch { return corps.append(volet_vide("Stickers indisponibles sur cet appareil.")); }
+  const grille = el("div", { class: "volet-grille" },
+    el("button", { type: "button", class: "volet-creer", text: "+ Créer", onclick: () => { fermer(); ouvrirPuis(stickers.creerNouveau); } }));
+  for (const s of liste) {
+    const url = URL.createObjectURL(s.blob);
+    grille.append(el("button", { type: "button", "aria-label": "Envoyer le sticker", onclick: () => { fermer(); ouvrirPuis(() => stickers.envoyerEnregistre(s)); } },
+      el("img", { src: url, alt: "", onload: () => URL.revokeObjectURL(url) })));
+  }
+  corps.append(grille);
+}
+
 function photosDeLaDiscussion() {
   return [...msgs.values()]
     .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))

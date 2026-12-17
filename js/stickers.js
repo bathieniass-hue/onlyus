@@ -252,3 +252,11 @@ export async function ouvrirEditeur(fichier, fini) {
   document.body.append(racine);
   dessiner();
 }
+
+// ---------- Volet « Stickers » de la page Discussion ----------
+export const lister = async () => (await tous()).sort((a, b) => (b.utilise || 0) - (a.utilise || 0));
+export const creerNouveau = () => choisirImage(garderEtEnvoyer);
+export async function envoyerEnregistre(s) {
+  envoyerSticker({ blob: s.blob, forme: s.forme });
+  await base("readwrite", (st) => st.put({ ...s, utilise: Date.now() }));
+}

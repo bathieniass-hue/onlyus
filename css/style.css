@@ -353,7 +353,7 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 /* V0.10.9 : panneau d'emojis séparé de la barre de saisie (feuille arrondie), en-tête, emojis agrandis */
 .emoji-clavier { flex: none; height: calc(var(--h-clavier, 300px) + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
   background: var(--carte); border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(12, 74, 110, .14);
-  padding-bottom: env(safe-area-inset-bottom); contain: layout paint; animation: emoji-monte .2s ease-out; }
+  padding-bottom: env(safe-area-inset-bottom); contain: layout paint; animation: emoji-monte .12s ease-out; }
 .emoji-clavier[hidden] { display: none; }
 @keyframes emoji-monte { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .emoji-poignee { flex: none; width: 32px; height: 4px; margin: 6px auto 0; border-radius: 99px; background: #c5d6e5; }

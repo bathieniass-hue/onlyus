@@ -585,9 +585,12 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 /* V0.15 : discussion compacte / développée */
 #vue-discussion:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
 .chat-actions { flex: none; display: flex; justify-content: center; gap: 28px; max-height: 0; opacity: 0; overflow: hidden; visibility: hidden; }
-.compacte .chat-actions { max-height: 110px; opacity: 1; visibility: visible; padding: 10px 0; }
-.chat-actions button { display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none; color: var(--c900); font: inherit; }
-.chat-actions span { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; background: var(--c100); font-size: 1.5rem; }
+.compacte .chat-actions { max-height: 130px; opacity: 1; visibility: visible; padding: 10px 0; }
+.chat-actions button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 76px; padding: 0; border: 0; background: none; color: var(--c900); font: inherit; cursor: pointer; }
+.chat-actions .bloc { width: 62px; height: 62px; display: grid; place-items: center; border-radius: 20px; background: #fff; border: 1px solid var(--bordure); box-shadow: 0 3px 0 var(--c200), 0 8px 18px rgba(3, 105, 161, .18); transition: transform .1s, box-shadow .1s; }
+.chat-actions svg { width: 28px; height: 28px; fill: none; stroke: var(--c700); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.chat-actions button:active .bloc { transform: translateY(3px); box-shadow: 0 0 0 var(--c200), 0 3px 8px rgba(3, 105, 161, .18); }
+.chat-actions small { font-weight: 600; }
 .chat { position: relative; width: 100%; flex: 0 1 100%; min-height: 0; }
 .chat.compact { flex-basis: 68%; min-height: min(300px, 100%); width: calc(100% - 24px); margin: auto auto 14px; border: 1px solid var(--bordure); border-radius: 24px; overflow: hidden; background: #fff; box-shadow: var(--ombre); }
 .chat.anime { transition: flex-basis .28s ease, width .28s ease, margin .28s ease, border-radius .28s ease; }
@@ -598,3 +601,25 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .chat.compact .chat-retour, .chat.compact .btn-points { display: none; }
 .btn-points { flex: none; align-self: flex-end; width: 30px; height: 44px; border: 0; background: none; color: var(--gris); font-size: 1.4rem; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .chat.anime, .anime .chat-actions { transition: none; } }
+
+/* Volet des trois boutons de la discussion */
+.volet { position: fixed; inset: 0; z-index: 55; display: flex; align-items: flex-end; justify-content: center; background: transparent; transition: background .25s; }
+.volet.visible { background: rgba(12, 42, 67, .35); }
+.volet-feuille { width: 100%; max-width: 520px; height: 50dvh; display: flex; flex-direction: column; background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(12, 74, 110, .2); transform: translateY(100%); transition: height .25s ease, transform .25s ease; touch-action: none; }
+.volet.visible .volet-feuille { transform: none; }
+.volet-feuille.grand { height: 92dvh; }
+.volet-feuille.glisse { transition: none; }
+.volet-tete { position: relative; padding: 18px 16px 8px; touch-action: none; }
+.volet-tete i { position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--bordure); }
+.volet-tete h3 { margin: 4px 0; font-size: 1.1rem; }
+.volet-fermer { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--c50); color: var(--c900); }
+.volet-corps { flex: 1; min-height: 0; overflow: hidden; padding: 8px 14px calc(14px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+.grand .volet-corps { overflow-y: auto; touch-action: pan-y; }
+.volet-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.volet-grille button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--c50); }
+.volet-grille img { width: 100%; height: 100%; object-fit: cover; }
+.volet-grille .volet-creer { color: var(--c700); font: inherit; font-weight: 600; }
+.volet-ligne { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-bottom: 8px; padding: 12px; border: 1px solid var(--bordure); border-radius: 14px; background: #fff; color: var(--texte); font: inherit; text-align: left; overflow-wrap: anywhere; }
+.volet-ligne small, .volet-vide { color: var(--gris); }
+.volet-vide { text-align: center; margin: 24px 12px; }
+@media (prefers-reduced-motion: reduce) { .volet, .volet-feuille { transition: none; } }

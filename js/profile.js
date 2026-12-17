@@ -11,6 +11,7 @@ import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
 import { lireReglage } from "./receipts.js";
 import * as reglages from "./reglages.js";
 import * as chat from "./chat.js";
+import { retour } from "./navigation.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
@@ -21,6 +22,9 @@ let avatarMoi = null;     // pastille ronde en haut de la carte
 let zonePhoto = null;     // boutons / aperçu de la photo de profil
 let apercu = null;        // photo préparée (réduite, carrée) en attente de validation : { blob, url, taille }
 let envoi = false;        // envoi ou suppression en cours
+let sous = "";            // V0.15 : sous-écran affiché ("" = Profil principal)
+const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
+  ["notifications", "Notifications", "Alertes et sons"], ["securite", "Sécurité", "Appareils et protection du compte"]];
 let carteNotif = null;    // section « Notifications » (V0.4)
 
 export function init(r) {
@@ -32,8 +36,10 @@ export function init(r) {
 
 // V0.7 : la page s'affiche TOUT DE SUITE avec ce que l'appareil sait ; le serveur ne fait que la mettre à jour ensuite
 // (une connexion lente ne bloque plus rien).
-export function show() {
+export function show(ecran = "") {
+  sous = ENTREES.some(([id]) => id === ecran) ? ecran : "";
   rendre();
+  racine.scrollTop = 0;
   chargerAppareils();
   chargerReglage();
   if (carteNotif) carteNotif.actualiser();
@@ -66,17 +72,17 @@ function rendre() {
   const carteConfidentialite = construireConfidentialite();
   carteNotif = creerCarteNotifications();
 
-  racine.replaceChildren(
-    el("div", { class: "page" },
-      el("article", { class: "carte" },
-        el("div", { class: "ligne" },
-          avatarMoi,
-          el("div", {}, el("strong", { text: me.display_name }),
-            el("span", { class: "discret", text: state.user.email + (me.role === "owner" ? " · propriétaire" : "") }))),
-        zonePhoto,
-        form),
-      carteConfidentialite,
-      carteNotif.carte,
+  const contenus = {
+    infos: () => [el("article", { class: "carte" },
+      el("div", { class: "ligne" },
+        avatarMoi,
+        el("div", {}, el("strong", { text: me.display_name }),
+          el("span", { class: "discret", text: state.user.email + (me.role === "owner" ? " · propriétaire" : "") }))),
+      zonePhoto,
+      form)],
+    confidentialite: () => [carteConfidentialite],
+    notifications: () => [carteNotif.carte],
+    securite: () => [
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),
         el("p", { class: "discret", text:
@@ -90,10 +96,27 @@ function rendre() {
           el("li", { text: "Les accès sont contrôlés par la base de données : une session non autorisée ne reçoit aucune donnée." })),
         el("div", { class: "note-securite", text:
           "Chiffrement de bout en bout : NON activé. Les messages sont protégés pendant le transport (HTTPS) et réservés aux deux comptes, " +
-          "mais le service d'hébergement technique peut techniquement les lire." })),
-      el("article", { class: "carte" },
-        el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => { await retirerAvantDeconnexion(); sb.auth.signOut({ scope: "local" }); } }),
-        el("p", { class: "discret", text: `OnlyUs v${VERSION}` }))));
+          "mais le service d'hébergement technique peut techniquement les lire." }))],
+  };
+
+  if (sous) {
+    racine.replaceChildren(
+      el("header", { class: "sous-entete" },
+        el("button", { type: "button", class: "btn-retour", "aria-label": "Retour au profil", text: "←", onclick: () => retour("#/profil") }),
+        el("h1", { text: ENTREES.find(([id]) => id === sous)[1] })),
+      el("div", { class: "page" }, ...contenus[sous]()));
+    return;
+  }
+  const pastille = creerAvatar(me, "moyen");
+  appliquerAvatar(pastille, me);
+  racine.replaceChildren(
+    el("div", { class: "page" },
+      el("article", { class: "carte ligne" }, pastille,
+        el("div", {}, el("strong", { text: me.display_name }), el("span", { class: "discret", text: state.user.email }))),
+      el("nav", { class: "carte entrees", "aria-label": "Réglages du profil" }, ...ENTREES.map(([id, titre, detail]) =>
+        el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" })))),
+      el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => { await retirerAvantDeconnexion(); sb.auth.signOut({ scope: "local" }); } }),
+      el("p", { class: "discret version", text: `OnlyUs v${VERSION}` })));
 }
 
 // ---------- Photo de profil ----------

@@ -3,6 +3,7 @@
 import { creerSelecteur } from "./emoji.js";
 import { creerPieces } from "./pieces.js";
 import * as stickers from "./stickers.js";
+import { retour, conversationOuverte, CONVERSATION } from "./navigation.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour } from "./ui.js";
@@ -202,10 +203,26 @@ export function init(racine) {
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
     epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
+  // V0.15 : présentation compacte / développée.
+  const fleche = el("button", { type: "button", class: "btn-retour chat-retour", "aria-label": "Fermer la conversation", text: "←", onclick: () => retour("#/discussion") });
+  const troisPoints = el("button", { type: "button", class: "btn-points", "aria-label": "Plus d'options (bientôt)", "aria-disabled": "true", text: "⋮" });
+  ui.form.append(troisPoints);
+  const voile = el("button", { type: "button", class: "chat-voile", "aria-label": "Ouvrir la conversation", onclick: () => { location.hash = CONVERSATION; } });
+  const puis = (faire) => () => {   // ouvre la conversation puis lance la fonction existante
+    window.addEventListener("hashchange", () => setTimeout(faire), { once: true });
+    location.hash = CONVERSATION;
+  };
+  const action = (nom, icone, faire) => el("button", { type: "button", onclick: puis(faire) }, el("span", { "aria-hidden": "true", text: icone }), el("small", { text: nom }));
+  const actionsHaut = el("div", { class: "chat-actions" },
+    action("Photos", "🖼️", () => ui.pieces.boutonGalerie.click()),
+    action("Épinglés", "📌", () => ouvrirListeEpingles()),
+    action("Stickers", "💟", () => { ui.emojis.bouton.click(); ui.emojis.panneau.querySelector('[title="Autocollants"]')?.click(); }));
   racine.append(
-    el("div", { class: "chat" },
+    actionsHaut,
+    ui.chat = el("div", { class: "chat compact" },
+      voile,
       ui.barre.element,
-      ui.entete = el("div", { class: "chat-entete" }, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
+      ui.entete = el("div", { class: "chat-entete" }, fleche, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
       ui.epingles, ui.fil, ui.pieces.zone, ui.form, ui.emojis.panneau, ui.pieces.panneau)
   );
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
@@ -226,7 +243,12 @@ export function init(racine) {
     majSelection();
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && choisis.size && !menu.feuilleOuverte()) quitterSelection(); });
-  window.addEventListener("hashchange", () => quitterSelection());
+  window.addEventListener("hashchange", () => { quitterSelection(); menu.fermerFeuille(); if (!conversationOuverte()) ui.saisie.blur(); });
+  // En compact ou pendant l'animation, les derniers messages restent visibles.
+  let colle = true;   // le dernier message reste visible à l'ouverture du clavier si on était déjà en bas
+  ui.fil.addEventListener("scroll", () => { colle = ui.fil.scrollHeight - ui.fil.scrollTop - ui.fil.clientHeight < 40; }, { passive: true });
+  const enBas = new ResizeObserver(() => { if (colle || ui.chat.matches(".compact, .anime")) ui.fil.scrollTop = ui.fil.scrollHeight; });
+  enBas.observe(ui.fil); enBas.observe(ui.liste);
 
   const ajuster = () => {
     ui.saisie.style.height = "auto";
@@ -500,7 +522,7 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
 }
 
 // ---------- Lecture : « Lu » seulement si la discussion est ouverte, l'écran visible et le message affiché ----------
-const discussionOuverte = () => Boolean(ui.fil) && !ui.fil.closest(".vue").hidden && document.visibilityState === "visible";
+const discussionOuverte = () => conversationOuverte() && Boolean(ui.fil) && !ui.fil.closest(".vue").hidden && document.visibilityState === "visible";
 
 // Dernier message de l'AUTRE dont le bas est réellement visible dans la zone de discussion.
 function dernierEntrantVisible() {
@@ -619,7 +641,14 @@ export function reglageChange(actif) {
   else { chargerLectures(); verifierLecture(); }
 }
 
-export function show() {
+let finAnimation = 0;
+export function show(ecran = "") {
+  const compact = ecran !== "conversation";
+  clearTimeout(finAnimation);
+  ui.chat.classList.add("anime"); ui.chat.parentElement.classList.add("anime");
+  ui.chat.classList.toggle("compact", compact);
+  ui.chat.parentElement.classList.toggle("compacte", compact);
+  finAnimation = setTimeout(() => { ui.chat.classList.remove("anime"); ui.chat.parentElement.classList.remove("anime"); verifierLecture(); }, 320);
   rendre();
   // La photo de l'autre a pu changer depuis la dernière visite (les profils ne sont pas diffusés en temps réel).
   chargerProfils().then(majEntete).catch(() => { /* on garde l'affichage actuel */ });

@@ -53,7 +53,7 @@ function rendre() {
     el("p", { class: "etiquette", text: "Dernier message" }),
     contenuDernier,
     el("div", { class: "actions" },
-      el("a", { class: "btn btn-principal", href: "#/discussion", text: "Ouvrir la discussion" })));
+      el("a", { class: "btn btn-principal", href: "#/discussion/conversation", text: "Ouvrir la discussion" })));
 
   racine.replaceChildren(
     el("div", { class: "page" },

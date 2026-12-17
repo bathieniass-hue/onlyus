@@ -1,6 +1,7 @@
 // Point d'entrée : session -> appareil -> code e-mail -> approbation -> application.
 // L'ACCÈS aux données est décidé par la base (RLS). Ces écrans ne servent qu'à guider :
 // contourner le frontend ne donne accès à rien.
+import { conversationOuverte, CONVERSATION } from "./navigation.js";
 import { sb, configOk, cleRefusee, sessionEnregistree } from "./supabase.js";
 import { $, afficherEcran, toast, traduireErreur } from "./ui.js";
 import { state, reinitialiser } from "./state.js";
@@ -76,14 +77,14 @@ function demarrer() {
   $("#btn-erreur-quitter").addEventListener("click", deconnecter);
   window.addEventListener("hashchange", route);
   chat.onIncoming((msg) => {
-    if (vueCourante !== "discussion") $("#pastille-chat").hidden = false;
-    notif.messageEntrant(msg, vueCourante === "discussion");
+    if (!conversationOuverte()) $("#pastille-chat").hidden = false;
+    notif.messageEntrant(msg, conversationOuverte());
   });
-  notif.ecouterOuverture(() => { location.hash = "#/discussion"; });
+  notif.ecouterOuverture(() => { location.hash = CONVERSATION; });
   notif.initVisibilite();
   // V0.4.1 : présence côté serveur (pas de notification système pour ce qu'on voit déjà à l'écran)
   presence.configurer({
-    vue: () => (entre === null ? null : vueCourante === "discussion" ? "discussion" : "app"),
+    vue: () => (entre === null ? null : conversationOuverte() ? "discussion" : "app"),
     connecte: chat.tempsReelConnecte,
   });
   chat.onConnexion(() => presence.evaluer());
@@ -261,16 +262,17 @@ function arreterApp() {
 
 function route() {
   if (entre === null) return;
-  const nom = location.hash.replace(/^#\/?/, "");
+  const [nom, sous = ""] = location.hash.replace(/^#\/?/, "").split("/");
   vueCourante = VUES[nom] ? nom : "accueil";
+  document.body.classList.toggle("sans-nav", vueCourante === nom && sous !== "");   // écrans secondaires : pas de barre du bas
   for (const n of Object.keys(VUES)) $(`#vue-${n}`).hidden = n !== vueCourante;
   document.querySelectorAll("#nav a").forEach((a) => {
     const actif = a.dataset.vue === vueCourante;
     a.classList.toggle("actif", actif);
     actif ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   });
-  if (vueCourante === "discussion") $("#pastille-chat").hidden = true;
-  VUES[vueCourante].show();
+  if (conversationOuverte()) $("#pastille-chat").hidden = true;
+  VUES[vueCourante].show(sous);
   presence.evaluer();
   photoNotif();
 }

@@ -7,7 +7,7 @@ import * as stickers from "./stickers.js";
 import { retour, conversationOuverte, CONVERSATION } from "./navigation.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
-import { el, toast, traduireErreur, heure, jour } from "./ui.js";
+import { el, toast, traduireErreur, heure, jour, boutonRetour } from "./ui.js";
 import { appliquerAvatar } from "./avatar.js";
 import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
@@ -205,9 +205,8 @@ export function init(racine) {
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
     epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
   // V0.15 : présentation compacte / développée.
-  const fleche = el("button", { type: "button", class: "btn-retour chat-retour", "aria-label": "Fermer la conversation", text: "←", onclick: () => retour("#/discussion") });
+  const fleche = boutonRetour("Fermer la conversation", () => retour("#/discussion"), "chat-retour");
   const troisPoints = el("button", { type: "button", class: "btn-points", "aria-label": "Plus d'options (bientôt)", "aria-disabled": "true", text: "⋮" });
-  ui.form.append(troisPoints);
   const voile = el("button", { type: "button", class: "chat-voile", "aria-label": "Ouvrir la conversation", onclick: () => { location.hash = CONVERSATION; } });
   // Trois boutons : chacun ouvre un volet par le bas, sans quitter la page Discussion.
   const action = (nom, trace, faire) => {
@@ -224,7 +223,7 @@ export function init(racine) {
     ui.chat = el("div", { class: "chat compact" },
       voile,
       ui.barre.element,
-      ui.entete = el("div", { class: "chat-entete" }, fleche, ui.avatar, el("div", {}, ui.nom, el("small", {}, ui.point, ui.statut))),
+      ui.entete = el("div", { class: "chat-entete" }, fleche, ui.avatar, el("div", { class: "chat-id" }, ui.nom, el("small", {}, ui.point, ui.statut)), troisPoints),
       ui.epingles, ui.fil, ui.pieces.zone, ui.form, ui.emojis.panneau, ui.pieces.panneau)
   );
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher

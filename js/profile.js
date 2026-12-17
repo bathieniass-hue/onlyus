@@ -4,7 +4,7 @@ import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { chargerProfils } from "./profiles.js";
 import { listerAppareils, approuver, revoquer, estCetAppareil } from "./devices.js";
-import { el, toast, bloquer, traduireErreur, dateCourte, VERSION } from "./ui.js";
+import { el, toast, bloquer, traduireErreur, dateCourte, VERSION, boutonRetour } from "./ui.js";
 import { creerAvatar, appliquerAvatar } from "./avatar.js";
 import { preparerPhoto } from "./avatar-image.js";
 import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
@@ -102,7 +102,7 @@ function rendre() {
   if (sous) {
     racine.replaceChildren(
       el("header", { class: "sous-entete" },
-        el("button", { type: "button", class: "btn-retour", "aria-label": "Retour au profil", text: "←", onclick: () => retour("#/profil") }),
+        boutonRetour("Retour au profil", () => retour("#/profil")),
         el("h1", { text: ENTREES.find(([id]) => id === sous)[1] })),
       el("div", { class: "page" }, ...contenus[sous]()));
     return;

@@ -1,6 +1,12 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.15.2";
+export const VERSION = "0.15.3";
 export const $ = (sel) => document.querySelector(sel);
+// Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
+export function boutonRetour(libelle, surClic, classe = "") {
+  const b = el("button", { type: "button", class: ("btn-retour " + classe).trim(), "aria-label": libelle, onclick: surClic });
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg>';
+  return b;
+}
 
 // Création d'éléments SANS innerHTML : tout texte passe par textContent (anti-XSS).
 export function el(tag, attrs = {}, ...enfants) {

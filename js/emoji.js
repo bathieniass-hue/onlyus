@@ -1,7 +1,7 @@
 // OnlyUs : sélecteur d'emojis façon WhatsApp (V0.10.10). Aucun réseau ; les récents restent sur l'appareil.
 // Le panneau prend la place du clavier, sous la barre de saisie, qui ne bouge pas.
 import { el } from "./ui.js";
-import { apresClavier } from "./viewport.js";
+import { apresFermetureClavier } from "./viewport.js";
 import { couche } from "./navigation.js";
 
 const CLE_RECENTS = "onlyus-emojis-recents";
@@ -206,32 +206,31 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     construire();
     majRecents();
     ouvert = true;
-    panneau.hidden = false;
-    document.body.classList.add("emojis-ouverts");
     majBouton();
     // V0.16.1 : fermeture COMPLÈTE de la saisie : le clavier se masque et le curseur disparaît (plus de champ actif).
     // Les emojis s'insèrent quand même à la place du curseur : le champ retient sa position même sans focus.
+    const clavier = document.activeElement === champ;
     champ.blur();
-    const r = lireRecents().length;
-    aller(r ? "recents" : "visages", false);
+    // V0.16.2 : le panneau n'apparaît qu'une fois le clavier refermé (jamais les deux ensemble).
+    apresFermetureClavier(() => {
+      if (!ouvert) return;   // refermé entre-temps
+      panneau.hidden = false;
+      document.body.classList.add("emojis-ouverts");
+      const r = lireRecents().length;
+      aller(r ? "recents" : "visages", false);
+    }, clavier);
   }
   // clavier : on redonne le clavier (bouton) ; attendre : le champ vient d'être touché, le clavier arrive.
-  // Dans les deux cas le panneau reste affiché jusqu'à l'arrivée du clavier (pas de saut de la barre de saisie).
+  // V0.16.2 : dans tous les cas le panneau disparaît AU MÊME INSTANT (jamais affiché en même temps que le clavier).
   function fermer({ clavier = false, attendre = false } = {}) {
     if (!ouvert) return;
     ouvert = false;
     majBouton();
-    const masquer = () => {
-      if (ouvert) return;   // rouvert entre-temps
-      panneau.hidden = true;
-      document.body.classList.remove("emojis-ouverts");
-    };
-    if (attendre) return apresClavier(masquer);
+    panneau.hidden = true;
+    document.body.classList.remove("emojis-ouverts");
+    if (attendre) return;
     champ.blur();
-    if (clavier) {
-      champ.focus();   // l'appui sur le bouton est un geste : le clavier s'ouvre
-      apresClavier(masquer);   // V0.11 : le panneau reste jusqu'à l'arrivée du clavier (pas de saut de la barre de saisie sur iPhone)
-    } else masquer();
+    if (clavier) champ.focus();   // l'appui sur le bouton est un geste : le clavier s'ouvre
   }
 
   (self.requestIdleCallback ?? ((f) => setTimeout(f, 400)))(() => construire());   // prêt avant le premier appui

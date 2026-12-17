@@ -30,6 +30,21 @@ export function initViewport() {
   document.addEventListener("scroll", () => { if (window.scrollY > 0) planifier(); }, { passive: true });
 }
 
+// V0.16.2 : le clavier et un panneau (emojis, fichiers) ne sont JAMAIS affichés en même temps.
+// Ouverture d'un panneau : `fn` s'exécute quand le clavier est refermé (au plus 200 ms ; tout de suite s'il n'y avait pas de clavier).
+export function apresFermetureClavier(fn, clavierEtaitOuvert) {
+  if (!clavierEtaitOuvert || !vv) return fn();
+  let fait = false;
+  const fin = () => {
+    if (fait) return;
+    fait = true; clearTimeout(minuteur);
+    vv.removeEventListener("resize", fin);
+    fn();
+  };
+  const minuteur = setTimeout(fin, 200);
+  vv.addEventListener("resize", fin);
+}
+
 // Exécute `fn` quand le clavier a fini d'apparaître (ou après 450 ms au plus) : le panneau d'emojis / de pièces jointes
 // reste affiché jusque-là, donc la barre de saisie ne « tombe » pas puis remonte.
 export function apresClavier(fn) {

@@ -4,7 +4,7 @@
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast } from "./ui.js";
-import { apresClavier } from "./viewport.js";
+import { apresFermetureClavier } from "./viewport.js";
 import { couche } from "./navigation.js";
 import { ouvrirSelecteur } from "./selecteur-photos.js";
 
@@ -72,25 +72,26 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
   const panneau = el("div", { class: "emoji-clavier pj-clavier", hidden: true }, el("div", { class: "emoji-poignee", "aria-hidden": "true" }), grille);
   let ouvert = false;
   const ouvrir = () => {
-    ouvert = true; panneau.hidden = false;
-    document.body.classList.add("pieces-ouvertes");
+    ouvert = true;
     bouton.setAttribute("aria-expanded", "true");
-    champ.blur();   // le clavier se masque, le panneau prend sa place
+    const clavier = document.activeElement === champ;
+    champ.blur();   // la saisie se ferme complètement (clavier et curseur)
+    // V0.16.2 : le panneau n'apparaît qu'une fois le clavier refermé (jamais les deux ensemble).
+    apresFermetureClavier(() => {
+      if (!ouvert) return;   // refermé entre-temps
+      panneau.hidden = false;
+      document.body.classList.add("pieces-ouvertes");
+    }, clavier);
   };
   // clavier : on redonne le clavier ; attendre : le champ vient d'être touché, le clavier arrive.
-  // Dans les deux cas le panneau reste affiché jusqu'à l'arrivée du clavier (V0.11 : pas de saut de la barre de saisie sur iPhone).
-  const fermer = ({ clavier = false, attendre = false } = {}) => {
+  // V0.16.2 : dans tous les cas le panneau disparaît AU MÊME INSTANT (jamais affiché en même temps que le clavier).
+  const fermer = ({ clavier = false } = {}) => {
     if (!ouvert) return;
     ouvert = false;
     bouton.setAttribute("aria-expanded", "false");
-    const masquer = () => {
-      if (ouvert) return;   // rouvert entre-temps
-      panneau.hidden = true;
-      document.body.classList.remove("pieces-ouvertes");
-    };
-    if (clavier) { champ.focus(); apresClavier(masquer); }
-    else if (attendre) apresClavier(masquer);
-    else masquer();
+    panneau.hidden = true;
+    document.body.classList.remove("pieces-ouvertes");
+    if (clavier) champ.focus();
   };
   let courant = null;   // un seul fichier à la fois
 

@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.15.1";
+export const VERSION = "0.15.2";
 export const $ = (sel) => document.querySelector(sel);
 
 // Création d'éléments SANS innerHTML : tout texte passe par textContent (anti-XSS).

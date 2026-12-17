@@ -184,7 +184,8 @@ export function init(racine) {
 
   ui.saisie = el("textarea", {
     rows: "1", maxlength: "4000", placeholder: "Message", "aria-label": "Message",
-    enterkeyhint: "send", autocomplete: "off",
+    enterkeyhint: matchMedia("(pointer: coarse)").matches ? "enter" : "send",   // V0.16.1 : sur téléphone, Entrée = saut de ligne -> le clavier affiche « retour », pas « Envoyer »
+    autocomplete: "off",
   });
   ui.bouton = el("button", { class: "envoyer", type: "submit", "aria-label": "Envoyer" });
   ui.bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';

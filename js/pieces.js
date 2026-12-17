@@ -146,7 +146,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
     const b = el("button", { type: "button", class: `btn-emoji btn-photo ${classe}`, "aria-label": nom, title: nom });
     b.innerHTML = icone;
     b.addEventListener("pointerdown", (e) => e.preventDefault());
-    b.addEventListener("click", () => { fermer(); entree.click(); });
+    b.addEventListener("click", () => { champ.blur(); fermer(); entree.click(); });   // V0.16.1 : la saisie se ferme complètement
     return b;
   };
   // V0.12 : « Photos » ouvre l'écran de sélection de l'application (selecteur-photos.js), puis l'aperçu avec légende.

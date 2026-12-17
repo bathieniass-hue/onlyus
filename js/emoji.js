@@ -209,14 +209,15 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     panneau.hidden = false;
     document.body.classList.add("emojis-ouverts");
     majBouton();
-    // « inputmode=none » : le champ garde le focus et le curseur, mais le clavier de l'appareil se masque.
-    champ.inputMode = "none";
+    // V0.16.1 : fermeture COMPLÈTE de la saisie : le clavier se masque et le curseur disparaît (plus de champ actif).
+    // Les emojis s'insèrent quand même à la place du curseur : le champ retient sa position même sans focus.
     champ.blur();
-    champ.focus({ preventScroll: true });
     const r = lireRecents().length;
     aller(r ? "recents" : "visages", false);
   }
-  function fermer({ clavier = false } = {}) {
+  // clavier : on redonne le clavier (bouton) ; attendre : le champ vient d'être touché, le clavier arrive.
+  // Dans les deux cas le panneau reste affiché jusqu'à l'arrivée du clavier (pas de saut de la barre de saisie).
+  function fermer({ clavier = false, attendre = false } = {}) {
     if (!ouvert) return;
     ouvert = false;
     majBouton();
@@ -225,8 +226,8 @@ export function creerSelecteur(champ, { autocollants } = {}) {
       panneau.hidden = true;
       document.body.classList.remove("emojis-ouverts");
     };
+    if (attendre) return apresClavier(masquer);
     champ.blur();
-    champ.inputMode = "text";
     if (clavier) {
       champ.focus();   // l'appui sur le bouton est un geste : le clavier s'ouvre
       apresClavier(masquer);   // V0.11 : le panneau reste jusqu'à l'arrivée du clavier (pas de saut de la barre de saisie sur iPhone)
@@ -238,7 +239,8 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   bouton.addEventListener("click", () => (ouvert ? fermer({ clavier: true }) : ouvrir()));
   bouton.addEventListener("pointerdown", garderFocus);
   panneau.addEventListener("pointerdown", garderFocus);
-  champ.addEventListener("click", () => { if (ouvert) fermer({ clavier: true }); });   // toucher le champ = retour au clavier
+  champ.addEventListener("focus", () => fermer({ attendre: true }));   // toucher le champ = le clavier s'ouvre, le panneau se retire
+  champ.addEventListener("click", () => { if (ouvert) fermer({ clavier: true }); });
   document.addEventListener("pointerdown", (e) => {
     if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer, .stk-fiche, .stk-editeur")) fermer();
   }, true);

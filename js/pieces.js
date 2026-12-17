@@ -5,6 +5,7 @@ import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast } from "./ui.js";
 import { apresClavier } from "./viewport.js";
+import { couche } from "./navigation.js";
 import { ouvrirSelecteur } from "./selecteur-photos.js";
 
 const MAX = 10 * 1024 * 1024;
@@ -213,6 +214,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
   window.addEventListener("hashchange", () => { fermer(); rafraichir(); });
+  couche(() => fermer(), () => ouvert, true);   // V0.16 : Retour referme le panneau
   window.addEventListener("online", rafraichir);
   document.addEventListener("visibilitychange", rafraichir);
   setInterval(rafraichir, 20000);

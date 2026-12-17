@@ -6,6 +6,7 @@
 // Aucune donnée de discussion ici : chat.js décide quoi envoyer, afficher ou supprimer.
 import { sb } from "./supabase.js";
 import { el, toast } from "./ui.js";
+import { couche } from "./navigation.js";
 import * as local from "./local-db.js";
 
 export const BUCKET = "chat-photos";
@@ -207,6 +208,7 @@ export function ouvrirApercu(fichiers) {
     document.addEventListener("keydown", touche, true);
     window.addEventListener("hashchange", annuler);
     document.body.append(racine);
+    couche(annuler, () => !ferme);   // V0.16 : Retour du téléphone
 
     // Préparation une par une : la première s'affiche tout de suite.
     (async () => {
@@ -250,6 +252,7 @@ export function ouvrirAlbum(liste, auteur = "") {
     el("div", { class: "ap-barre" }, retour, el("div", { class: "vis-titre" }, el("strong", { text: auteur }), el("small", { text: `${liste.length} photos` }))), corps);
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); fermerBloc = null; };
   fermerBloc = fermer;
+  couche(fermer, () => racine.isConnected);   // V0.16
   retour.addEventListener("click", fermer);
   window.addEventListener("hashchange", fermer);
   document.body.append(racine);
@@ -277,6 +280,7 @@ export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legen
   };
   const touche = (e) => { if (e.key === "Escape") { e.stopPropagation(); fermer(); } };
   visionneuseOuverte = fermer;
+  couche(fermer, () => racine.isConnected);   // V0.16
   document.addEventListener("keydown", touche, true);
   window.addEventListener("hashchange", fermer);
   btnRetour.addEventListener("click", fermer);

@@ -1,6 +1,7 @@
 // OnlyUs V0.9 : interface des actions sur un message (feuille du bas, confirmation, liste des épingles, appui long).
 // Aucun état de discussion ici : chat.js décide quelles actions existent et ce qu'elles font.
 import { el } from "./ui.js";
+import { couche } from "./navigation.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const ICONES = {
@@ -57,6 +58,7 @@ function feuille({ titre, contenu, onFermer }) {
   document.addEventListener("keydown", touche, true);
   document.body.append(fond);
   ouverte = { fermer };
+  couche(fermer, () => !fermee);   // V0.16 : Retour du téléphone
   requestAnimationFrame(() => { fond.classList.add("visible"); const b = panneau.querySelector("button"); (b || panneau).focus({ preventScroll: true }); });
   return { fermer, panneau };
 }

@@ -1,6 +1,7 @@
 // OnlyUs V0.14 : autocollants (récents, favoris, mes stickers, création). La bibliothèque reste sur CET appareil.
 // Un sticker envoyé est une petite photo (384 px) ; sa forme est notée dans le nom du fichier (« _s » ou « _sc »).
 import { el, toast } from "./ui.js";
+import { couche } from "./navigation.js";
 import { state } from "./state.js";
 
 export const CORPS_STICKER = "Autocollant";
@@ -112,6 +113,7 @@ export async function ouvrirFiche({ blob, forme }, { rangee = false } = {}) {
   tete.addEventListener("touchstart", (e) => { y = e.touches[0].clientY; }, { passive: true });
   tete.addEventListener("touchend", (e) => { if (y !== null && e.changedTouches[0].clientY - y > 60) fermer(); y = null; });
   fermerFiche = fermer;
+  couche(fermer, () => racine.isConnected);   // V0.16
   window.addEventListener("hashchange", fermer);
   document.activeElement?.blur?.();
   document.body.append(racine);
@@ -248,6 +250,7 @@ export async function ouvrirEditeur(fichier, fini) {
     el("div", { class: "stk-entete" }, el("button", { type: "button", text: "✕", "aria-label": "Annuler", onclick: fermer }), el("strong", { text: "Créer un sticker" }), valider),
     el("div", { class: "stk-scene" }, toile), zoom, formes, texte);
   window.addEventListener("hashchange", fermer);
+  couche(fermer, () => racine.isConnected);   // V0.16
   document.activeElement?.blur?.();
   document.body.append(racine);
   dessiner();

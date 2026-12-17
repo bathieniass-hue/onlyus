@@ -2,6 +2,7 @@
 // Le panneau prend la place du clavier, sous la barre de saisie, qui ne bouge pas.
 import { el } from "./ui.js";
 import { apresClavier } from "./viewport.js";
+import { couche } from "./navigation.js";
 
 const CLE_RECENTS = "onlyus-emojis-recents";
 const CLE_HAUTEUR = "onlyus-clavier-hauteur";
@@ -243,5 +244,6 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ouvert) fermer(); });
   window.addEventListener("hashchange", () => fermer());
+  couche(() => fermer(), () => ouvert, true);   // V0.16 : Retour referme le panneau (sans rouvrir le clavier)
   return { bouton, panneau, fermer };
 }

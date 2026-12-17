@@ -4,7 +4,7 @@ import { ouvrirVolet } from "./volet.js";
 import { creerSelecteur } from "./emoji.js";
 import { creerPieces } from "./pieces.js";
 import * as stickers from "./stickers.js";
-import { retour, conversationOuverte, CONVERSATION } from "./navigation.js";
+import { retour, conversationOuverte, CONVERSATION, naviguer, couche } from "./navigation.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
 import { el, toast, traduireErreur, heure, jour, boutonRetour } from "./ui.js";
@@ -204,10 +204,11 @@ export function init(racine) {
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
     epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
+  couche(quitterSelection, () => choisis.size > 0, true);   // V0.16 : Retour quitte la sélection de messages
   // V0.15 : présentation compacte / développée.
   const fleche = boutonRetour("Fermer la conversation", () => retour("#/discussion"), "chat-retour");
   const troisPoints = el("button", { type: "button", class: "btn-points", "aria-label": "Plus d'options (bientôt)", "aria-disabled": "true", text: "⋮" });
-  const voile = el("button", { type: "button", class: "chat-voile", "aria-label": "Ouvrir la conversation", onclick: () => { location.hash = CONVERSATION; } });
+  const voile = el("button", { type: "button", class: "chat-voile", "aria-label": "Ouvrir la conversation", onclick: () => naviguer(CONVERSATION) });
   // Trois boutons : chacun ouvre un volet par le bas, sans quitter la page Discussion.
   const action = (nom, trace, faire) => {
     const bloc = el("span", { class: "bloc", "aria-hidden": "true" });
@@ -1213,7 +1214,7 @@ function oublierPhotoDe(m) {
 const volet_vide = (texte) => el("p", { class: "volet-vide", text: texte });
 function ouvrirPuis(faire) {
   window.addEventListener("hashchange", () => setTimeout(faire), { once: true });
-  location.hash = CONVERSATION;
+  naviguer(CONVERSATION);
 }
 
 function voletPhotos() {

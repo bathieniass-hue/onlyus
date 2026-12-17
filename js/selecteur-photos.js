@@ -6,6 +6,7 @@
 // - les photos déjà échangées dans la discussion, à renvoyer d'un toucher.
 // Résout avec la liste de File choisis (vers l'aperçu avec légende de photos.js), ou null si annulé.
 import { el, toast } from "./ui.js";
+import { couche } from "./navigation.js";
 import * as photos from "./photos.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -247,6 +248,7 @@ export function ouvrirSelecteur({ recentes = () => [] } = {}) {
     window.addEventListener("resize", ajuster);
     document.activeElement?.blur?.();   // le panneau prend la place du clavier
     document.body.append(racine);
+    couche(() => (camera ? camera() : annuler()), () => !ferme);   // V0.16 : Retour ferme d'abord la caméra, puis le sélecteur
     maj();
     poser(false);
   });

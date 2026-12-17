@@ -1,5 +1,6 @@
 // Volet qui monte du bas jusqu'au milieu, s'agrandit en glissant vers le haut, et se ferme.
 import { el } from "./ui.js";
+import { couche } from "./navigation.js";
 
 let fermerCourant = null;
 export const fermerVolet = () => fermerCourant?.();
@@ -60,6 +61,7 @@ export function ouvrirVolet(titre) {
   window.addEventListener("hashchange", fermer);
   document.addEventListener("keydown", echap);
   fermerCourant = fermer;
+  couche(fermer, () => fermerCourant === fermer);   // V0.16 : Retour du téléphone
   document.body.append(voile);
   voile.offsetHeight;   // déclenche l'animation d'entrée
   voile.classList.add("visible");

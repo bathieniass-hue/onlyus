@@ -1,7 +1,7 @@
 // Point d'entrée : session -> appareil -> code e-mail -> approbation -> application.
 // L'ACCÈS aux données est décidé par la base (RLS). Ces écrans ne servent qu'à guider :
 // contourner le frontend ne donne accès à rien.
-import { conversationOuverte, CONVERSATION } from "./navigation.js";
+import { conversationOuverte, CONVERSATION, naviguer, armerRetour } from "./navigation.js";
 import { sb, configOk, cleRefusee, sessionEnregistree } from "./supabase.js";
 import { $, afficherEcran, toast, traduireErreur } from "./ui.js";
 import { state, reinitialiser } from "./state.js";
@@ -80,7 +80,7 @@ function demarrer() {
     if (!conversationOuverte()) $("#pastille-chat").hidden = false;
     notif.messageEntrant(msg, conversationOuverte());
   });
-  notif.ecouterOuverture(() => { location.hash = CONVERSATION; });
+  notif.ecouterOuverture(() => { naviguer(CONVERSATION); });
   notif.initVisibilite();
   // V0.4.1 : présence côté serveur (pas de notification système pour ce qu'on voit déjà à l'écran)
   presence.configurer({
@@ -262,6 +262,7 @@ function arreterApp() {
 
 function route() {
   if (entre === null) return;
+  armerRetour();   // V0.16 : bouton Retour du téléphone (voir navigation.js)
   const [nom, sous = ""] = location.hash.replace(/^#\/?/, "").split("/");
   vueCourante = VUES[nom] ? nom : "accueil";
   document.body.classList.toggle("sans-nav", vueCourante === nom && sous !== "");   // écrans secondaires : pas de barre du bas

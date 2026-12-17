@@ -584,15 +584,15 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .version { text-align: center; margin-top: 16px; }
 /* V0.15 : discussion compacte / développée */
 #vue-discussion:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
-.chat-actions { flex: none; display: flex; justify-content: center; gap: 28px; max-height: 0; opacity: 0; overflow: hidden; visibility: hidden; }
-.compacte .chat-actions { max-height: 130px; opacity: 1; visibility: visible; padding: 10px 0; }
-.chat-actions button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 76px; padding: 0; border: 0; background: none; color: var(--c900); font: inherit; cursor: pointer; }
-.chat-actions .bloc { width: 62px; height: 62px; display: grid; place-items: center; border-radius: 20px; background: #fff; border: 1px solid var(--bordure); box-shadow: 0 3px 0 var(--c200), 0 8px 18px rgba(3, 105, 161, .18); transition: transform .1s, box-shadow .1s; }
-.chat-actions svg { width: 28px; height: 28px; fill: none; stroke: var(--c700); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.chat-actions button:active .bloc { transform: translateY(3px); box-shadow: 0 0 0 var(--c200), 0 3px 8px rgba(3, 105, 161, .18); }
-.chat-actions small { font-weight: 600; }
+.chat-actions { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: calc(100% - 24px); margin: 0 auto; max-height: 0; opacity: 0; overflow: hidden; visibility: hidden; }
+.compacte .chat-actions { max-height: 130px; opacity: 1; visibility: visible; padding: 12px 0; }
+.chat-actions button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 96px; padding: 8px 4px; border: 1px solid var(--bordure); border-radius: 20px; background: #fff; color: var(--c900); font: inherit; cursor: pointer; box-shadow: 0 3px 0 var(--c200), 0 6px 14px rgba(3, 105, 161, .16); transition: transform .1s, box-shadow .1s; }
+.chat-actions button:active { transform: translateY(3px); box-shadow: 0 0 0 var(--c200), 0 3px 8px rgba(3, 105, 161, .16); }
+.chat-actions .bloc { display: grid; place-items: center; }
+.chat-actions svg { width: 34px; height: 34px; fill: none; stroke: var(--c700); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.chat-actions small { font-size: .95rem; font-weight: 600; }
 .chat { position: relative; width: 100%; flex: 0 1 100%; min-height: 0; }
-.chat.compact { flex-basis: 68%; min-height: min(300px, 100%); width: calc(100% - 24px); margin: auto auto 14px; border: 1px solid var(--bordure); border-radius: 24px; overflow: hidden; background: #fff; box-shadow: var(--ombre); }
+.chat.compact { flex-basis: 68%; min-height: min(300px, 100%); width: calc(100% - 24px); margin: 0 auto auto; border: 1px solid var(--bordure); border-radius: 24px; overflow: hidden; background: #fff; box-shadow: var(--ombre); }
 .chat.anime { transition: flex-basis .28s ease, width .28s ease, margin .28s ease, border-radius .28s ease; }
 .anime .chat-actions { transition: max-height .28s ease, opacity .2s ease, padding .28s ease; }
 .chat.compact .chat-fil { overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 30%); mask-image: linear-gradient(transparent, #000 30%); }

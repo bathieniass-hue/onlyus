@@ -102,7 +102,7 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--c500); ou
 .nav a.actif { color: var(--c600); }
 .nav a.actif svg { fill: var(--c100); }
 .pastille { position: absolute; top: 6px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; }
-body.clavier .nav, body.emojis-ouverts .nav, body.pieces-ouvertes .nav { display: none; }
+body.clavier .nav, body.emojis-ouverts .nav, body.pieces-ouvertes .nav, body.saisie-fige .nav { display: none; }
 
 /* --- Avatars --- */
 .avatar {
@@ -627,3 +627,6 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .volet-ligne small, .volet-vide { color: var(--gris); }
 .volet-vide { text-align: center; margin: 24px 12px; }
 @media (prefers-reduced-motion: reduce) { .volet, .volet-feuille { transition: none; } }
+
+/* V0.16.3 : le panneau garde sa place (et donc la barre de saisie la sienne) mais n'affiche rien, le temps que le clavier arrive */
+.emoji-clavier.reserve { visibility: hidden; animation: none; }

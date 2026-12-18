@@ -16,6 +16,7 @@ import * as reglages from "./reglages.js";
 import * as menu from "./message-menu.js";
 import { creerBarre, activerGlissement } from "./selection.js";
 import * as photos from "./photos.js";
+import { duo } from "./mascottes.js";
 
 const choisis = new Set();   // V0.10 : ids des messages sélectionnés (mémoire seulement)
 let avalerClic = false;      // le « clic » qui suit un appui long ne doit pas désélectionner
@@ -179,7 +180,7 @@ export function init(racine) {
   ui.statut = el("span", { text: "Connexion…" });
   ui.plus = el("button", { class: "lien plus", type: "button", text: "Messages précédents", onclick: chargerAnciens });
   ui.liste = el("ul", { class: "msgs" });
-  ui.vide = el("p", { class: "vide", text: "Pas encore de message. Dites bonjour 👋" });
+  ui.vide = el("div", { class: "vide" }, duo({ petit: true }), el("p", { text: "Pas encore de message. Dites bonjour 👋" }));
   ui.fil = el("div", { class: "chat-fil", role: "log", "aria-live": "polite" }, ui.plus, ui.liste, ui.vide);
 
   ui.saisie = el("textarea", {

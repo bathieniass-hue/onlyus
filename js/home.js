@@ -4,6 +4,7 @@ import { chargerProfils } from "./profiles.js";
 import { dernierMessage, onChange } from "./chat.js";
 import { el, dateCourte } from "./ui.js";
 import { creerAvatar } from "./avatar.js";
+import { duo } from "./mascottes.js";
 
 let racine;
 
@@ -57,7 +58,8 @@ function rendre() {
 
   racine.replaceChildren(
     el("div", { class: "page" },
-      el("div", {}, el("p", { class: "salut", text: salutation() }),
+      el("div", { class: "accueil-tete" }, duo({ salue: true }),
+        el("p", { class: "salut", text: salutation() }),
         el("h2", { class: "grand", text: state.me.display_name })),
       carteMoitie, carteMessage));
 }

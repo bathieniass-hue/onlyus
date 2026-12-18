@@ -193,6 +193,7 @@ export function ouvrirApercu(fichiers) {
       }));
     }
 
+    epurerAuToucher(scene, racine, () => legende.blur());
     legende.addEventListener("input", () => { if (liste[courant]) liste[courant].legende = legende.value; });
     legende.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyer(); } });
     btnEnvoyer.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -258,7 +259,16 @@ export function ouvrirAlbum(liste, auteur = "") {
   document.body.append(racine);
 }
 
-export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legende = "", onSupprimer = null }) {
+// Un toucher sur la photo masque / réaffiche les commandes (barre du haut, saisie du bas).
+function epurerAuToucher(zone, racine, auMasquage) {
+  zone.addEventListener("click", (e) => {
+    if (e.target.closest("button, input, a")) return;
+    const masque = racine.classList.toggle("epure");
+    if (masque && auMasquage) auMasquage();
+  });
+}
+
+export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legende = "", onSupprimer = null, onRepondre = null }) {
   fermerVisionneuse();
   const image = el("img", { class: "vis-image", alt: "Photo" });
   const attente = el("div", { class: "ap-chargement" }, el("div", { class: "spinner", "aria-hidden": "true" }));
@@ -271,6 +281,27 @@ export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legen
       btnPartager, btnSupprimer),
     el("div", { class: "ap-scene" }, image, attente),
     legende ? el("p", { class: "vis-legende", text: legende }) : null);
+  epurerAuToucher(racine.querySelector(".ap-scene"), racine, () => champReponse?.blur());
+
+  // Saisie pour répondre à la photo (V0.16.6)
+  let champReponse = null;
+  if (onRepondre) {
+    champReponse = el("input", { type: "text", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
+      enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
+    const bouton = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
+    const envoyerReponse = () => {
+      const texte = champReponse.value.trim();
+      if (!texte) return;
+      champReponse.blur();
+      fermer();
+      onRepondre(texte);
+    };
+    champReponse.addEventListener("input", () => { bouton.disabled = !champReponse.value.trim(); });
+    champReponse.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyerReponse(); } });
+    bouton.addEventListener("pointerdown", (e) => e.preventDefault());
+    bouton.addEventListener("click", envoyerReponse);
+    racine.append(el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, champReponse, bouton)));
+  }
 
   const fermer = () => {
     document.removeEventListener("keydown", touche, true);

@@ -450,7 +450,9 @@ function ouvrirBloc(groupe) {
 
 function ouvrirPhoto(m) {
   photos.ouvrirVisionneuse({ chemin: m.media.path, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`,
-    legende: legendeDe(m), onSupprimer: () => { photos.fermerAlbum(); selectionner(m.id); supprimerSelection(); } });
+    legende: legendeDe(m), onSupprimer: () => { photos.fermerAlbum(); selectionner(m.id); supprimerSelection(); },
+    // V0.16.6 : réponse directe depuis la photo (seulement si le message est bien envoyé et non supprimé)
+    onRepondre: m.statut === "ok" && !m.supprime ? (texte) => { photos.fermerAlbum(); demarrerReponse(m.id); envoyer(texte); } : null });
 }
 
 function elementMessage(premier, groupe = [premier]) {
@@ -1036,6 +1038,7 @@ function elementsEpingles() {
 }
 function majBandeauEpingles() {
   if (!ui.epingles) return;
+  ui.epingles.hidden = true; return;   // V0.16.6 : le bandeau des messages épinglés n'est plus affiché dans la discussion (la liste reste dans le menu « Épinglés »)
   const l = elementsEpingles();
   ui.epingles.hidden = l.length === 0;
   if (!l.length) return;

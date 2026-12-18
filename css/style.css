@@ -85,6 +85,7 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--c500); ou
   padding: 12px 16px; border-radius: 12px; font-size: .95rem; box-shadow: var(--ombre);
   background: var(--c100); color: var(--c900); border: 1px solid var(--c200);
 }
+.toast.bas { top: auto; bottom: calc(env(safe-area-inset-bottom) + 92px); text-align: center; background: rgba(12, 42, 67, .92); color: #fff; border-color: transparent; border-radius: 999px; width: auto; max-width: calc(100% - 32px); }
 .toast.erreur { background: #fee2e2; color: var(--erreur); border-color: #fecaca; }
 .toast.succes { background: #dcfce7; color: var(--succes); border-color: #bbf7d0; }
 .bandeau { flex: none; background: #fef3c7; color: var(--avert); text-align: center; padding: 8px 12px; font-size: .9rem; }

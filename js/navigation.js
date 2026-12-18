@@ -5,7 +5,8 @@
 //   2. le clavier est ouvert (champ actif)   -> on le ferme ;
 //   3. sinon on remonte d'un niveau, toujours le même :
 //        conversation -> discussion -> Accueil      sous-page du profil -> profil -> Accueil
-//   4. sur l'Accueil, sans rien d'ouvert         -> on quitte l'application.
+//   4. sur l'Accueil, sans rien d'ouvert         -> 1er Retour : bandeau « Touchez deux fois pour quitter » ;
+//                                                   2e Retour dans les 2 secondes : on quitte l'application.
 //
 // Fonctionnement : l'historique du navigateur ne sert que de « garde ». Il contient toujours exactement deux entrées
 // [GARDE, VIVANTE]. Tout changement d'écran REMPLACE l'entrée vivante (jamais d'empilement : Retour ne dépend donc
@@ -17,7 +18,11 @@
 //   - la garde est posée au PREMIER TOUCHER (pas au chargement de la page) ;
 //   - après un Retour, on ne recrée plus d'entrée (pushState sans toucher = entrée « ignorable ») : on REVIENT sur
 //     l'entrée vivante qui existe déjà (history.forward). Plus aucune entrée n'est créée en dehors d'un toucher.
+import { toast } from "./ui.js";
+
 const ACCUEIL = "#/accueil";
+const DELAI_QUITTER = 2000;   // V0.16.5 : deux Retour de suite, dans ce délai (ms), pour quitter depuis l'Accueil
+let dernierRetourAccueil = 0;
 export const CONVERSATION = "#/discussion/conversation";
 export const conversationOuverte = () => location.hash === CONVERSATION;
 
@@ -34,6 +39,7 @@ export function parentDe(h) {
 export function naviguer(h) {
   if (restauration) { restauration.suite = () => naviguer(h); return; }   // retour sur l'entrée vivante en cours : on attend
   if (normal(location.hash) === normal(h)) return;
+  dernierRetourAccueil = 0;
   courant = normal(h);
   location.replace(h);
   if (armee) history.replaceState({ vivante: 1 }, "");   // location.replace efface le marqueur de l'entrée : on le remet (rechargement de la page)
@@ -153,9 +159,18 @@ window.addEventListener("popstate", (e) => {
   const parent = parentDe(courant);
   if (parent) { revenir(() => naviguer(parent)); return; }
 
-  armee = false;      // Accueil, rien d'ouvert : on quitte (ferme l'application installée)
-  ignorer = 0;
-  history.back();
+  // Accueil, rien d'ouvert : un premier Retour affiche un bandeau, un second dans les 2 secondes quitte l'application.
+  const maintenant = Date.now();
+  if (maintenant - dernierRetourAccueil < DELAI_QUITTER) {
+    dernierRetourAccueil = 0;
+    armee = false;
+    ignorer = 0;
+    history.back();
+    return;
+  }
+  dernierRetourAccueil = maintenant;
+  toast("Touchez deux fois pour quitter", "info bas", 1800);
+  revenir();
 });
 
 // ---------- Clavier ----------

@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.16.4";
+export const VERSION = "0.16.5";
 export const $ = (sel) => document.querySelector(sel);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
 export function boutonRetour(libelle, surClic, classe = "") {
@@ -30,13 +30,13 @@ export function afficherEcran(nom) {
 }
 
 let minuteur;
-export function toast(texte, type = "info") {
+export function toast(texte, type = "info", duree = 5000) {
   const t = $("#toast");
   t.textContent = texte;
   t.className = `toast ${type}`;
   t.hidden = false;
   clearTimeout(minuteur);
-  minuteur = setTimeout(() => (t.hidden = true), 5000);
+  minuteur = setTimeout(() => (t.hidden = true), duree);
 }
 
 export function bloquer(form, etat) {

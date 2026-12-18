@@ -12,6 +12,7 @@ import { lireReglage } from "./receipts.js";
 import * as reglages from "./reglages.js";
 import * as chat from "./chat.js";
 import { retour } from "./navigation.js";
+import { confirmer } from "./message-menu.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
@@ -115,7 +116,11 @@ function rendre() {
         el("div", {}, el("strong", { text: me.display_name }), el("span", { class: "discret", text: state.user.email }))),
       el("nav", { class: "carte entrees", "aria-label": "Réglages du profil" }, ...ENTREES.map(([id, titre, detail]) =>
         el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" })))),
-      el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => { await retirerAvantDeconnexion(); sb.auth.signOut({ scope: "local" }); } }),
+      el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => {
+        const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour retrouver la discussion sur cet appareil.", bouton: "Déconnecter" });
+        if (!oui) return;
+        await retirerAvantDeconnexion(); sb.auth.signOut({ scope: "local" });
+      } }),
       el("p", { class: "discret version", text: `OnlyUs v${VERSION}` })));
 }
 

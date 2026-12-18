@@ -20,6 +20,7 @@ import * as notif from "./notifications.js";
 import * as presence from "./presence.js";
 import { actualiserPhotoNotif, effacerPhotoNotif } from "./notif-photo.js";
 import { initViewport } from "./viewport.js";
+import { confirmer } from "./message-menu.js";
 
 initViewport();   // V0.11 : mise en page suivant la zone réellement visible (clavier iPhone)
 initPWA();
@@ -48,6 +49,11 @@ const deconnecter = async () => {
   await notif.retirerAvantDeconnexion();     // retire la présence puis l'abonnement Push de CET appareil
   return sb.auth.signOut({ scope: "local" });
 };
+// V0.16.5 : les boutons « Se déconnecter » demandent d'abord confirmation (Déconnecter / Annuler).
+const deconnecterConfirme = async () => {
+  const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour utiliser OnlyUs sur cet appareil.", bouton: "Déconnecter" });
+  if (oui) await deconnecter();
+};
 const photoNotif = () => { if (entre !== null) actualiserPhotoNotif(notif.modeCourant(), state.partner); };
 
 if (cleRefusee) {
@@ -68,13 +74,13 @@ function demarrer() {
   });
   verification.init({
     relancerEntree: () => state.user && entrer(state.user, true),
-    deconnecter,
+    deconnecter: deconnecterConfirme,
   });
   $("#btn-erreur-reessayer").addEventListener("click", async () => {
     const { data } = await sb.auth.getSession();
     data.session ? entrer(data.session.user, true) : afficherEcran("auth");
   });
-  $("#btn-erreur-quitter").addEventListener("click", deconnecter);
+  $("#btn-erreur-quitter").addEventListener("click", deconnecterConfirme);
   window.addEventListener("hashchange", route);
   chat.onIncoming((msg) => {
     if (!conversationOuverte()) $("#pastille-chat").hidden = false;

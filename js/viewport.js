@@ -24,6 +24,7 @@ function appliquer() {
 const planifier = () => { if (vv) plein = Math.max(plein, vv.height); if (!image) image = requestAnimationFrame(appliquer); };
 
 export function initViewport() {
+  document.addEventListener("gesturestart", (e) => e.preventDefault());   // iOS ignore user-scalable=no : on bloque le pincement ici
   appliquer();
   if (vv) { vv.addEventListener("resize", planifier); vv.addEventListener("scroll", planifier); }
   window.addEventListener("resize", planifier);

@@ -2,7 +2,8 @@
 // - préparation : la photo est redimensionnée (1600 px) et recompressée en JPEG avant l'envoi ;
 // - aperçu plein écran avant l'envoi (légende, plusieurs photos) ;
 // - affichage : le bucket « chat-photos » est PRIVÉ ; la photo est téléchargée avec la session, gardée sur l'appareil ;
-// - visionneuse plein écran (enregistrer / partager, supprimer).
+// - visionneuse plein écran UNIQUE pour toute l'application (V0.16.9) : liste de photos, balayage gauche/droite pour
+//   changer de photo, haut/bas pour fermer, répondre, renvoyer, partager, supprimer.
 // Aucune donnée de discussion ici : chat.js décide quoi envoyer, afficher ou supprimer.
 import { sb } from "./supabase.js";
 import { el, toast } from "./ui.js";
@@ -23,6 +24,7 @@ const TRACES = {
   envoyer: "M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z",
   supprimer: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
   partager: "M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5",
+  renvoyer: "M15 4l6 6-6 6M21 10H9a6 6 0 0 0-6 6v4",
 };
 function icone(nom, taille = 24, plein = false) {
   const s = document.createElementNS(SVG, "svg");
@@ -268,39 +270,60 @@ function epurerAuToucher(zone, racine, auMasquage) {
   });
 }
 
-export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legende = "", onSupprimer = null, onRepondre = null }) {
+/**
+ * Visionneuse plein écran unique. Chaque appelant fournit la LISTE des photos et celle à ouvrir :
+ *   liste : [{ chemin, auteur, quand, legende, onSupprimer?, onRepondre?(texte), onRenvoyer? }]  index : position de départ.
+ * (Ancien appel avec un seul « chemin » toujours accepté.) Une action (répondre, renvoyer, supprimer) ferme la visionneuse
+ * puis appelle la fonction de la photo affichée.
+ */
+export async function ouvrirVisionneuse(opts) {
+  const liste = opts.liste || [{ chemin: opts.chemin, auteur: opts.auteur || "", quand: opts.quand || "", legende: opts.legende || "",
+    onSupprimer: opts.onSupprimer || null, onRepondre: opts.onRepondre || null, onRenvoyer: opts.onRenvoyer || null }];
+  if (!liste.length) return;
+  let i = Math.min(Math.max(opts.index || 0, 0), liste.length - 1);
   fermerVisionneuse();
-  const image = el("img", { class: "vis-image", alt: "Photo" });
-  const attente = el("div", { class: "ap-chargement" }, el("div", { class: "spinner", "aria-hidden": "true" }));
-  const btnRetour = el("button", { type: "button", class: "ap-bouton", "aria-label": "Fermer" }, icone("retour", 26));
-  const btnPartager = el("button", { type: "button", class: "ap-bouton", "aria-label": "Enregistrer ou partager" }, icone("partager", 24));
-  const btnSupprimer = onSupprimer ? el("button", { type: "button", class: "ap-bouton", "aria-label": "Supprimer" }, icone("supprimer", 24)) : null;
-  const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
-    el("div", { class: "ap-barre" }, btnRetour,
-      el("div", { class: "vis-titre" }, el("strong", { text: auteur }), el("small", { text: quand })),
-      btnPartager, btnSupprimer),
-    el("div", { class: "ap-scene" }, image, attente),
-    legende ? el("p", { class: "vis-legende", text: legende }) : null);
-  epurerAuToucher(racine.querySelector(".ap-scene"), racine, () => champReponse?.blur());
 
-  // Saisie pour répondre à la photo (V0.16.6)
-  let champReponse = null;
-  if (onRepondre) {
-    champReponse = el("input", { type: "text", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
-      enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
-    const bouton = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
-    const envoyerReponse = () => {
-      const texte = champReponse.value.trim();
-      if (!texte) return;
-      champReponse.blur();
-      fermer();
-      onRepondre(texte);
+  const image = el("img", { class: "vis-image", alt: "Photo", draggable: "false" });
+  const attente = el("div", { class: "ap-chargement" });
+  const auteurTxt = el("strong"), quandTxt = el("small");
+  const btnRetour = el("button", { type: "button", class: "ap-bouton", "aria-label": "Fermer" }, icone("retour", 26));
+  const btnRenvoyer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Renvoyer cette photo" }, icone("renvoyer", 24));
+  const btnPartager = el("button", { type: "button", class: "ap-bouton", "aria-label": "Enregistrer ou partager" }, icone("partager", 24));
+  const btnSupprimer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Supprimer" }, icone("supprimer", 24));
+  const scene = el("div", { class: "ap-scene" }, image, attente);
+  const legendeEl = el("p", { class: "vis-legende" });
+  const champ = el("input", { type: "text", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
+    enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
+  const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
+  const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, champ, btnEnvoyer));
+  const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
+    el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnRenvoyer, btnPartager, btnSupprimer),
+    scene, legendeEl, pied);
+
+  let fichier = null, jeton = 0, enAnimation = false;
+  const attendre = () => attente.replaceChildren(el("div", { class: "spinner", "aria-hidden": "true" }));
+
+  function afficher() {
+    const it = liste[i], mien = ++jeton;
+    auteurTxt.textContent = it.auteur || "";
+    quandTxt.textContent = [it.quand, liste.length > 1 ? `${i + 1} / ${liste.length}` : ""].filter(Boolean).join(" · ");
+    legendeEl.textContent = it.legende || ""; legendeEl.hidden = !it.legende;
+    btnRenvoyer.hidden = !it.onRenvoyer;
+    btnSupprimer.hidden = !it.onSupprimer;
+    pied.hidden = !it.onRepondre;
+    champ.value = ""; btnEnvoyer.disabled = true;
+    const poser = (url) => {
+      if (mien !== jeton) return;
+      if (!url) { attente.hidden = false; attente.replaceChildren(el("p", { text: "Photo indisponible pour le moment." })); image.removeAttribute("src"); return; }
+      image.src = url; attente.hidden = true;
     };
-    champReponse.addEventListener("input", () => { bouton.disabled = !champReponse.value.trim(); });
-    champReponse.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyerReponse(); } });
-    bouton.addEventListener("pointerdown", (e) => e.preventDefault());
-    bouton.addEventListener("click", envoyerReponse);
-    racine.append(el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, champReponse, bouton)));
+    const connue = urlConnue(it.chemin);
+    if (connue) poser(connue);
+    else { image.removeAttribute("src"); attente.hidden = false; attendre(); Promise.resolve(urlPhoto(it.chemin)).then(poser).catch(() => poser(null)); }
+    // Le partage exige un geste direct : le fichier est préparé d'avance. Les photos voisines sont chargées d'avance aussi.
+    fichier = null;
+    blobPhoto(it.chemin).then((b) => { if (b && mien === jeton) fichier = new File([b], `onlyus-${Date.now()}.jpg`, { type: "image/jpeg" }); }).catch(() => {});
+    for (const k of [i - 1, i + 1]) if (liste[k]) Promise.resolve(urlPhoto(liste[k].chemin)).catch(() => {});
   }
 
   const fermer = () => {
@@ -309,25 +332,97 @@ export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legen
     racine.remove();
     if (visionneuseOuverte === fermer) visionneuseOuverte = null;
   };
-  const touche = (e) => { if (e.key === "Escape") { e.stopPropagation(); fermer(); } };
+  const agir = (nom, ...args) => { const f = liste[i][nom]; if (!f) return; fermer(); f(...args); };
+
+  // ---------- Balayage : gauche/droite = autre photo, haut/bas = fermer ----------
+  const rebond = () => {
+    scene.style.transition = image.style.transition = racine.style.transition = "transform .18s ease-out, opacity .18s";
+    scene.style.transform = image.style.transform = ""; racine.style.opacity = "";
+    setTimeout(() => { scene.style.transition = image.style.transition = racine.style.transition = ""; }, 200);
+  };
+  function aller(cible, dir) {   // dir : +1 = photo suivante (balayage vers la gauche)
+    enAnimation = true;
+    image.style.transition = "transform .15s ease-in";
+    image.style.transform = `translateX(${-dir * 100}%)`;
+    setTimeout(() => {
+      i = cible; afficher();
+      image.style.transition = "none"; image.style.transform = `translateX(${dir * 100}%)`;
+      void image.offsetWidth;
+      image.style.transition = "transform .18s ease-out"; image.style.transform = "";
+      setTimeout(() => { image.style.transition = ""; enAnimation = false; }, 200);
+    }, 150);
+  }
+  function sortir(dy) {
+    enAnimation = true;
+    scene.style.transition = "transform .2s ease-in"; racine.style.transition = "opacity .2s";
+    scene.style.transform = `translateY(${dy > 0 ? "100%" : "-100%"})`; racine.style.opacity = "0";
+    setTimeout(fermer, 190);
+  }
+  let g = null, aGlisse = false;
+  scene.addEventListener("touchstart", (e) => {
+    aGlisse = false;
+    if (e.touches.length !== 1 || enAnimation || (window.visualViewport && window.visualViewport.scale > 1.01)) { g = null; return; }   // pincement / zoom : on ne touche à rien
+    const t = e.touches[0];
+    g = { x: t.clientX, y: t.clientY, axe: null, dx: 0, dy: 0, px: t.clientX, py: t.clientY, pt: performance.now(), vx: 0, vy: 0 };
+  }, { passive: true });
+  scene.addEventListener("touchmove", (e) => {
+    if (!g) return;
+    if (e.touches.length !== 1) { if (g.axe) rebond(); g = null; return; }
+    const t = e.touches[0], maintenant = performance.now();
+    g.dx = t.clientX - g.x; g.dy = t.clientY - g.y;
+    if (!g.axe) {
+      if (Math.hypot(g.dx, g.dy) < 10) return;
+      g.axe = Math.abs(g.dx) > Math.abs(g.dy) ? "x" : "y";
+      aGlisse = true;
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
+    if (e.cancelable) e.preventDefault();
+    const dt = Math.max(1, maintenant - g.pt);
+    g.vx = (t.clientX - g.px) / dt; g.vy = (t.clientY - g.py) / dt; g.px = t.clientX; g.py = t.clientY; g.pt = maintenant;
+    if (g.axe === "x") {
+      const bout = (i === 0 && g.dx > 0) || (i === liste.length - 1 && g.dx < 0);
+      image.style.transform = `translateX(${g.dx * (bout ? 0.3 : 1)}px)`;
+    } else {
+      scene.style.transform = `translateY(${g.dy}px)`;
+      racine.style.opacity = String(1 - Math.min(Math.abs(g.dy) / 320, 0.65));
+    }
+  }, { passive: false });
+  const finGeste = () => {
+    const s = g; g = null;
+    if (!s || !s.axe) return;
+    if (s.axe === "x") {
+      const dir = s.dx < 0 ? 1 : -1;
+      const assez = Math.abs(s.dx) > 60 || (Math.abs(s.vx) > 0.5 && Math.sign(s.vx) === -dir);   // distance, ou coup de doigt rapide dans le bon sens
+      if (assez && liste[i + dir]) return aller(i + dir, dir);
+      rebond();
+    } else if (Math.abs(s.dy) > 100 || Math.abs(s.vy) > 0.6) sortir(s.dy);
+    else rebond();
+  };
+  scene.addEventListener("touchend", finGeste);
+  scene.addEventListener("touchcancel", () => { if (g?.axe) rebond(); g = null; });
+  // Un simple toucher masque / réaffiche les commandes (un balayage ne compte pas).
+  scene.addEventListener("click", () => {
+    if (aGlisse) { aGlisse = false; return; }
+    if (racine.classList.toggle("epure")) champ.blur();
+  });
+
+  const touche = (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); fermer(); }
+    else if (e.key === "ArrowRight" && liste[i - 1] && !enAnimation && document.activeElement !== champ) aller(i - 1, -1);
+    else if (e.key === "ArrowLeft" && liste[i + 1] && !enAnimation && document.activeElement !== champ) aller(i + 1, 1);
+  };
   visionneuseOuverte = fermer;
-  couche(fermer, () => racine.isConnected);   // V0.16
+  couche(fermer, () => racine.isConnected);   // V0.16 : Retour du téléphone
   document.addEventListener("keydown", touche, true);
   window.addEventListener("hashchange", fermer);
   btnRetour.addEventListener("click", fermer);
-  if (btnSupprimer) btnSupprimer.addEventListener("click", () => { fermer(); onSupprimer(); });
-  document.body.append(racine);
-
-  const connue = urlConnue(chemin);
-  const url = connue || await urlPhoto(chemin);
-  if (!racine.isConnected) return;
-  if (!url) { attente.replaceChildren(el("p", { text: "Photo indisponible pour le moment." })); return; }
-  image.src = url;
-  attente.hidden = true;
-
-  // Le partage exige un geste direct : le fichier est donc préparé d'avance.
-  let fichier = null;
-  blobPhoto(chemin).then((b) => { if (b) fichier = new File([b], `onlyus-${Date.now()}.jpg`, { type: "image/jpeg" }); });
+  btnSupprimer.addEventListener("click", () => agir("onSupprimer"));
+  btnRenvoyer.addEventListener("click", () => agir("onRenvoyer"));
+  const envoyerReponse = () => { const texte = champ.value.trim(); if (!texte) return; champ.blur(); agir("onRepondre", texte); };
+  champ.addEventListener("input", () => { btnEnvoyer.disabled = !champ.value.trim(); });
+  champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyerReponse(); } });
+  btnEnvoyer.addEventListener("pointerdown", (e) => e.preventDefault());
+  btnEnvoyer.addEventListener("click", envoyerReponse);
   btnPartager.addEventListener("click", async () => {
     if (!fichier) return toast("Photo en cours de chargement…", "info");
     try {
@@ -339,4 +434,6 @@ export async function ouvrirVisionneuse({ chemin, auteur = "", quand = "", legen
       }
     } catch (e) { if (e.name !== "AbortError") toast("Enregistrement impossible sur cet appareil.", "erreur"); }
   });
+  document.body.append(racine);
+  afficher();
 }

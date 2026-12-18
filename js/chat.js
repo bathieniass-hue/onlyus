@@ -449,14 +449,39 @@ function ouvrirBloc(groupe) {
   photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, w: m.media.w, h: m.media.h, ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
 }
 
-// V0.16.7 : toutes les photos s'ouvrent ici (discussion, bloc « +N », galerie « Photos ») : mêmes commandes partout.
-// avant : fonction à appeler d'abord (ferme la galerie « Photos » quand on répond ou supprime).
-function ouvrirPhoto(m, avant = null) {
-  photos.ouvrirVisionneuse({ chemin: m.media.path, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`,
-    legende: legendeDe(m),
+// V0.16.9 : UNE seule visionneuse (photos.js) pour toutes les entrées : discussion, bloc « +N », galerie « Photos » du haut,
+// écran « Photos » du champ de saisie. Elle reçoit toutes les photos de la discussion (de la plus ancienne à la plus récente)
+// et la photo à ouvrir : balayage gauche/droite = autre photo, haut/bas = fermer.
+// avant : fonction à appeler d'abord quand on répond, renvoie ou supprime (ferme la galerie ou l'écran « Photos » ouvert dessous).
+function messagesPhotos() {
+  return [...msgs.values()]
+    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+}
+const cheminDe = (m) => (m.media && m.media.path) || m.media_path;
+
+function descripteurPhoto(m, avant) {
+  const chemin = cheminDe(m);
+  return {
+    chemin, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`, legende: legendeDe(m),
     onSupprimer: async () => { avant?.(); photos.fermerAlbum(); selectionner(m.id); await supprimerSelection(); quitterSelection(); },
-    // réponse directe depuis la photo (seulement si le message est bien envoyé et non supprimé) ; sans ouvrir le clavier de la discussion
-    onRepondre: m.statut === "ok" && !m.supprime ? (texte) => { avant?.(); photos.fermerAlbum(); reponseA = m.id; envoyer(texte); } : null });
+    // réponse directe depuis la photo, sans ouvrir le clavier de la discussion
+    onRepondre: (texte) => { avant?.(); photos.fermerAlbum(); reponseA = m.id; envoyer(texte); },
+    // renvoyer : la photo repart comme un nouveau message, avec l'aperçu (légende possible)
+    onRenvoyer: async () => {
+      avant?.(); photos.fermerAlbum();
+      const blob = await photos.blobPhoto(chemin);
+      if (!blob) return toast("Photo indisponible pour le moment.", "info");
+      envoyerPhotos([new File([blob], "photo.jpg", { type: "image/jpeg" })]);
+    },
+  };
+}
+
+function ouvrirPhoto(m, avant = null) {
+  const toutes = messagesPhotos();
+  let index = toutes.findIndex((x) => x.id === m.id);
+  if (index < 0) { toutes.push(m); index = toutes.length - 1; }
+  photos.ouvrirVisionneuse({ liste: toutes.map((x) => descripteurPhoto(x, avant)), index });
 }
 
 function messageDePhoto(chemin) {
@@ -1268,10 +1293,7 @@ async function voletStickers() {
 }
 
 function photosDeLaDiscussion() {
-  return [...msgs.values()]
-    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    .map((m) => (m.media && m.media.path) || m.media_path);
+  return messagesPhotos().reverse().map(cheminDe);   // les plus récentes d'abord (galerie et écran « Photos »)
 }
 
 // ---------- Envoi ----------

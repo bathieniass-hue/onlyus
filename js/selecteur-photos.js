@@ -3,7 +3,8 @@
 // (l'unique porte d'entrée autorisée), mais TOUT le reste est à nous :
 // - une sélection qui s'accumule (galerie + appareil photo + photos de la discussion), avec retrait d'une miniature ;
 // - un appareil photo intégré (aperçu en direct, bouton de déclenchement, changement de caméra) ;
-// - les photos déjà échangées dans la discussion, à renvoyer d'un toucher.
+// - les photos déjà échangées dans la discussion : un toucher les OUVRE (visionneuse complète : répondre, partager,
+//   supprimer…) ; elles ne se sélectionnent plus (V0.16.8).
 // Résout avec la liste de File choisis (vers l'aperçu avec légende de photos.js), ou null si annulé.
 import { el, toast } from "./ui.js";
 import { couche } from "./navigation.js";
@@ -26,9 +27,9 @@ function icone(nom, taille = 24) {
 }
 
 /**
- * @param {{ recentes?: () => string[] }} options  recentes : chemins des photos déjà dans la discussion (les plus récentes d'abord).
+ * @param {{ recentes?: () => string[], ouvrirPhoto?: (chemin: string, avant: () => void) => void }} options  recentes : chemins des photos déjà dans la discussion (les plus récentes d'abord) ; ouvrirPhoto : ouvre l'une d'elles en grand.
  */
-export function ouvrirSelecteur({ recentes = () => [] } = {}) {
+export function ouvrirSelecteur({ recentes = () => [], ouvrirPhoto = null } = {}) {
   return new Promise((fin) => {
     const choix = [];   // { cle, fichier, url, chemin? }  (url : miniature locale, révoquée à la fermeture)
     let ferme = false, camera = null;
@@ -128,7 +129,6 @@ export function ouvrirSelecteur({ recentes = () => [] } = {}) {
           el("img", { alt: "", src: c.url }), el("span", { class: "sp-x" }, icone("fermer", 14)));
         return b;
       }));
-      for (const t of grille.children) t.classList.toggle("choisi", choix.some((c) => c.chemin === t.dataset.chemin));
     }
     function retirer(cle) {
       const i = choix.findIndex((c) => c.cle === cle);
@@ -158,16 +158,10 @@ export function ouvrirSelecteur({ recentes = () => [] } = {}) {
     if (chemins.length) {
       sectionRecentes.hidden = false;
       for (const chemin of chemins) {
-        const t = el("button", { type: "button", class: "sp-photo", "data-chemin": chemin, "aria-label": "Photo de la discussion" },
-          el("img", { alt: "" }), el("span", { class: "sp-coche" }, icone("coche", 16)));
-        t.addEventListener("click", async () => {
-          const deja = choix.find((c) => c.chemin === chemin);
-          if (deja) return retirer(deja.cle);
-          const blob = await photos.blobPhoto(chemin);
-          if (!blob) return toast("Photo indisponible pour le moment.", "info");
-          if (!racine.isConnected) return;
-          ajouter([{ fichier: new File([blob], "photo.jpg", { type: "image/jpeg" }), chemin }]);
-        });
+        const t = el("button", { type: "button", class: "sp-photo", "data-chemin": chemin, "aria-label": "Ouvrir la photo de la discussion" },
+          el("img", { alt: "" }));
+        // V0.16.8 : toucher = ouvrir (plus de sélection) ; « avant » ferme ce panneau quand on répond ou supprime depuis la photo
+        t.addEventListener("click", () => { if (ouvrirPhoto) ouvrirPhoto(chemin, annuler); else photos.ouvrirVisionneuse({ chemin }); });
         grille.append(t);
         observateur.observe(t);
       }

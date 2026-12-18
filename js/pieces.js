@@ -61,7 +61,7 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/>
 const ICONE_PHOTO = svg("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5-8 8");
 const ICONE_FICHIER = svg("M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h6");
 
-export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] } = {}) {
+export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], ouvrirPhoto = null } = {}) {
   const bouton = el("button", { type: "button", class: "btn-emoji", "aria-label": "Joindre un fichier", "aria-expanded": "false" });
   bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.500 12.3 19a5 5 0 0 1-7-7l8.200-8a3.300 3.300 0 0 1 4.700 4.700L10 16.600a1.700 1.700 0 0 1-2.400-2.400L15 7"/></svg>';
   const envoi = el("div", { class: "piece-envoi", hidden: true });
@@ -165,7 +165,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [] }
     return b;
   };
   // V0.12 : « Photos » ouvre l'écran de sélection de l'application (selecteur-photos.js), puis l'aperçu avec légende.
-  const choisirPhotos = async () => { const fs = await ouvrirSelecteur({ recentes }); if (fs?.length) surPhotos(fs); };
+  const choisirPhotos = async () => { const fs = await ouvrirSelecteur({ recentes, ouvrirPhoto }); if (fs?.length) surPhotos(fs); };
   const boutonGalerie = boutonBarre(ICONE_PHOTO, "Photos", { click: choisirPhotos }, "btn-galerie");
 
   // Panneau : Photo (galerie, vers la discussion) et Fichier (transfert temporaire).

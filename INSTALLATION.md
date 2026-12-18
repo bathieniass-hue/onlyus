@@ -1,16 +1,13 @@
-# OnlyUs V0.16.4 — bouton Retour du téléphone
+# OnlyUs V0.16.5
 
-Fichiers à envoyer sur GitHub (mêmes chemins) : `sw.js`, `js/navigation.js`, `js/ui.js`.
+Fichiers à envoyer sur GitHub (mêmes chemins) : `sw.js`, `css/style.css`, `js/navigation.js`, `js/ui.js`, `js/profile.js`, `js/main.js`.
 Puis « Commit changes », attendre la publication, et toucher « Actualiser » dans l'application (deux fois si besoin).
-
-Aucun changement Supabase. Rien d'autre à modifier.
+Aucun changement Supabase.
 
 ## Ce qui change
-- La garde de l'historique est posée au premier toucher de l'écran (et non plus au lancement).
-- Après un Retour, l'application revient sur son entrée existante au lieu d'en recréer une
-  (Chrome/Android ignore au bouton Retour les entrées créées sans toucher : cause probable des retours irréguliers).
-- L'écran affiché est mémorisé tout de suite, pas après coup (Retour rapide depuis un message).
-- Règle inchangée : message → discussion → accueil ; sous-page du profil → profil → accueil ; panneaux et clavier d'abord.
+- Retour du téléphone sur l'Accueil : un premier appui affiche en bas « Touchez deux fois pour quitter » (environ 2 s) ; un second appui dans les 2 secondes ferme l'application.
+- « Se déconnecter » (Profil et écrans de blocage) ouvre d'abord une fenêtre : Déconnecter / Annuler.
+- Inclut la correction V0.16.4 du bouton Retour (garde posée au premier toucher, retour sans création d'entrée).
 
 ## Tests
-Logique testée en simulation (jsdom) : OK. Aucun test sur vrai téléphone : à faire (Android et iPhone).
+Logique du Retour testée en simulation (jsdom). Aucun test sur vrai téléphone : à faire.

@@ -279,6 +279,7 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .bandeau-epingles { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 16px; border: 0; border-bottom: 1px solid var(--bordure);
   background: var(--c50); color: var(--c700); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
 .bandeau-epingles[hidden] { display: none; }
+.compacte .bandeau-epingles { display: none; }   /* V0.16.10 : pas de bandeau épinglé dans la discussion « fermée » (accueil de la discussion) */
 .bandeau-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte); }
 .bandeau-nb { flex: none; font-size: .75rem; color: var(--gris); }
 
@@ -631,6 +632,18 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .volet-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .volet-grille button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--c50); }
 .volet-grille img { width: 100%; height: 100%; object-fit: cover; }
+.volet-grille .vg-tuile { position: relative; }
+.volet-grille .vg-tuile img { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; transition: transform .12s, opacity .12s; }
+.vg-coche { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: rgba(0, 0, 0, .25); color: transparent; font-size: .85rem; font-weight: 700; display: none; place-items: center; }
+.volet-grille.en-choix .vg-coche { display: grid; }
+.vg-tuile.choisie .vg-coche { background: var(--c500); color: #fff; }
+.vg-tuile.choisie img { opacity: .75; transform: scale(.9); }
+.vg-barre { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 6px 2px 10px; background: #fff; border-bottom: 1px solid var(--bordure); }
+.vg-barre[hidden] { display: none; }
+.vg-nb { flex: 1; min-width: 90px; font-weight: 600; color: var(--c700); }
+.vg-x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--c100); color: var(--c700); font-size: 1rem; }
+.vg-btn { padding: 7px 12px; border: 0; border-radius: 16px; background: var(--c100); color: var(--c700); font-weight: 600; font-size: .85rem; }
+.vg-btn:last-child { background: #fee2e2; color: #b91c1c; }
 .volet-grille .volet-creer { color: var(--c700); font: inherit; font-weight: 600; }
 .volet-ligne { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-bottom: 8px; padding: 12px; border: 1px solid var(--bordure); border-radius: 14px; background: #fff; color: var(--texte); font: inherit; text-align: left; overflow-wrap: anywhere; }
 .volet-ligne small, .volet-vide { color: var(--gris); }

@@ -9,7 +9,10 @@
   color-scheme: light;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { height: 100%; }
+html, body { height: 100%; touch-action: pan-x pan-y; }
+/* App : ni zoom ni sélection de texte (sauf dans les champs de saisie). */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
 /* V0.11 : la page occupe exactement la zone visible (voir js/viewport.js) : plus de saut quand le clavier iPhone s'ouvre. */
 body {
   position: fixed; top: 0; left: 0; width: 100%;

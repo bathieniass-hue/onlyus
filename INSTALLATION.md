@@ -1,13 +1,16 @@
-# Installer OnlyUs V0.15.0 sur GitHub
+# OnlyUs V0.16.4 — bouton Retour du téléphone
 
-Ce ZIP est cumulatif : il contient tout ce qui a changé depuis le ZIP onlyus-main envoyé au début (V0.13 à V0.15).
+Fichiers à envoyer sur GitHub (mêmes chemins) : `sw.js`, `js/navigation.js`, `js/ui.js`.
+Puis « Commit changes », attendre la publication, et toucher « Actualiser » dans l'application (deux fois si besoin).
 
-1. Décompresser le ZIP sur l'ordinateur ou le téléphone.
-2. Sur GitHub, ouvrir le dépôt OnlyUs, à la racine : « Add file » > « Upload files ».
-3. Glisser ensemble le dossier `js`, le dossier `css`, `index.html` et `sw.js` (les chemins doivent rester identiques).
-   Depuis un téléphone, sans glisser de dossier : ouvrir chaque dossier (`js`, puis `css`) et y envoyer ses fichiers.
-4. Ne pas envoyer INSTALLATION.md ni RAPPORT.md (facultatifs).
-5. « Commit changes » en une seule fois, attendre la publication, puis toucher « Actualiser » dans l'application.
+Aucun changement Supabase. Rien d'autre à modifier.
 
-Fichiers nouveaux : js/navigation.js, js/stickers.js. Aucun fichier à supprimer. Aucun changement Supabase.
-En cas de problème : annuler ce commit (« Revert ») rétablit l'ancienne version ; augmenter alors VERSION dans sw.js.
+## Ce qui change
+- La garde de l'historique est posée au premier toucher de l'écran (et non plus au lancement).
+- Après un Retour, l'application revient sur son entrée existante au lieu d'en recréer une
+  (Chrome/Android ignore au bouton Retour les entrées créées sans toucher : cause probable des retours irréguliers).
+- L'écran affiché est mémorisé tout de suite, pas après coup (Retour rapide depuis un message).
+- Règle inchangée : message → discussion → accueil ; sous-page du profil → profil → accueil ; panneaux et clavier d'abord.
+
+## Tests
+Logique testée en simulation (jsdom) : OK. Aucun test sur vrai téléphone : à faire (Android et iPhone).

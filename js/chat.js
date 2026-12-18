@@ -448,11 +448,18 @@ function ouvrirBloc(groupe) {
   photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, w: m.media.w, h: m.media.h, ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
 }
 
-function ouvrirPhoto(m) {
+// V0.16.7 : toutes les photos s'ouvrent ici (discussion, bloc « +N », galerie « Photos ») : mêmes commandes partout.
+// avant : fonction à appeler d'abord (ferme la galerie « Photos » quand on répond ou supprime).
+function ouvrirPhoto(m, avant = null) {
   photos.ouvrirVisionneuse({ chemin: m.media.path, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`,
-    legende: legendeDe(m), onSupprimer: () => { photos.fermerAlbum(); selectionner(m.id); supprimerSelection(); },
-    // V0.16.6 : réponse directe depuis la photo (seulement si le message est bien envoyé et non supprimé)
-    onRepondre: m.statut === "ok" && !m.supprime ? (texte) => { photos.fermerAlbum(); demarrerReponse(m.id); envoyer(texte); } : null });
+    legende: legendeDe(m),
+    onSupprimer: async () => { avant?.(); photos.fermerAlbum(); selectionner(m.id); await supprimerSelection(); quitterSelection(); },
+    // réponse directe depuis la photo (seulement si le message est bien envoyé et non supprimé) ; sans ouvrir le clavier de la discussion
+    onRepondre: m.statut === "ok" && !m.supprime ? (texte) => { avant?.(); photos.fermerAlbum(); reponseA = m.id; envoyer(texte); } : null });
+}
+
+function messageDePhoto(chemin) {
+  return [...msgs.values()].find((m) => m.statut === "ok" && !m.supprime && (m.media?.path || m.media_path) === chemin) || null;
 }
 
 function elementMessage(premier, groupe = [premier]) {
@@ -1222,13 +1229,16 @@ function ouvrirPuis(faire) {
 }
 
 function voletPhotos() {
-  const { corps } = ouvrirVolet("Photos");
+  const { corps, fermer } = ouvrirVolet("Photos");
   const chemins = photosDeLaDiscussion();
   if (!chemins.length) return corps.append(volet_vide("Les photos de la discussion apparaîtront ici."));
   corps.append(el("div", { class: "volet-grille" }, ...chemins.map((chemin) => {
     const img = el("img", { alt: "", draggable: "false", loading: "lazy" });
     Promise.resolve(photos.urlPhoto(chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
-    return el("button", { type: "button", "aria-label": "Voir la photo", onclick: () => photos.ouvrirVisionneuse({ chemin }) }, img);
+    return el("button", { type: "button", "aria-label": "Voir la photo", onclick: () => {
+      const m = messageDePhoto(chemin);
+      if (m && m.media) ouvrirPhoto(m, fermer); else photos.ouvrirVisionneuse({ chemin });   // photo ouverte directement, jamais « sélectionnée »
+    } }, img);
   })));
 }
 

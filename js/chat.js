@@ -200,7 +200,7 @@ export function init(racine) {
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
   ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion,
-    ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant); else photos.ouvrirVisionneuse({ chemin }); } });   // V0.11 : photos dans la discussion
+    ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant, true); else photos.ouvrirVisionneuse({ chemin }); } });   // V0.11 : photos dans la discussion
   ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
@@ -477,8 +477,11 @@ function descripteurPhoto(m, avant) {
   };
 }
 
-function ouvrirPhoto(m, avant = null) {
-  const toutes = messagesPhotos();
+// toutesLesPhotos = false (photo touchée dans la discussion) : le défilement ne couvre que les photos reçues ou envoyées
+// ensemble (le bloc de la photo ; une photo seule ne défile pas). true (galerie « Photos », écran « Photos ») : toute la discussion.
+function ouvrirPhoto(m, avant = null, toutesLesPhotos = false) {
+  const bloc = albumDe(m);
+  const toutes = toutesLesPhotos ? messagesPhotos() : bloc ? messagesPhotos().filter((x) => albumDe(x) === bloc) : [m];
   let index = toutes.findIndex((x) => x.id === m.id);
   if (index < 0) { toutes.push(m); index = toutes.length - 1; }
   photos.ouvrirVisionneuse({ liste: toutes.map((x) => descripteurPhoto(x, avant)), index });
@@ -1263,7 +1266,7 @@ function voletPhotos() {
     Promise.resolve(photos.urlPhoto(chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
     return el("button", { type: "button", "aria-label": "Voir la photo", onclick: () => {
       const m = messageDePhoto(chemin);
-      if (m && m.media) ouvrirPhoto(m, fermer); else photos.ouvrirVisionneuse({ chemin });   // photo ouverte directement, jamais « sélectionnée »
+      if (m && m.media) ouvrirPhoto(m, fermer, true); else photos.ouvrirVisionneuse({ chemin });   // photo ouverte directement, jamais « sélectionnée »
     } }, img);
   })));
 }

@@ -9,8 +9,14 @@
 //
 // Fonctionnement : l'historique du navigateur ne sert que de « garde ». Il contient toujours exactement deux entrées
 // [GARDE, VIVANTE]. Tout changement d'écran REMPLACE l'entrée vivante (jamais d'empilement : Retour ne dépend donc
-// plus du chemin parcouru). Un appui sur Retour tombe sur la GARDE ; on applique alors la règle ci-dessus et on
-// repose une entrée vivante. Rien n'est laissé au hasard de l'historique.
+// plus du chemin parcouru). Un appui sur Retour tombe sur la GARDE ; on applique alors la règle ci-dessus, puis on
+// revient sur l'entrée vivante.
+//
+// V0.16.4 : Chrome/Android (et d'autres navigateurs) IGNORENT, au bouton Retour, les entrées d'historique créées
+// sans que l'utilisateur ait touché l'écran (protection anti-piège). Deux changements en découlent :
+//   - la garde est posée au PREMIER TOUCHER (pas au chargement de la page) ;
+//   - après un Retour, on ne recrée plus d'entrée (pushState sans toucher = entrée « ignorable ») : on REVIENT sur
+//     l'entrée vivante qui existe déjà (history.forward). Plus aucune entrée n'est créée en dehors d'un toucher.
 const ACCUEIL = "#/accueil";
 export const CONVERSATION = "#/discussion/conversation";
 export const conversationOuverte = () => location.hash === CONVERSATION;
@@ -26,7 +32,9 @@ export function parentDe(h) {
 
 /** Change d'écran SANS ajouter d'entrée dans l'historique. */
 export function naviguer(h) {
+  if (restauration) { restauration.suite = () => naviguer(h); return; }   // retour sur l'entrée vivante en cours : on attend
   if (normal(location.hash) === normal(h)) return;
+  courant = normal(h);
   location.replace(h);
   if (armee) history.replaceState({ vivante: 1 }, "");   // location.replace efface le marqueur de l'entrée : on le remet (rechargement de la page)
 }
@@ -56,7 +64,8 @@ function sommet() {
 // ---------- Historique « garde » ----------
 let courant = normal(location.hash);   // écran affiché
 let armee = false;
-let ignorer = 0;                       // « hashchange » parasites provoqués par notre propre retour sur la garde
+let ignorer = 0;                       // « hashchange » parasites provoqués par notre propre aller-retour sur la garde
+let restauration = null;               // retour sur l'entrée vivante en cours : { apres, suite, t }
 
 // Doit passer AVANT tous les autres écouteurs (ce module est chargé en premier) : un retour qui ne fait que fermer
 // un panneau ne doit pas être pris pour un changement d'écran (sinon il fermerait tous les panneaux, quitterait la sélection…).
@@ -76,37 +85,76 @@ document.addEventListener("click", (e) => {
 const modifiable = (x) => x instanceof HTMLElement && (x.isContentEditable || x instanceof HTMLTextAreaElement
   || (x instanceof HTMLInputElement && !/^(button|submit|checkbox|radio|range|file|image|reset|color)$/.test(x.type)));
 
-/** Une fois l'application affichée : pose la garde. Sans effet si déjà posée. */
-export function armerRetour() {
+// Pose réelle de la garde (doit avoir lieu PENDANT un toucher, sinon le navigateur ignorera l'entrée au bouton Retour).
+function poserGarde() {
   if (armee) return;
   armee = true;
   courant = normal(location.hash);
-  if (history.state && history.state.vivante) { surveillerClavier(); return; }   // page rechargée : la garde existe déjà
   const ici = location.hash || ACCUEIL;
   history.replaceState({ garde: 1 }, "", ACCUEIL);   // l'entrée d'origine devient la garde (Retour y mène toujours)
   history.pushState({ vivante: 1 }, "", ici);
   surveillerClavier();
 }
+let enAttente = false;
+const GESTES = ["pointerup", "touchend", "click", "keydown"];
+function auGeste() {
+  // Navigateurs qui savent dire si le geste compte comme « toucher » : on attend un vrai toucher.
+  if (navigator.userActivation && !navigator.userActivation.isActive) return;
+  GESTES.forEach((n) => window.removeEventListener(n, auGeste, true));
+  enAttente = false;
+  poserGarde();
+}
+
+/** Une fois l'application affichée : prépare la garde. Sans effet si déjà préparée. */
+export function armerRetour() {
+  if (armee || enAttente) return;
+  if (history.state && history.state.vivante) { armee = true; courant = normal(location.hash); surveillerClavier(); return; }   // page rechargée : la garde existe déjà
+  enAttente = true;
+  GESTES.forEach((n) => window.addEventListener(n, auGeste, true));   // posée au premier toucher (avant les gestionnaires de l'application)
+}
+
+// Revient sur l'entrée vivante (celle qu'on vient de quitter avec Retour) SANS créer d'entrée.
+function revenir(apres) {
+  const r = { apres, suite: null, t: 0 };
+  restauration = r;
+  r.t = setTimeout(() => {   // secours : l'entrée vivante n'existe plus -> on la recrée
+    if (restauration !== r) return;
+    restauration = null; ignorer = 0;
+    history.pushState({ vivante: 1 }, "", courant);
+    if (apres) apres();
+    if (r.suite) r.suite();
+  }, 500);
+  history.forward();
+}
 
 window.addEventListener("popstate", (e) => {
-  if (!armee || !(e.state && e.state.garde)) return;
-  const attendu = normal(location.hash) !== courant;   // l'adresse de la garde diffère : un « hashchange » parasite va arriver
-  const reposer = () => {   // même écran, même adresse : on repose l'entrée vivante
-    ignorer = attendu ? 1 : 0;
-    if (ignorer) setTimeout(() => { ignorer = 0; }, 150);
-    history.pushState({ vivante: 1 }, "", courant);
-  };
+  if (!armee) return;
+  const etat = e.state || {};
+  if (etat.vivante) {   // on est de retour sur l'entrée vivante
+    const r = restauration;
+    if (!r) return;
+    restauration = null; clearTimeout(r.t);
+    if (r.apres) r.apres();
+    if (r.suite) r.suite();
+    return;
+  }
+  if (!etat.garde || restauration) return;
+
+  // Retour pressé : on est tombé sur la GARDE (adresse « accueil »).
+  ignorer = normal(location.hash) !== courant ? 2 : 0;   // un « hashchange » vers la garde, un autre au retour sur l'entrée vivante
+  if (ignorer) setTimeout(() => { ignorer = 0; }, 700);
 
   const c = sommet();
-  if (c) { reposer(); c.fermer(); return; }
+  if (c) { revenir(); c.fermer(); return; }
 
   const actif = document.activeElement;
-  if (modifiable(actif)) { reposer(); actif.blur(); return; }
+  if (modifiable(actif)) { revenir(); actif.blur(); return; }
 
   const parent = parentDe(courant);
-  if (parent) { history.pushState({ vivante: 1 }, "", courant); naviguer(parent); return; }
+  if (parent) { revenir(() => naviguer(parent)); return; }
 
   armee = false;      // Accueil, rien d'ouvert : on quitte (ferme l'application installée)
+  ignorer = 0;
   history.back();
 });
 

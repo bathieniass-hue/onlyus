@@ -273,7 +273,8 @@ function epurerAuToucher(zone, racine, auMasquage) {
 /**
  * Visionneuse plein écran unique. Chaque appelant fournit la LISTE des photos et celle à ouvrir :
  *   liste : [{ chemin, auteur, quand, legende, onSupprimer?, onRepondre?(texte), onRenvoyer? }] de la plus ancienne à la plus récente ;
- *   index : position de départ. Balayage vers la gauche = photo moins récente, vers la droite = plus récente.
+ *   index : position de départ.
+ *   gaucheSuivante : balayage vers la gauche = photo suivante (sinon : moins récente).
  * (Ancien appel avec un seul « chemin » toujours accepté.) Une action (répondre, renvoyer, supprimer) ferme la visionneuse
  * puis appelle la fonction de la photo affichée.
  */
@@ -282,6 +283,9 @@ export async function ouvrirVisionneuse(opts) {
     onSupprimer: opts.onSupprimer || null, onRepondre: opts.onRepondre || null, onRenvoyer: opts.onRenvoyer || null }];
   if (!liste.length) return;
   let i = Math.min(Math.max(opts.index || 0, 0), liste.length - 1);
+  // gaucheSuivante : balayage vers la gauche = photo SUIVANTE (bloc envoyé/reçu) ; sinon = photo moins récente (galeries).
+  const gaucheSuivante = Boolean(opts.gaucheSuivante);
+  const cibleGeste = (dx) => i + ((dx < 0) === gaucheSuivante ? 1 : -1);
   fermerVisionneuse();
 
   const image = el("img", { class: "vis-image", alt: "Photo", draggable: "false" });
@@ -381,7 +385,7 @@ export async function ouvrirVisionneuse(opts) {
     const dt = Math.max(1, maintenant - g.pt);
     g.vx = (t.clientX - g.px) / dt; g.vy = (t.clientY - g.py) / dt; g.px = t.clientX; g.py = t.clientY; g.pt = maintenant;
     if (g.axe === "x") {
-      const bout = (i === 0 && g.dx < 0) || (i === liste.length - 1 && g.dx > 0);   // la liste va de la plus ancienne (0) à la plus récente
+      const bout = !liste[cibleGeste(g.dx)];   // plus de photo de ce côté : on résiste
       image.style.transform = `translateX(${g.dx * (bout ? 0.3 : 1)}px)`;
     } else {
       scene.style.transform = `translateY(${g.dy}px)`;
@@ -392,9 +396,9 @@ export async function ouvrirVisionneuse(opts) {
     const s = g; g = null;
     if (!s || !s.axe) return;
     if (s.axe === "x") {
-      const sens = s.dx < 0 ? 1 : -1;   // 1 : balayage vers la gauche -> photo MOINS récente (V0.16.10) ; -1 : vers la droite -> plus récente
+      const sens = s.dx < 0 ? 1 : -1;   // 1 : balayage vers la gauche ; -1 : vers la droite
       const assez = Math.abs(s.dx) > 60 || (Math.abs(s.vx) > 0.5 && Math.sign(s.vx) === -sens);   // distance, ou coup de doigt rapide dans le bon sens
-      if (assez && liste[i - sens]) return aller(i - sens, sens);
+      if (assez && liste[cibleGeste(s.dx)]) return aller(cibleGeste(s.dx), sens);
       rebond();
     } else if (Math.abs(s.dy) > 100 || Math.abs(s.vy) > 0.6) sortir(s.dy);
     else rebond();
@@ -409,8 +413,8 @@ export async function ouvrirVisionneuse(opts) {
 
   const touche = (e) => {
     if (e.key === "Escape") { e.stopPropagation(); fermer(); }
-    else if (e.key === "ArrowRight" && liste[i + 1] && !enAnimation && document.activeElement !== champ) aller(i + 1, -1);
-    else if (e.key === "ArrowLeft" && liste[i - 1] && !enAnimation && document.activeElement !== champ) aller(i - 1, 1);
+    else if (e.key === "ArrowRight" && liste[cibleGeste(1)] && !enAnimation && document.activeElement !== champ) aller(cibleGeste(1), -1);
+    else if (e.key === "ArrowLeft" && liste[cibleGeste(-1)] && !enAnimation && document.activeElement !== champ) aller(cibleGeste(-1), 1);
   };
   visionneuseOuverte = fermer;
   couche(fermer, () => racine.isConnected);   // V0.16 : Retour du téléphone

@@ -484,7 +484,7 @@ function ouvrirPhoto(m, avant = null, toutesLesPhotos = false) {
   const toutes = toutesLesPhotos ? messagesPhotos() : bloc ? messagesPhotos().filter((x) => albumDe(x) === bloc) : [m];
   let index = toutes.findIndex((x) => x.id === m.id);
   if (index < 0) { toutes.push(m); index = toutes.length - 1; }
-  photos.ouvrirVisionneuse({ liste: toutes.map((x) => descripteurPhoto(x, avant)), index });
+  photos.ouvrirVisionneuse({ liste: toutes.map((x) => descripteurPhoto(x, avant)), index, gaucheSuivante: !toutesLesPhotos });
 }
 
 function messageDePhoto(chemin) {
@@ -1074,7 +1074,6 @@ function elementsEpingles() {
 }
 function majBandeauEpingles() {
   if (!ui.epingles) return;
-  ui.epingles.hidden = true; return;   // V0.16.6 : le bandeau des messages épinglés n'est plus affiché dans la discussion (la liste reste dans le menu « Épinglés »)
   const l = elementsEpingles();
   ui.epingles.hidden = l.length === 0;
   if (!l.length) return;
@@ -1257,18 +1256,103 @@ function ouvrirPuis(faire) {
   naviguer(CONVERSATION);
 }
 
+// Galerie « Photos » (accueil de la discussion et discussion). Toucher = ouvrir la photo ; APPUI LONG = sélectionner
+// (puis toucher pour ajouter / retirer) ; barre : Renvoyer, Partager, Supprimer ; Retour ou ✕ = quitter la sélection.
 function voletPhotos() {
   const { corps, fermer } = ouvrirVolet("Photos");
-  const chemins = photosDeLaDiscussion();
-  if (!chemins.length) return corps.append(volet_vide("Les photos de la discussion apparaîtront ici."));
-  corps.append(el("div", { class: "volet-grille" }, ...chemins.map((chemin) => {
+  if (!photosDeLaDiscussion().length) return corps.append(volet_vide("Les photos de la discussion apparaîtront ici."));
+  const choisies = new Set();      // chemins sélectionnés
+  const fichiers = new Map();      // chemin -> File, préparé d'avance : le partage exige un geste direct
+  let avale = false, couchePosee = false;
+  const grille = el("div", { class: "volet-grille" });
+  const nb = el("span", { class: "vg-nb" });
+  const ordre = () => photosDeLaDiscussion().filter((c) => choisies.has(c)).reverse();   // du plus ancien au plus récent
+  const bouton = (texte, auClic) => el("button", { type: "button", class: "vg-btn", text: texte, onclick: auClic });
+  const barre = el("div", { class: "vg-barre", hidden: true },
+    el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: "✕", onclick: () => quitter() }), nb,
+    bouton("Renvoyer", () => renvoyer()), bouton("Partager", () => partager()), bouton("Supprimer", () => supprimer()));
+  corps.append(barre, grille);
+
+  function maj() {
+    const n = choisies.size;
+    barre.hidden = n === 0;
+    nb.textContent = `${n} sélectionnée${n > 1 ? "s" : ""}`;
+    grille.classList.toggle("en-choix", n > 0);
+    for (const t of grille.children) t.classList.toggle("choisie", choisies.has(t.dataset.chemin));
+    if (n && !couchePosee) { couchePosee = true; couche(quitter, () => choisies.size > 0); }   // Retour du téléphone : d'abord quitter la sélection
+    if (!n) couchePosee = false;
+  }
+  function quitter() { choisies.clear(); maj(); }
+  function basculer(chemin, forcer = false) {
+    if (forcer || !choisies.has(chemin)) choisies.add(chemin); else choisies.delete(chemin);
+    if (choisies.has(chemin) && !fichiers.has(chemin)) {
+      photos.blobPhoto(chemin).then((b) => { if (b) fichiers.set(chemin, new File([b], `onlyus-${fichiers.size + 1}-${Date.now()}.jpg`, { type: "image/jpeg" })); }).catch(() => {});
+    }
+    maj();
+  }
+  function tuile(chemin) {
     const img = el("img", { alt: "", draggable: "false", loading: "lazy" });
     Promise.resolve(photos.urlPhoto(chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
-    return el("button", { type: "button", "aria-label": "Voir la photo", onclick: () => {
+    const t = el("button", { type: "button", class: "vg-tuile", "aria-label": "Voir la photo" }, img, el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
+    t.dataset.chemin = chemin;
+    let minuteur = 0, x0 = 0, y0 = 0;
+    const lacher = () => { clearTimeout(minuteur); minuteur = 0; };
+    t.addEventListener("pointerdown", (e) => {
+      avale = false; x0 = e.clientX; y0 = e.clientY; lacher();
+      minuteur = setTimeout(() => { minuteur = 0; avale = true; navigator.vibrate?.(15); basculer(chemin, true); }, 450);
+    });
+    t.addEventListener("pointermove", (e) => { if (minuteur && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) lacher(); });
+    for (const n of ["pointerup", "pointercancel", "pointerleave"]) t.addEventListener(n, lacher);
+    t.addEventListener("contextmenu", (e) => e.preventDefault());
+    t.addEventListener("click", () => {
+      if (avale) { avale = false; return; }   // le relâchement qui suit l'appui long ne compte pas
+      if (choisies.size) return basculer(chemin);
       const m = messageDePhoto(chemin);
-      if (m && m.media) ouvrirPhoto(m, fermer, true); else photos.ouvrirVisionneuse({ chemin });   // photo ouverte directement, jamais « sélectionnée »
-    } }, img);
-  })));
+      if (m && m.media) ouvrirPhoto(m, fermer, true); else photos.ouvrirVisionneuse({ chemin });
+    });
+    return t;
+  }
+  function dessiner() {
+    const chemins = photosDeLaDiscussion();
+    for (const c of [...choisies]) if (!chemins.includes(c)) choisies.delete(c);   // photos supprimées entre-temps
+    if (!chemins.length) return fermer();
+    grille.replaceChildren(...chemins.map(tuile));
+    maj();
+  }
+
+  async function supprimer() {
+    const ms = ordre().map(messageDePhoto).filter(Boolean);
+    if (!ms.length) return;
+    for (const m of ms) selectionner(m.id);
+    await supprimerSelection();
+    quitterSelection();
+    dessiner();   // retire les photos supprimées ; si l'on a annulé, la sélection reste
+  }
+  async function renvoyer() {
+    const chems = ordre();
+    if (!chems.length) return;
+    const blobs = await Promise.all(chems.map((c) => photos.blobPhoto(c)));
+    const liste = blobs.map((b, k) => b && new File([b], `photo-${k + 1}.jpg`, { type: "image/jpeg" })).filter(Boolean);
+    if (!liste.length) return toast("Photos indisponibles pour le moment.", "info");
+    fermer();
+    envoyerPhotos(liste);   // aperçu : légendes possibles avant l'envoi
+  }
+  async function partager() {
+    const liste = ordre().map((c) => fichiers.get(c));
+    if (!liste.length) return;
+    if (liste.some((f) => !f)) return toast("Photos en cours de chargement…", "info");
+    try {
+      if (navigator.canShare?.({ files: liste })) await navigator.share({ files: liste });
+      else {
+        for (const f of liste) {
+          const a = el("a", { href: URL.createObjectURL(f), download: f.name });
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        }
+      }
+    } catch (e) { if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
+  }
+  dessiner();
 }
 
 function voletEpingles() {

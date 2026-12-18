@@ -1,13 +1,17 @@
-# OnlyUs V0.16.5
+# OnlyUs V0.16.6 (cumulatif depuis la 0.16.3)
 
-Fichiers à envoyer sur GitHub (mêmes chemins) : `sw.js`, `css/style.css`, `js/navigation.js`, `js/ui.js`, `js/profile.js`, `js/main.js`.
+Fichiers à envoyer sur GitHub (mêmes chemins) :
+`sw.js`, `css/style.css`, `js/navigation.js`, `js/ui.js`, `js/profile.js`, `js/main.js`, `js/chat.js`, `js/photos.js`.
 Puis « Commit changes », attendre la publication, et toucher « Actualiser » dans l'application (deux fois si besoin).
 Aucun changement Supabase.
 
-## Ce qui change
-- Retour du téléphone sur l'Accueil : un premier appui affiche en bas « Touchez deux fois pour quitter » (environ 2 s) ; un second appui dans les 2 secondes ferme l'application.
-- « Se déconnecter » (Profil et écrans de blocage) ouvre d'abord une fenêtre : Déconnecter / Annuler.
-- Inclut la correction V0.16.4 du bouton Retour (garde posée au premier toucher, retour sans création d'entrée).
+## Nouveautés de cette version
+- Bandeau « Touchez deux fois pour quitter » : sur une seule ligne, police réduite, bleu clair.
+- Bandeau des messages épinglés retiré de la discussion (la liste reste dans le menu « Épinglés »).
+- Bouton Envoyer de la discussion : rond (44 px) ; la zone de saisie s'étire d'autant vers lui.
+- Photo ouverte (envoyée ou reçue) : zone de saisie + bouton Envoyer en bas pour répondre à la photo.
+- Toucher la photo masque la barre du haut et le bas ; un nouveau toucher les réaffiche.
+  Valable dans la visionneuse et dans l'aperçu avant envoi.
 
 ## Tests
-Logique du Retour testée en simulation (jsdom). Aucun test sur vrai téléphone : à faire.
+Syntaxe vérifiée ; aucun test sur vrai téléphone.

@@ -14,6 +14,7 @@ import * as chat from "./chat.js";
 import { retour } from "./navigation.js";
 import { confirmer } from "./message-menu.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
+import { creerCarteTheme } from "./theme-discussion.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
 let racine;
@@ -25,7 +26,8 @@ let apercu = null;        // photo préparée (réduite, carrée) en attente de 
 let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // V0.15 : sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
-  ["notifications", "Notifications", "Alertes et sons"], ["securite", "Sécurité", "Appareils et protection du compte"]];
+  ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Taille et police des messages"],
+  ["securite", "Sécurité", "Appareils et protection du compte"]];
 let carteNotif = null;    // section « Notifications » (V0.4)
 
 export function init(r) {
@@ -83,6 +85,7 @@ function rendre() {
       form)],
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
+    theme: () => [creerCarteTheme()],
     securite: () => [
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),

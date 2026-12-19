@@ -13,6 +13,8 @@ const ICONES = {
   epingler: "M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z",
   desepingler: "M14 4v5c0 1.12.37 2.16 1 3H9c.65-.86 1-1.9 1-3V4zm3-2H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3V4h1c.55 0 1-.45 1-1s-.45-1-1-1z",
   masquer: "M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2z",
+  photo: "M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5z",
+  autocollant: "M5 3h9.5a2 2 0 0 1 2 2v4.5H21V15l-6 6H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 5a1.2 1.2 0 1 0 0 2.4A1.2 1.2 0 0 0 8 8zm5 0a1.2 1.2 0 1 0 0 2.4A1.2 1.2 0 0 0 13 8z",
   supprimer: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z",
 };
 export function icone(nom, taille = 20) {
@@ -111,8 +113,10 @@ export function choisir({ titre, texte, choix }) {
 export function ouvrirEpingles({ elements, onChoisir, onDesepingler }) {
   const lignes = elements.map((e) => {
     const ouvrir = el("button", { type: "button", class: "epingle-ligne", "data-id": e.id },
-      el("span", { class: "epingle-qui", text: `${e.auteur} · ${e.heure}${e.attente ? " · en attente de synchronisation" : ""}` }),
-      el("span", { class: "epingle-texte", text: e.texte }));
+      el("span", { class: "epingle-corps" },
+        el("span", { class: "epingle-qui", text: `${e.auteur} · ${e.heure}${e.attente ? " · en attente de synchronisation" : ""}` }),
+        e.ligne ? el("span", { class: "epingle-texte ligne" }, e.ligne) : el("span", { class: "epingle-texte", text: e.texte })),
+      e.mini || null);
     ouvrir.addEventListener("click", () => { f.fermer(); onChoisir(e.id); });
     const retirer = el("button", { type: "button", class: "epingle-retirer", "aria-label": "Désépingler ce message", title: "Désépingler" }, icone("desepingler", 18));
     retirer.addEventListener("click", () => { f.fermer(); onDesepingler(e.id); });

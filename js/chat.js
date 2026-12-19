@@ -195,8 +195,9 @@ export function init(racine) {
   ui.epingles = el("button", { class: "bandeau-epingles", type: "button", hidden: true, onclick: ouvrirListeEpingles });
   ui.apercuTitre = el("strong");
   ui.apercuTexte = el("span");
+  ui.apercuMini = el("span", { class: "apercu-mini" });
   ui.apercu = el("div", { class: "apercu-reponse", hidden: true },
-    el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte),
+    el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte), ui.apercuMini,
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
@@ -346,16 +347,34 @@ function estEpingle(id) {
   return Boolean(e && e.pinned);
 }
 
+// V0.16.16 : aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
+// autocollant : icône + « Autocollant » + miniature (dans une réponse : la petite image seule, sous le nom).
+function apercuDe(m) {
+  if (m.media && stickerDe(m)) return { icone: "autocollant", texte: "Autocollant", sticker: true };
+  if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };
+  return { icone: null, texte: m.body };
+}
+function miniature(m, classe = "miniature") {
+  const img = el("img", { class: stickerDe(m) ? `${classe} contenir` : classe, alt: "", draggable: "false" });
+  const connue = photos.urlConnue(m.media.path);
+  if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
+  return img;
+}
+const ligneApercu = (a, n) => el("span", { class: `ligne-apercu${a.icone ? "" : " plein"}` }, a.icone ? menu.icone(a.icone, 15) : null, el("span", { class: "lib", text: extrait(a.texte, n) }));
+
 // Aperçu du message d'origine, dans la bulle d'une réponse.
 function elementCitation(m) {
   const p = trouver(m.reply_to);
-  let titre, texte, indispo = false;
-  if (!p) { titre = "Message d'origine"; texte = "…"; }
-  else if (p.supprime || masques.has(p.id)) { titre = ""; texte = "Message supprimé"; indispo = true; }
-  else { titre = auteurDe(p.sender_id); texte = extrait(p.body, 120); }
+  const ok = p && !p.supprime && !masques.has(p.id);
+  const indispo = Boolean(p) && !ok;
+  const titre = !p ? "Message d'origine" : indispo ? "" : auteurDe(p.sender_id);
+  const a = !p ? { texte: "…" } : indispo ? { texte: "Message supprimé" } : apercuDe(p);
+  const avecMedia = ok && p.media;
   const b = el("button", { type: "button", class: `citation${indispo ? " indispo" : ""}`, "data-parent": m.reply_to,
     "aria-label": indispo ? "Message d'origine supprimé" : `Aller au message d'origine de ${titre}` },
-    titre ? el("strong", { text: titre }) : null, el("span", { text: texte }));
+    el("span", { class: "citation-corps" }, titre ? el("strong", { text: titre }) : null,
+      avecMedia && a.sticker ? miniature(p, "citation-sticker") : ligneApercu(a, 120)),
+    avecMedia && !a.sticker ? miniature(p) : null);
   b.addEventListener("click", (e) => { e.stopPropagation(); allerAuMessage(m.reply_to); });
   return b;
 }
@@ -985,7 +1004,9 @@ function majApercuReponse() {
   ui.apercu.hidden = !reponseA;
   if (!reponseA) return;
   ui.apercuTitre.textContent = `Répondre à ${auteurDe(m.sender_id)}`;
-  ui.apercuTexte.textContent = extrait(m.body, 100);
+  const a = apercuDe(m);
+  ui.apercuTexte.replaceChildren(a.sticker ? miniature(m, "citation-sticker") : ligneApercu(a, 100));
+  ui.apercuMini.replaceChildren(...(m.media && !a.sticker ? [miniature(m)] : []));
 }
 
 // Retrouver le message d'origine (dans l'écran, sur l'appareil, ou sur le serveur) puis le mettre en évidence.
@@ -1039,12 +1060,12 @@ async function resoudreInconnus() {
   const manquants = [...voulus].filter((id) => !msgs.has(id) && !parentsExt.has(id) && !parentsEssayes.has(id));
   if (!manquants.length) return;
   manquants.forEach((id) => parentsEssayes.add(id));
-  let trouves = (await local.lireMessagesParId(manquants)).map((r) => ({ id: r.id, sender_id: r.sender_id, body: r.body, created_at: r.created_at, supprime: Boolean(r.supprime) }));
+  let trouves = (await local.lireMessagesParId(manquants)).map((r) => ({ id: r.id, sender_id: r.sender_id, body: r.body, created_at: r.created_at, supprime: Boolean(r.supprime), media: r.supprime ? null : mediaDe(r) }));
   const reste = manquants.filter((id) => !trouves.some((t) => t.id === id));
   if (reste.length) {
     try {
-      const { data, error } = await sb.from("messages").select("id, sender_id, body, created_at, deleted_at").in("id", reste);
-      if (!error && data) trouves = trouves.concat(data.map((r) => ({ id: r.id, sender_id: r.sender_id, body: r.deleted_at ? "" : r.body, created_at: r.created_at, supprime: Boolean(r.deleted_at) })));
+      const { data, error } = await sb.from("messages").select(colonnes).in("id", reste);
+      if (!error && data) trouves = trouves.concat(data.map((r) => ({ id: r.id, sender_id: r.sender_id, body: r.deleted_at ? "" : r.body, created_at: r.created_at, supprime: Boolean(r.deleted_at), media: r.deleted_at ? null : mediaDe(r) })));
       else reste.forEach((id) => parentsEssayes.delete(id));   // hors ligne : on réessaiera plus tard
     } catch { reste.forEach((id) => parentsEssayes.delete(id)); }
   }
@@ -1080,14 +1101,15 @@ function majBandeauEpingles() {
   if (!l.length) return;
   const premier = l[0].m;
   ui.epingles.replaceChildren(menu.icone("epingler", 16),
-    el("span", { class: "bandeau-texte", text: premier ? extrait(premier.body, 70) : "Message épinglé" }),
-    el("span", { class: "bandeau-nb", text: l.length > 1 ? `${l.length} épinglés` : "Épinglé" }));
+    el("span", { class: "bandeau-texte" }, ligneApercu(premier ? apercuDe(premier) : { texte: "Message épinglé" }, 70)),
+    l.length > 1 ? el("span", { class: "bandeau-nb", text: `${l.length} épinglés` }) : null,
+    premier && premier.media ? miniature(premier, "miniature mini-bandeau") : null);
   ui.epingles.setAttribute("aria-label", `${l.length} message${l.length > 1 ? "s" : ""} épinglé${l.length > 1 ? "s" : ""} : afficher la liste`);
 }
 function ouvrirListeEpingles() {
   const l = elementsEpingles();
   menu.ouvrirEpingles({
-    elements: l.map(({ id, m }) => ({ id, auteur: m ? auteurDe(m.sender_id) : "Message", texte: m ? extrait(m.body, 140) : "Chargement…",
+    elements: l.map(({ id, m }) => ({ id, auteur: m ? auteurDe(m.sender_id) : "Message", texte: m ? extrait(m.body, 140) : "Chargement…", ligne: m ? ligneApercu(apercuDe(m), 140) : null, mini: m && m.media ? miniature(m) : null,
       heure: m ? heure(m.created_at) : "", attente: actions.has("pin:" + id) })),
     onChoisir: (id) => allerAuMessage(id),
     onDesepingler: (id) => basculerEpingle(id),

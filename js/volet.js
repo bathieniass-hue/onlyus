@@ -19,7 +19,6 @@ export function ouvrirVolet(titre) {
     window.removeEventListener("hashchange", fermer);
     document.removeEventListener("keydown", echap);
     voile.classList.remove("visible");
-    feuille.style.height = "";
     feuille.style.transform = "translateY(100%)";
     setTimeout(() => voile.remove(), 260);
   };
@@ -55,6 +54,26 @@ export function ouvrirVolet(titre) {
   feuille.addEventListener("pointercancel", fin);
   feuille.addEventListener("click", (e) => { if (avale) { avale = false; e.stopPropagation(); e.preventDefault(); } }, true);
   feuille.addEventListener("wheel", (e) => { if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
+
+  // Agrandi et tout en haut du contenu : tirer vers le bas suit le doigt puis ferme le volet ; sinon le contenu défile normalement.
+  let t0 = null, tdy = 0;
+  corps.addEventListener("touchstart", (e) => { t0 = feuille.classList.contains("grand") && corps.scrollTop <= 0 ? e.touches[0].clientY : null; tdy = 0; }, { passive: true });
+  corps.addEventListener("touchmove", (e) => {
+    if (t0 === null) return;
+    tdy = e.touches[0].clientY - t0;
+    if (tdy <= 0 || corps.scrollTop > 0) { if (tdy <= 0) t0 = null; return; }
+    if (e.cancelable) e.preventDefault();
+    feuille.classList.add("glisse");
+    feuille.style.height = `${Math.max(innerHeight * 0.3, innerHeight * 0.92 - tdy)}px`;
+  }, { passive: false });
+  const finTouch = () => {
+    if (t0 === null) return;
+    t0 = null; feuille.classList.remove("glisse");
+    if (tdy > 100) fermer(); else feuille.style.height = "";
+    tdy = 0;
+  };
+  corps.addEventListener("touchend", finTouch);
+  corps.addEventListener("touchcancel", finTouch);
 
   croix.addEventListener("click", fermer);
   voile.addEventListener("click", (e) => { if (e.target === voile) fermer(); });

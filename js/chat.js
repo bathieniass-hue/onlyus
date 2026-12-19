@@ -1281,6 +1281,23 @@ function ouvrirPuis(faire) {
 
 // Galerie « Photos » (accueil de la discussion et discussion). Toucher = ouvrir la photo ; APPUI LONG = sélectionner
 // (puis toucher pour ajouter / retirer) ; barre : Renvoyer, Partager, Supprimer ; Retour ou ✕ = quitter la sélection.
+// V0.16.18 : petite copie (320 px) de chaque photo pour la grille : le défilement reste fluide (les photos entières pèsent lourd à décoder).
+const vignettes = new Map();   // chemin -> url ; shortcut: gardées jusqu'à la fermeture de l'app, quelques Ko chacune
+async function vignette(chemin) {
+  if (vignettes.has(chemin)) return vignettes.get(chemin);
+  try {
+    const blob = await photos.blobPhoto(chemin);
+    if (!blob) return null;
+    const bmp = await createImageBitmap(blob, { resizeWidth: 320, resizeQuality: "medium" });
+    const c = el("canvas"); c.width = bmp.width; c.height = bmp.height;
+    c.getContext("2d").drawImage(bmp, 0, 0); bmp.close();
+    const petite = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.8));
+    if (!petite) throw new Error("vignette");
+    const url = URL.createObjectURL(petite);
+    vignettes.set(chemin, url);
+    return url;
+  } catch { return photos.urlPhoto(chemin); }   // navigateur sans redimensionnement : la photo entière, comme avant
+}
 function voletPhotos() {
   const { corps, fermer } = ouvrirVolet("Photos");
   if (!photosDeLaDiscussion().length) return corps.append(volet_vide("Les photos de la discussion apparaîtront ici."));
@@ -1290,16 +1307,16 @@ function voletPhotos() {
   const grille = el("div", { class: "volet-grille" });
   const nb = el("span", { class: "vg-nb" });
   const ordre = () => photosDeLaDiscussion().filter((c) => choisies.has(c)).reverse();   // du plus ancien au plus récent
-  const bouton = (texte, auClic) => el("button", { type: "button", class: "vg-btn", text: texte, onclick: auClic });
+  const bouton = (icone, libelle, auClic) => el("button", { type: "button", class: "vg-btn", "aria-label": libelle, title: libelle, onclick: auClic }, menu.icone(icone, 22));
   const barre = el("div", { class: "vg-barre", hidden: true },
     el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: "✕", onclick: () => quitter() }), nb,
-    bouton("Renvoyer", () => renvoyer()), bouton("Partager", () => partager()), bouton("Supprimer", () => supprimer()));
+    bouton("renvoyer", "Renvoyer", () => renvoyer()), bouton("partager", "Partager", () => partager()), bouton("supprimer", "Supprimer", () => supprimer()));
   corps.append(barre, grille);
 
   function maj() {
     const n = choisies.size;
     barre.hidden = n === 0;
-    nb.textContent = `${n} sélectionnée${n > 1 ? "s" : ""}`;
+    nb.textContent = String(n); nb.setAttribute("aria-label", `${n} sélectionnée${n > 1 ? "s" : ""}`);
     grille.classList.toggle("en-choix", n > 0);
     for (const t of grille.children) t.classList.toggle("choisie", choisies.has(t.dataset.chemin));
     if (n && !couchePosee) { couchePosee = true; couche(quitter, () => choisies.size > 0); }   // Retour du téléphone : d'abord quitter la sélection
@@ -1318,15 +1335,14 @@ function voletPhotos() {
       if (!e.isIntersecting) continue;
       vue.unobserve(e.target);
       const img = e.target.querySelector("img");
-      Promise.resolve(photos.urlPhoto(e.target.dataset.chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
+      vignette(e.target.dataset.chemin).then((u) => { if (u) img.src = u; }).catch(() => {});
     }
   });
   function tuile(chemin) {
-    const img = el("img", { alt: "", draggable: "false" });
+    const img = el("img", { alt: "", draggable: "false", decoding: "async" });
     const t = el("button", { type: "button", class: "vg-tuile", "aria-label": "Voir la photo" }, img, el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
     t.dataset.chemin = chemin;
-    const connue = photos.urlConnue(chemin);
-    if (connue) img.src = connue; else vue.observe(t);
+    vue.observe(t);
     let minuteur = 0, x0 = 0, y0 = 0;
     const lacher = () => { clearTimeout(minuteur); minuteur = 0; };
     t.addEventListener("pointerdown", (e) => {
@@ -1396,7 +1412,7 @@ function voletEpingles() {
       el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
       ligneApercu(m ? apercuDe(m) : { texte: "Chargement…" }, 140),
       el("small", { text: m ? heure(m.created_at) : "" })),
-    m && m.media ? miniature(m) : null)));
+    m && m.media ? miniature(m, "miniature grande") : null)));
 }
 
 async function voletStickers() {

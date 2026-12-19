@@ -681,32 +681,52 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 /* V0.16.3 : le panneau garde sa place (et donc la barre de saisie la sienne) mais n'affiche rien, le temps que le clavier arrive */
 .emoji-clavier.reserve { visibility: hidden; animation: none; }
 
-/* --- Mascottes OnlyUs (js/mascottes.js) : animations légères, uniquement transform/opacity (fluide sur téléphone) --- */
-.duo { --taille: 92px; position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 2px; }
-.duo.petit { --taille: 64px; margin: 0 auto 8px; }
-.mascotte { display: block; width: var(--taille); aspect-ratio: 136 / 150; }
-.mascotte svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.mascotte .corps { animation: masc-flotte 3.6s ease-in-out infinite; }
-.mascotte.fille .corps { animation-delay: -1.8s; }
-.mascotte.saute .corps { animation: masc-saute .5s ease-out; }
-.mascotte .oeil { transform-box: fill-box; transform-origin: center; animation: masc-cligne 5s infinite; }
-.mascotte.fille .oeil { animation-delay: -2.2s; }
-.garcon .bras { transform-origin: 28px 124px; animation: masc-salue-g 3.2s ease-in-out infinite; }
-.fille .bras { transform-origin: 92px 124px; animation: masc-salue-d 3.2s ease-in-out infinite; animation-delay: -1s; }
-.duo .coeur { position: absolute; top: 4px; left: 50%; translate: -50% 0; color: #ec4899; font-size: 1.1rem; line-height: 1; animation: masc-bat 1.6s ease-in-out infinite; }
-.duo.entree .garcon { animation: masc-entre-g 1s cubic-bezier(.2, .9, .3, 1.2) both; }
-.duo.entree .fille { animation: masc-entre-d 1s .3s cubic-bezier(.2, .9, .3, 1.2) both; }
-.duo.entree .coeur { animation: masc-pop .6s 1.3s cubic-bezier(.2, .9, .3, 1.4) backwards, masc-bat 1.6s 1.9s ease-in-out infinite; }
+/* --- Mascottes OnlyUs (js/mascottes.js) : images 2.5D + animations CSS. Uniquement transform / opacity : fluide sur Android et iPhone. --- */
+.duo { --taille: 116px; --ry: 0deg; position: relative; display: flex; justify-content: center; align-items: flex-end; min-height: calc(var(--taille) * 1.5); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.duo.petit { --taille: 76px; margin: 0 auto 8px; }
+.scene { position: relative; display: flex; justify-content: center; align-items: flex-end; }
+.mascotte { position: relative; display: block; width: var(--taille); margin: 0 -5px; transition: opacity .2s; }
+.mascotte.garcon { aspect-ratio: 265 / 331; --ry: 9deg; }
+.mascotte.fille { aspect-ratio: 287 / 322; width: calc(var(--taille) * 1.1); --ry: -9deg; }
+.corps { position: absolute; inset: 0; transform-origin: 50% 100%; animation: masc-respire 4.2s ease-in-out infinite; will-change: transform; }
+.fille .corps { animation-delay: -2.1s; }
+.corps img, .calin, .run { display: block; -webkit-user-select: none; user-select: none; pointer-events: none; }
+.corps img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.m-blink, .m-salut { opacity: 0; }
+.m-idle { animation: masc-idle 11s infinite; }
+.m-blink { animation: masc-cligne 11s infinite; }
+.m-salut { animation: masc-salut 11s infinite; }
+.fille img { animation-delay: -5.5s; }   /* Elle et Lui ne clignent ni ne saluent en même temps */
+.calin { position: absolute; left: 50%; bottom: 0; width: calc(var(--taille) * 1.25); translate: -50% 0; opacity: 0; transform-origin: 50% 100%; }
+.duo.fait-calin .mascotte { opacity: 0; }
+.duo.fait-calin .coeur { opacity: 0; }   /* le câlin est plus haut que les deux bustes : le cœur flottant lui cachait le visage */
+.duo.fait-calin .calin { opacity: 1; animation: masc-calin .55s cubic-bezier(.2, .9, .3, 1.3) backwards, masc-respire 4.2s .55s ease-in-out infinite; }
+.coeur { position: absolute; bottom: calc(var(--taille) * 1.28); left: 50%; translate: -50% 0; color: #ec4899; font-size: calc(var(--taille) * .2); line-height: 1; animation: masc-bat 1.6s ease-in-out infinite; }
+.pouf { position: absolute; left: 50%; bottom: 75%; translate: -50% 0; opacity: 0; font-size: calc(var(--taille) * .16); line-height: 1; pointer-events: none; }
+.p1 { --dx: -64px; --d: 0s; color: #3b82f6; } .p2 { --dx: -30px; --d: .12s; color: #ec4899; } .p3 { --dx: 0px; --d: .05s; color: #a855f7; }
+.p4 { --dx: 30px; --d: .2s; color: #3b82f6; } .p5 { --dx: 64px; --d: .08s; color: #ec4899; }
+.duo.fait-calin .pouf { animation: masc-monte 1.5s var(--d) ease-out both; }
+/* Ouverture : ils courent l'un vers l'autre (0 à 1,25 s), se retrouvent en câlin (1,2 s), cœurs, puis respirent jusqu'à l'entrée dans l'app. */
+.duo.entree { --f: .56; display: block; width: min(88vw, 340px); height: calc(var(--f) * 420px); min-height: 0; cursor: default; }
+.entree .scene { position: absolute; inset: 0; }
+.entree .mascotte, .entree .coeur { display: none; }
+.entree .calin { width: calc(var(--f) * 346px); opacity: 1; animation: masc-calin .55s 1.2s cubic-bezier(.2, .9, .3, 1.3) backwards, masc-respire 4.2s 1.8s ease-in-out infinite; }
+.run { position: absolute; bottom: 0; }
+.run.g { left: 8%; width: calc(var(--f) * 338px); animation: masc-vers-d 1.25s cubic-bezier(.25, .75, .4, 1) both, masc-trot .17s ease-in-out 8 alternate, masc-disparait .15s 1.25s forwards; }
+.run.f { right: 8%; width: calc(var(--f) * 239px); scale: -1 1; animation: masc-vers-g 1.25s cubic-bezier(.25, .75, .4, 1) both, masc-trot .17s ease-in-out 8 alternate, masc-disparait .15s 1.25s forwards; }
+.entree .pouf { bottom: 75%; animation: masc-monte 1.6s calc(1.3s + var(--d)) ease-out both; }
+@keyframes masc-respire { 0%, 100% { transform: perspective(600px) rotateY(var(--ry)) scale(1); } 50% { transform: perspective(600px) rotateY(calc(var(--ry) * .5)) translateY(-1.5%) scale(1.012, 1.022); } }
+@keyframes masc-idle { 0%, 73% { opacity: 1; } 73.01%, 88% { opacity: 0; } 88.01%, 100% { opacity: 1; } }
+@keyframes masc-salut { 0%, 70% { opacity: 0; } 73%, 88% { opacity: 1; } 91%, 100% { opacity: 0; } }
+@keyframes masc-cligne { 0%, 18% { opacity: 0; } 18.01%, 19.4% { opacity: 1; } 19.41%, 46% { opacity: 0; } 46.01%, 47.4% { opacity: 1; } 47.41%, 100% { opacity: 0; } }
+@keyframes masc-calin { from { opacity: 0; transform: scale(.7); } 60% { transform: scale(1.08, .94); } }
+@keyframes masc-bat { 50% { transform: scale(1.25); } }
+@keyframes masc-monte { 0% { opacity: 0; transform: translate(0, 0) scale(.4); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), -110px) scale(1.1); } }
+@keyframes masc-vers-d { from { translate: -115% 0; } }
+@keyframes masc-vers-g { from { translate: 115% 0; } }
+@keyframes masc-trot { to { transform: translateY(-8px) scaleY(1.03); } }
+@keyframes masc-disparait { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .corps, .m-idle, .m-blink, .m-salut, .coeur, .pouf, .calin, .run { animation: none !important; } .duo.entree .run { display: none; } }
 .accueil-tete { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 16px 18px; border-radius: 24px; background: linear-gradient(160deg, var(--c100), var(--c50)); }
 .accueil-tete .grand { overflow-wrap: anywhere; }
 .vide .duo { margin-bottom: 12px; }
-@keyframes masc-flotte { 50% { transform: translateY(-3px); } }
-@keyframes masc-saute { 30% { transform: translateY(-16px) scale(.97, 1.04); } 60% { transform: translateY(0) scale(1.05, .94); } 100% { transform: none; } }
-@keyframes masc-cligne { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
-@keyframes masc-salue-d { 0%, 45%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-16deg); } 20%, 40% { transform: rotate(8deg); } }
-@keyframes masc-salue-g { 0%, 45%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-8deg); } }
-@keyframes masc-pop { from { transform: scale(0); } }
-@keyframes masc-bat { 50% { transform: scale(1.25); } }
-@keyframes masc-entre-g { from { transform: translateX(-70px); opacity: 0; } }
-@keyframes masc-entre-d { from { transform: translateX(70px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .mascotte .corps, .mascotte .oeil, .mascotte .bras, .duo .coeur, .duo.entree .mascotte, .duo.entree .coeur { animation: none; } }

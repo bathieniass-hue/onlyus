@@ -4,7 +4,7 @@ import { el, toast } from "./ui.js";
 import { couche } from "./navigation.js";
 import { state } from "./state.js";
 
-export const CORPS_STICKER = "Autocollant";
+export const CORPS_STICKER = "Sticker";
 const COTE = 384, QUALITE = 0.7;
 export const formeDe = (chemin) => { const r = /_s(c?)\.jpg$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
 export const suffixe = (forme) => (forme === "rond" ? "_sc" : "_s");
@@ -103,7 +103,7 @@ export async function ouvrirFiche({ blob, forme }, { rangee = false } = {}) {
   const feuille = el("div", { class: "stk-feuille" },
     el("div", { class: "stk-tete" }, el("div", { class: "sp-poignee", "aria-hidden": "true" }),
       el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }),
-      el("img", { class: `stk-apercu stk-${forme}`, src: url, alt: "Autocollant" })),
+      el("img", { class: `stk-apercu stk-${forme}`, src: url, alt: "Sticker" })),
     liste);
   const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Sticker" }, feuille);
   // Le relâchement de l'appui long ne doit pas refermer la fiche.

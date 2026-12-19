@@ -348,9 +348,9 @@ function estEpingle(id) {
 }
 
 // V0.16.16 : aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
-// autocollant : icône + « Autocollant » + miniature (dans une réponse : la petite image seule, sous le nom).
+// sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
-  if (m.media && stickerDe(m)) return { icone: "autocollant", texte: "Autocollant", sticker: true };
+  if (m.media && stickerDe(m)) return { icone: "sticker", texte: "Sticker", sticker: true };
   if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };
   return { icone: null, texte: m.body };
 }
@@ -420,7 +420,7 @@ const legendeDe = (m) => (m.media && !stickerDe(m) && m.body !== photos.LEGENDE_
 
 // V0.14 : un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
 function elementSticker(m) {
-  const img = el("img", { alt: "Autocollant", draggable: "false" });
+  const img = el("img", { alt: "Sticker", draggable: "false" });
   const connue = photos.urlConnue(m.media.path);
   if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
   const cadre = el("div", { class: `sticker-img stk-${stickerDe(m)}` }, img);
@@ -1313,11 +1313,20 @@ function voletPhotos() {
     }
     maj();
   }
+  const vue = new IntersectionObserver((entrees) => {   // V0.16.17 : chaque photo ne se charge que quand sa case devient visible (le volet s'ouvre vite)
+    for (const e of entrees) {
+      if (!e.isIntersecting) continue;
+      vue.unobserve(e.target);
+      const img = e.target.querySelector("img");
+      Promise.resolve(photos.urlPhoto(e.target.dataset.chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
+    }
+  });
   function tuile(chemin) {
-    const img = el("img", { alt: "", draggable: "false", loading: "lazy" });
-    Promise.resolve(photos.urlPhoto(chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
+    const img = el("img", { alt: "", draggable: "false" });
     const t = el("button", { type: "button", class: "vg-tuile", "aria-label": "Voir la photo" }, img, el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
     t.dataset.chemin = chemin;
+    const connue = photos.urlConnue(chemin);
+    if (connue) img.src = connue; else vue.observe(t);
     let minuteur = 0, x0 = 0, y0 = 0;
     const lacher = () => { clearTimeout(minuteur); minuteur = 0; };
     t.addEventListener("pointerdown", (e) => {
@@ -1383,9 +1392,11 @@ function voletEpingles() {
   const liste = elementsEpingles();
   if (!liste.length) return corps.append(volet_vide("Aucun message épinglé. Appuyez longuement sur un message pour l'épingler."));
   corps.append(...liste.map(({ id, m }) => el("button", { type: "button", class: "volet-ligne", onclick: () => ouvrirPuis(() => allerAuMessage(id)) },
-    el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
-    el("span", { text: m ? extrait(m.body, 140) : "Chargement…" }),
-    el("small", { text: m ? heure(m.created_at) : "" }))));
+    el("span", { class: "epingle-corps" },
+      el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
+      ligneApercu(m ? apercuDe(m) : { texte: "Chargement…" }, 140),
+      el("small", { text: m ? heure(m.created_at) : "" })),
+    m && m.media ? miniature(m) : null)));
 }
 
 async function voletStickers() {

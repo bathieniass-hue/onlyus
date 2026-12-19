@@ -94,9 +94,9 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   const rech = el("button", { type: "button", class: "emoji-outil", "aria-label": "Rechercher (bientôt)", title: "Rechercher (bientôt)" });
   rech.innerHTML = ICONE_RECHERCHE;
   const segments = el("div", { class: "emoji-segments", role: "group", "aria-label": "Type" },
-    bientot("Emojis", ICONE_VISAGE, true), bientot("GIF", "GIF"), bientot("Autocollants", ICONE_STICKER, Boolean(autocollants)));
+    bientot("Emojis", ICONE_VISAGE, true), bientot("GIF", "GIF"), bientot("Stickers", ICONE_STICKER, Boolean(autocollants)));
   const [segEmojis, , segStickers] = segments.children;
-  segStickers.title = "Autocollants";
+  segStickers.title = "Stickers";
   segStickers.setAttribute("aria-pressed", "false");
   const eff = el("button", { type: "button", class: "emoji-outil emoji-effacer", "aria-label": "Effacer", title: "Effacer" });
   eff.innerHTML = ICONE_EFFACER;

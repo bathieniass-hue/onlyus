@@ -301,7 +301,8 @@ export async function ouvrirVisionneuse(opts) {
   const btnPlus = el("button", { type: "button", class: "ap-bouton", "aria-label": "Plus d'options", "aria-haspopup": "menu" }, icone("plus", 24, true));
   const btnSupprimer = el("button", { type: "button", class: "vis-menu-item", role: "menuitem" }, icone("supprimer", 22), el("span", { text: "Supprimer" }));
   const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnSupprimer);
-  const scene = el("div", { class: "ap-scene" }, image, attente);
+  const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // V0.16.20 : la photo voisine suit le doigt, collée à la photo affichée
+  const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
   const legendeEl = el("p", { class: "vis-legende" });
   const champ = el("input", { type: "text", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
     enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
@@ -346,22 +347,37 @@ export async function ouvrirVisionneuse(opts) {
   const agir = (nom, ...args) => { const f = liste[i][nom]; if (!f) return; fermer(); f(...args); };
 
   // ---------- Balayage : gauche/droite = autre photo, haut/bas = fermer ----------
+  let voisineDe = null, cote = 1;   // cote : +1 = la voisine arrive par la droite, -1 = par la gauche
+  const poserVoisine = (cible) => {
+    if (voisineDe === cible) return;
+    voisineDe = cible;
+    const u = urlConnue(liste[cible].chemin);
+    if (u) { voisine.src = u; return; }
+    voisine.removeAttribute("src");
+    Promise.resolve(urlPhoto(liste[cible].chemin)).then((url) => { if (url && voisineDe === cible) voisine.src = url; }).catch(() => {});
+  };
+  const cacherVoisine = () => { voisine.hidden = true; voisine.style.transition = ""; voisine.style.transform = ""; voisineDe = null; };
   const rebond = () => {
     scene.style.transition = image.style.transition = racine.style.transition = "transform .18s ease-out, opacity .18s";
     scene.style.transform = image.style.transform = ""; racine.style.opacity = "";
-    setTimeout(() => { scene.style.transition = image.style.transition = racine.style.transition = ""; }, 200);
+    if (!voisine.hidden) { voisine.style.transition = "transform .18s ease-out"; voisine.style.transform = `translateX(${cote * scene.clientWidth}px)`; }
+    setTimeout(() => { scene.style.transition = image.style.transition = racine.style.transition = ""; cacherVoisine(); }, 200);
   };
-  function aller(cible, dir) {   // dir : +1 = la photo sort vers la gauche (balayage vers la gauche), -1 = vers la droite
+  function aller(cible, dir, dx0 = 0) {   // dir : +1 = la photo sort vers la gauche (balayage vers la gauche), -1 = vers la droite ; dx0 : position du doigt
     enAnimation = true;
-    image.style.transition = "transform .15s ease-in";
-    image.style.transform = `translateX(${-dir * 100}%)`;
+    const L = scene.clientWidth;
+    poserVoisine(cible);
+    voisine.hidden = false; voisine.style.transition = image.style.transition = "none";
+    voisine.style.transform = `translateX(${dir * L + dx0}px)`; image.style.transform = `translateX(${dx0}px)`;
+    void image.offsetWidth;
+    voisine.style.transition = image.style.transition = "transform .18s ease-out";
+    voisine.style.transform = "translateX(0)"; image.style.transform = `translateX(${-dir * L}px)`;
     setTimeout(() => {
       i = cible; afficher();
-      image.style.transition = "none"; image.style.transform = `translateX(${dir * 100}%)`;
+      image.style.transition = "none"; image.style.transform = ""; cacherVoisine();
       void image.offsetWidth;
-      image.style.transition = "transform .18s ease-out"; image.style.transform = "";
-      setTimeout(() => { image.style.transition = ""; enAnimation = false; }, 200);
-    }, 150);
+      image.style.transition = ""; enAnimation = false;
+    }, 190);
   }
   function sortir(dy) {
     enAnimation = true;
@@ -391,8 +407,15 @@ export async function ouvrirVisionneuse(opts) {
     const dt = Math.max(1, maintenant - g.pt);
     g.vx = (t.clientX - g.px) / dt; g.vy = (t.clientY - g.py) / dt; g.px = t.clientX; g.py = t.clientY; g.pt = maintenant;
     if (g.axe === "x") {
-      const bout = !liste[cibleGeste(g.dx)];   // plus de photo de ce côté : on résiste
+      const cible = cibleGeste(g.dx), bout = !liste[cible];   // plus de photo de ce côté : on résiste
       image.style.transform = `translateX(${g.dx * (bout ? 0.3 : 1)}px)`;
+      if (bout) cacherVoisine();
+      else {
+        cote = g.dx < 0 ? 1 : -1;
+        poserVoisine(cible);
+        voisine.hidden = false; voisine.style.transition = "none";
+        voisine.style.transform = `translateX(${g.dx + cote * scene.clientWidth}px)`;
+      }
     } else {
       scene.style.transform = `translateY(${g.dy}px)`;
       racine.style.opacity = String(1 - Math.min(Math.abs(g.dy) / 320, 0.65));
@@ -404,7 +427,7 @@ export async function ouvrirVisionneuse(opts) {
     if (s.axe === "x") {
       const sens = s.dx < 0 ? 1 : -1;   // 1 : balayage vers la gauche ; -1 : vers la droite
       const assez = Math.abs(s.dx) > 60 || (Math.abs(s.vx) > 0.5 && Math.sign(s.vx) === -sens);   // distance, ou coup de doigt rapide dans le bon sens
-      if (assez && liste[cibleGeste(s.dx)]) return aller(cibleGeste(s.dx), sens);
+      if (assez && liste[cibleGeste(s.dx)]) return aller(cibleGeste(s.dx), sens, s.dx);
       rebond();
     } else if (Math.abs(s.dy) > 100 || Math.abs(s.vy) > 0.6) sortir(s.dy);
     else rebond();

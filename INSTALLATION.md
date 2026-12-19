@@ -1,21 +1,18 @@
-# OnlyUs V0.16.18 (différentiel, remplace la 0.16.17)
+# OnlyUs V0.16.19 (différentiel, remplace la 0.16.18)
 
-Aucun changement Supabase. Remplace sur GitHub ces 5 fichiers (mêmes dossiers) :
+Aucun changement Supabase. Remplace sur GitHub ces 3 fichiers (mêmes dossiers) :
 
 - sw.js
 - css/style.css
-- js/chat.js
-- js/message-menu.js
-- js/volet.js
+- js/photos.js
 
-À installer par-dessus la 0.16.17. Puis recharge l'app.
+À installer par-dessus la 0.16.18. Puis recharge l'app.
 
-## Ce qui change
-- Volet Épinglés (accueil de la discussion) : la photo / le sticker à droite est plus grand (38 % de la largeur du bloc).
-- Photos sélectionnées : Renvoyer, Partager, Supprimer deviennent des icônes ; le nombre sélectionné tient sur une ligne.
-- Volets Photos et Épinglés : agrandi et tout en haut du contenu, tirer vers le bas ferme le volet.
-- Volet Photos : la grille utilise des petites copies (320 px) des photos, le défilement est plus fluide.
+## Ce qui change (photo ouverte en grand)
+- Barre du haut : Partager, Télécharger, Renvoyer, puis trois points tout à droite.
+- Supprimer est dans le menu des trois points (même confirmation qu'avant).
+- Partager ouvre le partage du téléphone ; Télécharger enregistre la photo directement.
 
 ## À tester sur téléphone
-Ouvrir Photos, défiler la grille, sélectionner, tirer vers le bas depuis le haut ; ouvrir Épinglés (photo et sticker épinglés).
+Ouvrir une photo : Partager, Télécharger, Renvoyer, puis trois points > Supprimer. Toucher ailleurs ferme le menu.
 Pas encore testé sur un vrai téléphone.

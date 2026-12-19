@@ -559,7 +559,7 @@ body.en-selection .toast { top: auto; bottom: 150px; }
    un peu plus grand ; pendant la saisie, l'icône Photos disparaît et le trombone prend sa place. */
 .topbar { justify-content: flex-end; padding: env(safe-area-inset-top) 16px 0; border-bottom: 0; }
 .topbar:has(#btn-installer:not([hidden])) { padding: calc(env(safe-area-inset-top) + 8px) 16px 8px; }
-.msgs .bulle p { font-size: 1.08rem; }
+.msgs .bulle p { font-size: calc(1.08rem * var(--msg-echelle, 1)); font-family: var(--msg-police, inherit); }   /* V0.17 : réglé dans Profil > Thème de discussion */
 .composer.avec-texte .btn-galerie { display: none; }
 .composer.avec-texte .ligne-saisie > .btn-photo:not(.btn-galerie) { margin-right: 2px; }
 
@@ -730,3 +730,17 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .accueil-tete { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 16px 18px; border-radius: 24px; background: linear-gradient(160deg, var(--c100), var(--c50)); }
 .accueil-tete .grand { overflow-wrap: anywhere; }
 .vide .duo { margin-bottom: 12px; }
+
+/* --- Thème de discussion (V0.17) --- */
+.theme-titre { margin-top: 20px; }
+.apercu-theme { padding: 6px 0; }
+.apercu-theme .msg { margin-inline: 0; padding-inline: 0; }
+.choix-polices { display: flex; flex-direction: column; gap: 8px; }
+.choix-police { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 56px; padding: 10px 14px; text-align: left;
+  border: 2px solid var(--bordure); border-radius: 14px; background: #fff; color: var(--texte); font: inherit; cursor: pointer; }
+.choix-police-nom { font-size: .78rem; font-weight: 700; color: var(--c700); }
+.choix-police-exemple { font-size: 1.05rem; overflow-wrap: anywhere; }
+.choix-police[aria-pressed="true"] { border-color: var(--c500); background: var(--c50); box-shadow: 0 0 0 1px var(--c500); }
+.choix-police:focus-visible { outline: 2px solid var(--c500); outline-offset: 2px; }
+.carte .btn-secondaire { margin-top: 16px; }
+.carte .btn-secondaire:disabled { opacity: .5; }

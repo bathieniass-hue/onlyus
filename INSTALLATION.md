@@ -1,18 +1,20 @@
-# OnlyUs V0.16.20 (différentiel, remplace la 0.16.19)
+# OnlyUs V0.16.21 (différentiel, remplace la 0.16.20)
 
-Aucun changement Supabase. Remplace sur GitHub ces 3 fichiers (mêmes dossiers) :
+Aucun changement Supabase. Remplace sur GitHub ces 4 fichiers (mêmes dossiers) :
 
 - sw.js
 - css/style.css
-- js/photos.js
+- js/volet.js
+- js/chat.js
 
-À installer par-dessus la 0.16.19. Puis recharge l'app.
+À installer par-dessus la 0.16.20. Puis recharge l'app.
 
-## Ce qui change (photo ouverte en grand)
-- En balayant gauche/droite sans lâcher, la photo voisine arrive collée à la photo affichée et suit le doigt.
-- Au relâchement : elle termine d'entrer (assez glissé ou coup de doigt rapide) ou les deux reviennent en place.
-- Même effet avec les flèches du clavier. Aux extrémités (plus de photo) : résistance, comme avant.
+## Ce qui change (volets Photos, Épinglés, Stickers de l'accueil de la discussion)
+- Glissement : le volet ne change plus de hauteur, il se déplace seulement (transform) : plus de recalcul de la page à chaque mouvement du doigt.
+- Ouverture : les petites copies des photos sont créées une à la fois (plus de pic de décodage), et réutilisées ensuite.
+- Épinglés et citations : les photos utilisent aussi ces petites copies au lieu de la photo entière.
+- Comportement inchangé : à moitié → glisser vers le haut agrandit ; agrandi et en haut du contenu → tirer vers le bas ferme.
 
 ## À tester sur téléphone
-Balayer lentement sans lâcher dans les deux sens, relâcher à mi-chemin (retour) et au-delà (changement), sur une série de photos et sur une seule.
+Ouvrir Photos et Épinglés, glisser le volet (haut, bas, fermeture), défiler la grille, rouvrir le volet (2e ouverture plus rapide).
 Pas encore testé sur un vrai téléphone.

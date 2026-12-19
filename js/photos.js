@@ -23,7 +23,9 @@ const TRACES = {
   retour: "M15 5l-7 7 7 7",
   envoyer: "M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z",
   supprimer: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
-  partager: "M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5",
+  partager: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
+  telecharger: "M12 3v12M7 10l5 5 5-5M5 19h14",
+  plus: "M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   renvoyer: "M15 4l6 6-6 6M21 10H9a6 6 0 0 0-6 6v4",
 };
 function icone(nom, taille = 24, plein = false) {
@@ -293,8 +295,12 @@ export async function ouvrirVisionneuse(opts) {
   const auteurTxt = el("strong"), quandTxt = el("small");
   const btnRetour = el("button", { type: "button", class: "ap-bouton", "aria-label": "Fermer" }, icone("retour", 26));
   const btnRenvoyer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Renvoyer cette photo" }, icone("renvoyer", 24));
-  const btnPartager = el("button", { type: "button", class: "ap-bouton", "aria-label": "Enregistrer ou partager" }, icone("partager", 24));
-  const btnSupprimer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Supprimer" }, icone("supprimer", 24));
+  const btnPartager = el("button", { type: "button", class: "ap-bouton", "aria-label": "Partager" }, icone("partager", 24));
+  const btnTelecharger = el("button", { type: "button", class: "ap-bouton", "aria-label": "Télécharger" }, icone("telecharger", 24));
+  // V0.16.19 : Supprimer est dans le menu « trois points » (tout à droite de la barre).
+  const btnPlus = el("button", { type: "button", class: "ap-bouton", "aria-label": "Plus d'options", "aria-haspopup": "menu" }, icone("plus", 24, true));
+  const btnSupprimer = el("button", { type: "button", class: "vis-menu-item", role: "menuitem" }, icone("supprimer", 22), el("span", { text: "Supprimer" }));
+  const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnSupprimer);
   const scene = el("div", { class: "ap-scene" }, image, attente);
   const legendeEl = el("p", { class: "vis-legende" });
   const champ = el("input", { type: "text", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
@@ -302,8 +308,8 @@ export async function ouvrirVisionneuse(opts) {
   const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
   const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, champ, btnEnvoyer));
   const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
-    el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnRenvoyer, btnPartager, btnSupprimer),
-    scene, legendeEl, pied);
+    el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger, btnRenvoyer, btnPlus),
+    menuPlus, scene, legendeEl, pied);
 
   let fichier = null, jeton = 0, enAnimation = false;
   const attendre = () => attente.replaceChildren(el("div", { class: "spinner", "aria-hidden": "true" }));
@@ -314,7 +320,7 @@ export async function ouvrirVisionneuse(opts) {
     quandTxt.textContent = [it.quand, liste.length > 1 ? `${i + 1} / ${liste.length}` : ""].filter(Boolean).join(" · ");
     legendeEl.textContent = it.legende || ""; legendeEl.hidden = !it.legende;
     btnRenvoyer.hidden = !it.onRenvoyer;
-    btnSupprimer.hidden = !it.onSupprimer;
+    btnPlus.hidden = !it.onSupprimer; menuPlus.hidden = true;
     pied.hidden = !it.onRepondre;
     champ.value = ""; btnEnvoyer.disabled = true;
     const poser = (url) => {
@@ -422,22 +428,29 @@ export async function ouvrirVisionneuse(opts) {
   window.addEventListener("hashchange", fermer);
   btnRetour.addEventListener("click", fermer);
   btnSupprimer.addEventListener("click", () => agir("onSupprimer"));
+  btnPlus.addEventListener("click", () => { menuPlus.hidden = !menuPlus.hidden; });
+  racine.addEventListener("pointerdown", (e) => { if (!menuPlus.hidden && !menuPlus.contains(e.target) && !btnPlus.contains(e.target)) menuPlus.hidden = true; }, true);
   btnRenvoyer.addEventListener("click", () => agir("onRenvoyer"));
   const envoyerReponse = () => { const texte = champ.value.trim(); if (!texte) return; champ.blur(); agir("onRepondre", texte); };
   champ.addEventListener("input", () => { btnEnvoyer.disabled = !champ.value.trim(); });
   champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyerReponse(); } });
   btnEnvoyer.addEventListener("pointerdown", (e) => e.preventDefault());
   btnEnvoyer.addEventListener("click", envoyerReponse);
+  const telecharger = () => {
+    const a = el("a", { href: URL.createObjectURL(fichier), download: fichier.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  };
   btnPartager.addEventListener("click", async () => {
     if (!fichier) return toast("Photo en cours de chargement…", "info");
     try {
-      if (navigator.canShare?.({ files: [fichier] })) await navigator.share({ files: [fichier] });   // iPhone : « Enregistrer l'image »
-      else {
-        const a = el("a", { href: URL.createObjectURL(fichier), download: fichier.name });
-        document.body.append(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      }
-    } catch (e) { if (e.name !== "AbortError") toast("Enregistrement impossible sur cet appareil.", "erreur"); }
+      if (navigator.canShare?.({ files: [fichier] })) await navigator.share({ files: [fichier] });
+      else telecharger();   // pas de partage sur cet appareil : on télécharge
+    } catch (e) { if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
+  });
+  btnTelecharger.addEventListener("click", () => {
+    if (!fichier) return toast("Photo en cours de chargement…", "info");
+    try { telecharger(); } catch { toast("Téléchargement impossible sur cet appareil.", "erreur"); }
   });
   document.body.append(racine);
   afficher();

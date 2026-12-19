@@ -1,4 +1,6 @@
 // Volet qui monte du bas jusqu'au milieu, s'agrandit en glissant vers le haut, et se ferme.
+// V0.16.21 : le volet garde toujours la même hauteur (92 % de l'écran) et ne fait que se DÉPLACER (transform) :
+// plus de recalcul de la mise en page à chaque mouvement du doigt, le glissement reste fluide.
 import { el } from "./ui.js";
 import { couche } from "./navigation.js";
 
@@ -13,31 +15,38 @@ export function ouvrirVolet(titre) {
   const feuille = el("div", { class: "volet-feuille", role: "dialog", "aria-modal": "true", "aria-label": titre }, tete, corps);
   const voile = el("div", { class: "volet" }, feuille);
 
+  const haut = () => feuille.offsetHeight;                                   // hauteur du volet
+  const yDemi = () => Math.max(0, haut() - Math.round(innerHeight * 0.5));   // position « à moitié » (le haut du volet à mi-écran)
+  const aller = (y) => { feuille.style.transform = `translateY(${y}px)`; };
+  const agrandir = (oui) => { feuille.classList.toggle("grand", oui); aller(oui ? 0 : yDemi()); };
+  const estGrand = () => feuille.classList.contains("grand");
+
   const fermer = () => {
     if (fermerCourant !== fermer) return;
     fermerCourant = null;
     window.removeEventListener("hashchange", fermer);
     document.removeEventListener("keydown", echap);
     voile.classList.remove("visible");
+    feuille.classList.remove("glisse");
     feuille.style.transform = "translateY(100%)";
     setTimeout(() => voile.remove(), 260);
   };
   const echap = (e) => { if (e.key === "Escape") fermer(); };
-  const agrandir = (oui) => feuille.classList.toggle("grand", oui);
 
-  let depart = null, hauteur = 0, dy = 0, glisse = false, avale = false;
+  // Glissement depuis n'importe où quand le volet est à moitié ; depuis l'en-tête seulement quand il est agrandi (le contenu défile alors).
+  let depart = null, y0 = 0, y = 0, glisse = false, avale = false;
   feuille.addEventListener("pointerdown", (e) => {
     avale = false;
-    // Agrandi : le contenu défile normalement, on ne glisse que par l'en-tête.
-    if (feuille.classList.contains("grand") && !tete.contains(e.target)) return;
-    depart = e.clientY; hauteur = feuille.offsetHeight; dy = 0; glisse = false;
+    if (estGrand() && !tete.contains(e.target)) return;
+    depart = e.clientY; y0 = estGrand() ? 0 : yDemi(); y = y0; glisse = false;
   });
   feuille.addEventListener("pointermove", (e) => {
     if (depart === null) return;
-    dy = e.clientY - depart;
+    const dy = e.clientY - depart;
     if (!glisse && Math.abs(dy) < 8) return;
     if (!glisse) { glisse = true; feuille.setPointerCapture(e.pointerId); feuille.classList.add("glisse"); }
-    feuille.style.height = `${Math.min(innerHeight * 0.92, hauteur - dy)}px`;
+    y = Math.min(haut(), Math.max(0, y0 + dy));
+    aller(y);
   });
   const fin = () => {
     if (depart === null) return;
@@ -45,10 +54,9 @@ export function ouvrirVolet(titre) {
     if (!glisse) return;
     avale = true;
     feuille.classList.remove("glisse");
-    const h = feuille.offsetHeight;
-    if (h < innerHeight * 0.35) return fermer();
-    agrandir(dy < -40 ? true : dy > 40 ? false : feuille.classList.contains("grand"));
-    feuille.style.height = "";
+    const dy = y - y0;
+    if (haut() - y < innerHeight * 0.35) return fermer();
+    agrandir(dy < -40 ? true : dy > 40 ? false : estGrand());
   };
   feuille.addEventListener("pointerup", fin);
   feuille.addEventListener("pointercancel", fin);
@@ -57,19 +65,19 @@ export function ouvrirVolet(titre) {
 
   // Agrandi et tout en haut du contenu : tirer vers le bas suit le doigt puis ferme le volet ; sinon le contenu défile normalement.
   let t0 = null, tdy = 0;
-  corps.addEventListener("touchstart", (e) => { t0 = feuille.classList.contains("grand") && corps.scrollTop <= 0 ? e.touches[0].clientY : null; tdy = 0; }, { passive: true });
+  corps.addEventListener("touchstart", (e) => { t0 = estGrand() && corps.scrollTop <= 0 ? e.touches[0].clientY : null; tdy = 0; }, { passive: true });
   corps.addEventListener("touchmove", (e) => {
     if (t0 === null) return;
     tdy = e.touches[0].clientY - t0;
     if (tdy <= 0 || corps.scrollTop > 0) { if (tdy <= 0) t0 = null; return; }
     if (e.cancelable) e.preventDefault();
     feuille.classList.add("glisse");
-    feuille.style.height = `${Math.max(innerHeight * 0.3, innerHeight * 0.92 - tdy)}px`;
+    aller(Math.min(haut(), tdy));
   }, { passive: false });
   const finTouch = () => {
     if (t0 === null) return;
     t0 = null; feuille.classList.remove("glisse");
-    if (tdy > 100) fermer(); else feuille.style.height = "";
+    if (tdy > 100) fermer(); else aller(0);
     tdy = 0;
   };
   corps.addEventListener("touchend", finTouch);
@@ -84,5 +92,6 @@ export function ouvrirVolet(titre) {
   document.body.append(voile);
   voile.offsetHeight;   // déclenche l'animation d'entrée
   voile.classList.add("visible");
+  aller(yDemi());
   return { corps, fermer };
 }

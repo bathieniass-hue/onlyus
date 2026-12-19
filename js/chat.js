@@ -355,9 +355,14 @@ function apercuDe(m) {
   return { icone: null, texte: m.body };
 }
 function miniature(m, classe = "miniature") {
-  const img = el("img", { class: stickerDe(m) ? `${classe} contenir` : classe, alt: "", draggable: "false" });
-  const connue = photos.urlConnue(m.media.path);
-  if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
+  const img = el("img", { class: stickerDe(m) ? `${classe} contenir` : classe, alt: "", draggable: "false", decoding: "async" });
+  if (stickerDe(m)) {
+    const connue = photos.urlConnue(m.media.path);
+    if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
+  } else {   // photo : petite copie (320 px), la photo entière serait décodée pour une case de 46 px
+    const v = vignettes.get(m.media.path);
+    if (v) img.src = v; else vignette(m.media.path).then((u) => { if (u) img.src = u; });
+  }
   return img;
 }
 const ligneApercu = (a, n) => el("span", { class: `ligne-apercu${a.icone ? "" : " plein"}` }, a.icone ? menu.icone(a.icone, 15) : null, el("span", { class: "lib", text: extrait(a.texte, n) }));
@@ -1283,8 +1288,19 @@ function ouvrirPuis(faire) {
 // (puis toucher pour ajouter / retirer) ; barre : Renvoyer, Partager, Supprimer ; Retour ou ✕ = quitter la sélection.
 // V0.16.18 : petite copie (320 px) de chaque photo pour la grille : le défilement reste fluide (les photos entières pèsent lourd à décoder).
 const vignettes = new Map();   // chemin -> url ; shortcut: gardées jusqu'à la fermeture de l'app, quelques Ko chacune
-async function vignette(chemin) {
-  if (vignettes.has(chemin)) return vignettes.get(chemin);
+const vignettesEnCours = new Map();
+let fileVignettes = Promise.resolve();   // une à la fois : pas de pic de décodage pendant l'ouverture du volet
+function vignette(chemin) {
+  if (vignettes.has(chemin)) return Promise.resolve(vignettes.get(chemin));
+  if (!vignettesEnCours.has(chemin)) {
+    const p = fileVignettes.then(() => creerVignette(chemin));
+    fileVignettes = p.catch(() => {});
+    vignettesEnCours.set(chemin, p);
+    p.finally(() => vignettesEnCours.delete(chemin)).catch(() => {});
+  }
+  return vignettesEnCours.get(chemin);
+}
+async function creerVignette(chemin) {
   try {
     const blob = await photos.blobPhoto(chemin);
     if (!blob) return null;

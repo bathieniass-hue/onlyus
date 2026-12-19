@@ -1,19 +1,20 @@
-# OnlyUs V0.16.11 (cumulatif depuis la 0.16.3)
+# OnlyUs V0.16.16 (différentiel)
 
-Fichiers à envoyer sur GitHub (mêmes chemins) :
-`sw.js`, `css/style.css`, `js/navigation.js`, `js/ui.js`, `js/profile.js`, `js/main.js`, `js/chat.js`, `js/photos.js`,
-`js/pieces.js`, `js/selecteur-photos.js`.
-Puis « Commit changes », attendre la publication, et toucher « Actualiser » dans l'application (deux fois si besoin).
-Aucun changement Supabase.
+Aucun changement Supabase. Remplace sur GitHub ces 4 fichiers (mêmes dossiers) :
 
-## Nouveautés de cette version
-- Bandeau des messages épinglés remis dans la discussion ouverte ; il n'apparaît plus dans l'accueil de la discussion
-  (fenêtre « fermée »).
-- Galerie « Photos » (accueil de la discussion et discussion) : appui long sur une photo = sélection ; ensuite toucher
-  pour ajouter / retirer. Barre en haut : Renvoyer, Partager, Supprimer, ✕. Retour du téléphone = quitter la sélection
-  (puis fermer la galerie). Sans sélection, toucher une photo l'ouvre.
-- Photos envoyées / reçues (bloc) : balayage vers la gauche = photo suivante du bloc (sens inverse de la galerie).
-  Galerie : balayage vers la gauche = photo moins récente (inchangé).
+- sw.js
+- js/chat.js
+- js/message-menu.js
+- css/style.css
 
-## Tests
-Visionneuse testée en simulation. Aucun test sur vrai téléphone (galerie, épingles).
+Puis recharge l'app (le nouveau cache se télécharge tout seul).
+
+## Ce qui change
+- Réponse à une photo : icône dessinée (plus d'emoji 📷) + légende ou « Photo » sous le nom, miniature de la photo à droite. La légende n'est plus citée seule.
+- Réponse à un autocollant : petite image de l'autocollant sous le nom (plus le mot « Autocollant »).
+- Même aperçu dans la barre « Répondre à… » au-dessus du champ de saisie.
+- Épinglé (bandeau du haut et liste) : miniature à droite, icône + légende ou « Photo » / « Autocollant ».
+
+## À tester sur téléphone
+Répondre à une photo avec et sans légende, à un autocollant, à une photo ancienne (hors de l'écran), puis épingler une photo et un autocollant.
+Pas encore testé sur un vrai téléphone.

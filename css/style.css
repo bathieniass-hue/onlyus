@@ -133,7 +133,7 @@ body.clavier .nav, body.emojis-ouverts .nav, body.pieces-ouvertes .nav, body.sai
 
 /* --- Accueil --- */
 .salut { color: var(--gris); font-size: 1rem; }
-.grand { font-size: 1.9rem; line-height: 1.15; color: var(--c700); margin: 0; }
+h2.grand { font-size: 1.9rem; line-height: 1.15; color: var(--c700); margin: 0; }
 .ligne { display: flex; align-items: center; gap: 14px; }
 .ligne strong { display: block; }
 .apercu { margin-top: 8px; color: var(--texte); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
@@ -428,7 +428,7 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .photo-cadre img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
 .photo-cadre:focus-visible { outline: 2px solid var(--c500); outline-offset: 1px; }
-.bulle.photo .citation { margin: 3px 3px 5px; }
+.bulle.photo .citation { width: calc(100% - 6px); margin: 3px 3px 5px; padding-right: 8px; }   /* V0.16.17 : ne déborde plus de la bulle (la miniature restait coupée) */
 .bulle.photo .legende { white-space: pre-wrap; overflow-wrap: anywhere; }
 .bulle.photo .pied-photo { display: flow-root; padding: 6px 8px 3px; }
 .bulle.photo > small { padding: 0 8px 3px; }
@@ -666,7 +666,7 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .vg-btn { padding: 7px 12px; border: 0; border-radius: 16px; background: var(--c100); color: var(--c700); font-weight: 600; font-size: .85rem; }
 .vg-btn:last-child { background: #fee2e2; color: #b91c1c; }
 .volet-grille .volet-creer { color: var(--c700); font: inherit; font-weight: 600; }
-.volet-ligne { display: flex; flex-direction: column; gap: 2px; width: 100%; margin-bottom: 8px; padding: 12px; border: 1px solid var(--bordure); border-radius: 14px; background: #fff; color: var(--texte); font: inherit; text-align: left; overflow-wrap: anywhere; }
+.volet-ligne { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 8px; padding: 12px; border: 1px solid var(--bordure); border-radius: 14px; background: #fff; color: var(--texte); font: inherit; text-align: left; overflow-wrap: anywhere; }
 .volet-ligne small, .volet-vide { color: var(--gris); }
 .volet-vide { text-align: center; margin: 24px 12px; }
 @media (prefers-reduced-motion: reduce) { .volet, .volet-feuille { transition: none; } }

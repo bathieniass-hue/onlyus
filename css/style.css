@@ -661,12 +661,13 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .vg-tuile.choisie img { opacity: .75; transform: scale(.9); }
 .vg-barre { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; padding: 6px 2px 10px; background: #fff; border-bottom: 1px solid var(--bordure); }
 .vg-barre[hidden] { display: none; }
-.vg-nb { flex: 1; min-width: 90px; font-weight: 600; color: var(--c700); }
-.vg-x { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--c100); color: var(--c700); font-size: 1rem; }
-.vg-btn { padding: 7px 12px; border: 0; border-radius: 16px; background: var(--c100); color: var(--c700); font-weight: 600; font-size: .85rem; }
+.vg-nb { flex: 1; min-width: 0; font-weight: 700; font-size: 1.1rem; color: var(--c700); }
+.vg-x { width: 42px; height: 42px; border: 0; border-radius: 50%; background: var(--c100); color: var(--c700); font-size: 1rem; }
+.vg-btn { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--c100); color: var(--c700); }
 .vg-btn:last-child { background: #fee2e2; color: #b91c1c; }
 .volet-grille .volet-creer { color: var(--c700); font: inherit; font-weight: 600; }
 .volet-ligne { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 8px; padding: 12px; border: 1px solid var(--bordure); border-radius: 14px; background: #fff; color: var(--texte); font: inherit; text-align: left; overflow-wrap: anywhere; }
+.volet-ligne .miniature.grande { width: 38%; height: 112px; border-radius: 12px; }   /* V0.16.18 : photo / sticker épinglé plus grand, à droite du bloc */
 .volet-ligne small, .volet-vide { color: var(--gris); }
 .volet-vide { text-align: center; margin: 24px 12px; }
 @media (prefers-reduced-motion: reduce) { .volet, .volet-feuille { transition: none; } }

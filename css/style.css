@@ -648,9 +648,7 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 /* Volet des trois boutons de la discussion */
 .volet { position: fixed; inset: 0; z-index: 55; display: flex; align-items: flex-end; justify-content: center; background: transparent; transition: background .25s; }
 .volet.visible { background: rgba(12, 42, 67, .35); }
-.volet-feuille { width: 100%; max-width: 520px; height: 50dvh; display: flex; flex-direction: column; background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(12, 74, 110, .2); transform: translateY(100%); transition: height .25s ease, transform .25s ease; touch-action: none; }
-.volet.visible .volet-feuille { transform: none; }
-.volet-feuille.grand { height: 92dvh; }
+.volet-feuille { width: 100%; max-width: 520px; height: 92dvh; display: flex; flex-direction: column; background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(12, 74, 110, .2); transform: translateY(100%); transition: transform .25s ease; will-change: transform; touch-action: none; }
 .volet-feuille.glisse { transition: none; }
 .volet-tete { position: relative; padding: 18px 16px 8px; touch-action: none; }
 .volet-tete i { position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--bordure); }

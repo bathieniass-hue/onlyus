@@ -1,4 +1,4 @@
-# OnlyUs V0.16.19 (différentiel, remplace la 0.16.18)
+# OnlyUs V0.16.20 (différentiel, remplace la 0.16.19)
 
 Aucun changement Supabase. Remplace sur GitHub ces 3 fichiers (mêmes dossiers) :
 
@@ -6,13 +6,13 @@ Aucun changement Supabase. Remplace sur GitHub ces 3 fichiers (mêmes dossiers) 
 - css/style.css
 - js/photos.js
 
-À installer par-dessus la 0.16.18. Puis recharge l'app.
+À installer par-dessus la 0.16.19. Puis recharge l'app.
 
 ## Ce qui change (photo ouverte en grand)
-- Barre du haut : Partager, Télécharger, Renvoyer, puis trois points tout à droite.
-- Supprimer est dans le menu des trois points (même confirmation qu'avant).
-- Partager ouvre le partage du téléphone ; Télécharger enregistre la photo directement.
+- En balayant gauche/droite sans lâcher, la photo voisine arrive collée à la photo affichée et suit le doigt.
+- Au relâchement : elle termine d'entrer (assez glissé ou coup de doigt rapide) ou les deux reviennent en place.
+- Même effet avec les flèches du clavier. Aux extrémités (plus de photo) : résistance, comme avant.
 
 ## À tester sur téléphone
-Ouvrir une photo : Partager, Télécharger, Renvoyer, puis trois points > Supprimer. Toucher ailleurs ferme le menu.
+Balayer lentement sans lâcher dans les deux sens, relâcher à mi-chemin (retour) et au-delà (changement), sur une série de photos et sur une seule.
 Pas encore testé sur un vrai téléphone.

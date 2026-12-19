@@ -673,8 +673,9 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .garcon .bras { transform-origin: 28px 124px; animation: masc-salue-g 3.2s ease-in-out infinite; }
 .fille .bras { transform-origin: 92px 124px; animation: masc-salue-d 3.2s ease-in-out infinite; animation-delay: -1s; }
 .duo .coeur { position: absolute; top: 4px; left: 50%; translate: -50% 0; color: #ec4899; font-size: 1.1rem; line-height: 1; animation: masc-bat 1.6s ease-in-out infinite; }
-.duo.entree .garcon { animation: masc-entre-g .7s cubic-bezier(.2, .9, .3, 1.2) both; }
-.duo.entree .fille { animation: masc-entre-d .7s .12s cubic-bezier(.2, .9, .3, 1.2) both; }
+.duo.entree .garcon { animation: masc-entre-g 1s cubic-bezier(.2, .9, .3, 1.2) both; }
+.duo.entree .fille { animation: masc-entre-d 1s .3s cubic-bezier(.2, .9, .3, 1.2) both; }
+.duo.entree .coeur { animation: masc-pop .6s 1.3s cubic-bezier(.2, .9, .3, 1.4) backwards, masc-bat 1.6s 1.9s ease-in-out infinite; }
 .accueil-tete { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 16px 18px; border-radius: 24px; background: linear-gradient(160deg, var(--c100), var(--c50)); }
 .accueil-tete .grand { overflow-wrap: anywhere; }
 .vide .duo { margin-bottom: 12px; }
@@ -683,7 +684,8 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 @keyframes masc-cligne { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
 @keyframes masc-salue-d { 0%, 45%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(-16deg); } 20%, 40% { transform: rotate(8deg); } }
 @keyframes masc-salue-g { 0%, 45%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-8deg); } }
+@keyframes masc-pop { from { transform: scale(0); } }
 @keyframes masc-bat { 50% { transform: scale(1.25); } }
 @keyframes masc-entre-g { from { transform: translateX(-70px); opacity: 0; } }
 @keyframes masc-entre-d { from { transform: translateX(70px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .mascotte .corps, .mascotte .oeil, .mascotte .bras, .duo .coeur, .duo.entree .mascotte { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mascotte .corps, .mascotte .oeil, .mascotte .bras, .duo .coeur, .duo.entree .mascotte, .duo.entree .coeur { animation: none; } }

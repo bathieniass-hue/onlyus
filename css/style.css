@@ -276,18 +276,30 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .marque-epingle { width: 12px; height: 12px; fill: currentColor; opacity: .7; margin-right: 3px; vertical-align: -1px; }
 .ico { fill: currentColor; flex: none; }
 
-.citation { display: block; width: calc(100% + 20px); margin: -6px -10px 6px; padding: 6px 12px; text-align: left; border: 0; border-left: 3px solid var(--c500); border-radius: 16px 16px 4px 4px;   /* étirée sur le haut et les côtés de la bulle : il ne reste qu'un fin trait de la bulle autour */
+.citation { display: flex; align-items: center; gap: 8px; width: calc(100% + 20px); margin: -6px -10px 6px; padding: 6px 8px 6px 12px; text-align: left; border: 0; border-left: 3px solid var(--c500); border-radius: 16px 16px 4px 4px;   /* étirée sur le haut et les côtés de la bulle : il ne reste qu'un fin trait de la bulle autour */
   background: rgba(255, 255, 255, .55); color: inherit; font: inherit; font-size: .82rem; cursor: pointer; }
 .autre .citation { background: var(--c50); }
+.citation-corps { flex: 1; min-width: 0; }
 .citation strong { display: block; font-size: .76rem; color: var(--c700); }
-.citation span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; opacity: .9; }
-.citation.indispo span { font-style: italic; opacity: .7; }
+.citation.indispo { padding-right: 12px; }
+.citation.indispo .ligne-apercu { font-style: italic; opacity: .7; }
+/* V0.16.16 : ligne d'aperçu = icône dessinée + texte ; miniature de photo / autocollant à droite (pour la mettre à gauche : .citation { flex-direction: row-reverse }) */
+.ligne-apercu { display: flex; align-items: center; gap: 4px; min-width: 0; opacity: .9; }
+.ligne-apercu .ico { opacity: .75; }
+.ligne-apercu .lib { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: anywhere; }
+.citation .ligne-apercu.plein .lib { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.miniature { flex: none; width: 46px; height: 46px; object-fit: cover; border-radius: 8px; background: var(--c100); }
+.miniature.contenir { object-fit: contain; background: transparent; }
+.miniature.mini-bandeau { width: 34px; height: 34px; border-radius: 6px; }
+.citation-sticker { display: block; height: 42px; width: auto; max-width: 64px; margin-top: 3px; object-fit: contain; }
+.apercu-mini { flex: none; display: flex; align-items: center; }
+.apercu-mini:empty { display: none; }
 
 .bandeau-epingles { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 16px; border: 0; border-bottom: 1px solid var(--bordure);
   background: var(--c50); color: var(--c700); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
 .bandeau-epingles[hidden] { display: none; }
 .compacte .bandeau-epingles { display: none; }   /* V0.16.10 : pas de bandeau épinglé dans la discussion « fermée » (accueil de la discussion) */
-.bandeau-texte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--texte); }
+.bandeau-texte { flex: 1; min-width: 0; display: flex; color: var(--texte); }
 .bandeau-nb { flex: none; font-size: .75rem; color: var(--gris); }
 
 .apercu-reponse { flex: none; display: flex; align-items: center; gap: 4px; margin: 6px 6px 0; padding: 4px 4px 4px 0; border-radius: 12px; background: var(--c50); }
@@ -321,7 +333,9 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .feuille-annuler { justify-content: center; color: var(--gris); margin-top: 4px; }
 .epingle-liste { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
 .epingle-item { display: flex; align-items: stretch; gap: 4px; border: 1px solid var(--bordure); border-radius: 12px; overflow: hidden; }
-.epingle-ligne { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.epingle-ligne { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.epingle-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.epingle-texte.ligne { display: block; }
 .epingle-qui { font-size: .74rem; color: var(--c700); }
 .epingle-texte { font-size: .9rem; color: var(--texte); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .epingle-retirer { flex: none; width: 48px; border: 0; border-left: 1px solid var(--bordure); background: transparent; color: var(--gris); cursor: pointer; display: grid; place-items: center; }

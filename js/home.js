@@ -58,7 +58,7 @@ function rendre() {
 
   racine.replaceChildren(
     el("div", { class: "page" },
-      el("div", { class: "accueil-tete" }, duo({ salue: true }),
+      el("div", { class: "accueil-tete" }, duo(),
         el("p", { class: "salut", text: salutation() }),
         el("h2", { class: "grand", text: state.me.display_name })),
       carteMoitie, carteMessage));

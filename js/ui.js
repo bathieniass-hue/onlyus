@@ -24,7 +24,7 @@ export function el(tag, attrs = {}, ...enfants) {
 
 const ECRANS = ["config", "chargement", "auth", "nouveau-mdp", "code", "appareil", "erreur", "app"];
 // L'écran de chargement (les deux mascottes) reste visible au moins DUREE_ACCUEIL ms à l'ouverture, même si l'application est prête avant.
-const DUREE_ACCUEIL = 3200;
+const DUREE_ACCUEIL = 3600;
 let debutAccueil = 0, attenteAccueil;
 export function afficherEcran(nom) {
   clearTimeout(attenteAccueil);

@@ -24,7 +24,7 @@ import { duo } from "./mascottes.js";
 import { confirmer } from "./message-menu.js";
 
 initViewport();   // V0.11 : mise en page suivant la zone réellement visible (clavier iPhone)
-$("#duo-chargement").append(duo({ entree: true, salue: true }));
+$("#duo-chargement").append(duo({ entree: true }));
 initPWA();
 
 const VUES = { accueil: home, discussion: chat, profil };

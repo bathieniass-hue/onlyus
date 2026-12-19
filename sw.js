@@ -14,7 +14,7 @@
 // V0.10.5 : « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.16.21";
+const VERSION = "onlyus-v0.16.22";
 const FRAICHEUR_MS = 30 * 60 * 1000;   // au-delà, la copie locale d'un fichier du site est revérifiée en arrière-plan
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
@@ -61,6 +61,8 @@ const COQUILLE = [
   "js/delivery-queue.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "img/calin.webp", "img/garcon-idle.webp", "img/garcon-blink.webp", "img/garcon-salut.webp", "img/garcon-course.webp",
+  "img/fille-idle.webp", "img/fille-blink.webp", "img/fille-salut.webp", "img/fille-course.webp",
 ];
 
 // V0.8 : file d'attente + envoi des confirmations de distribution. Jamais bloquant : sans ce fichier, les notifications

@@ -7,9 +7,11 @@ const LOOK = {
   fille:  { peau: ["#ffe6d4", "#f6cdb0", "#e0a37c"], cheveux: ["#9a6038", "#4a2a18"], yeux: "#5a3a24", haut: ["#f9a8d4", "#db2777"], noeud: "#ec4899" },
 };
 
+let compteur = 0;   // ids de dégradés uniques : le duo existe à plusieurs endroits à la fois (chargement, accueil, discussion)
 function dessin(role, salue) {
+  const u = `${role}${++compteur}`;
   const k = LOOK[role], fille = role === "fille", [pl, pc, pd] = k.peau, [cl, cd] = k.cheveux;
-  const P = `url(#${role}-p)`, C = `url(#${role}-c)`, H = `url(#${role}-h)`;
+  const P = `url(#${u}-p)`, C = `url(#${u}-c)`, H = `url(#${u}-h)`;
   const x = (v) => (fille ? v : 120 - v);   // le bras levé est toujours du côté extérieur du duo (Lui à gauche, Elle à droite)
   const oeil = (cx) => `<g class="oeil"><ellipse cx="${cx}" cy="68" rx="9" ry="10.5" fill="#fff"/><circle cx="${cx}" cy="69" r="7.2" fill="${k.yeux}"/>
     <circle cx="${cx}" cy="69" r="3.6" fill="#1a0f0a"/><circle cx="${cx - 2.6}" cy="65.5" r="2.6" fill="#fff"/><circle cx="${cx + 2.6}" cy="72" r="1.2" fill="#fff"/></g>`;
@@ -24,9 +26,9 @@ function dessin(role, salue) {
        <path d="M50 19 C52 4 72 4 80 15 C72 12 62 14 50 19Z" fill="${C}"/>`;
   return `<svg viewBox="-8 0 136 150" aria-hidden="true" focusable="false">
   <defs>
-    <radialGradient id="${role}-p" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${pl}"/><stop offset=".55" stop-color="${pc}"/><stop offset="1" stop-color="${pd}"/></radialGradient>
-    <linearGradient id="${role}-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cl}"/><stop offset="1" stop-color="${cd}"/></linearGradient>
-    <linearGradient id="${role}-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.haut[0]}"/><stop offset="1" stop-color="${k.haut[1]}"/></linearGradient>
+    <radialGradient id="${u}-p" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${pl}"/><stop offset=".55" stop-color="${pc}"/><stop offset="1" stop-color="${pd}"/></radialGradient>
+    <linearGradient id="${u}-c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cl}"/><stop offset="1" stop-color="${cd}"/></linearGradient>
+    <linearGradient id="${u}-h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${k.haut[0]}"/><stop offset="1" stop-color="${k.haut[1]}"/></linearGradient>
   </defs>
   <ellipse class="ombre" cx="60" cy="145" rx="34" ry="5" fill="#0c4a6e" opacity=".18"/>
   <g class="corps">

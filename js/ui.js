@@ -23,7 +23,17 @@ export function el(tag, attrs = {}, ...enfants) {
 }
 
 const ECRANS = ["config", "chargement", "auth", "nouveau-mdp", "code", "appareil", "erreur", "app"];
+// L'écran de chargement (les deux mascottes) reste visible au moins DUREE_ACCUEIL ms à l'ouverture, même si l'application est prête avant.
+const DUREE_ACCUEIL = 3200;
+let debutAccueil = 0, attenteAccueil;
 export function afficherEcran(nom) {
+  clearTimeout(attenteAccueil);
+  if (nom === "chargement" && !debutAccueil) debutAccueil = Date.now();
+  const reste = debutAccueil + DUREE_ACCUEIL - Date.now();
+  if (debutAccueil && nom !== "chargement" && nom !== "config" && document.body.dataset.ecran === "chargement" && reste > 0) {
+    attenteAccueil = setTimeout(() => afficherEcran(nom), reste);
+    return;
+  }
   for (const e of ECRANS) $(`#ecran-${e}`).hidden = e !== nom;
   $("#nav").hidden = nom !== "app";
   document.body.dataset.ecran = nom;

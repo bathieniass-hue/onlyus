@@ -23,6 +23,7 @@ import { initViewport } from "./viewport.js";
 import { duo } from "./mascottes.js";
 import { confirmer } from "./message-menu.js";
 
+window.__onlyusPret = true;   // V0.18.1 : tous les fichiers sont chargés (sinon js/secours.js propose la réparation)
 initViewport();   // V0.11 : mise en page suivant la zone réellement visible (clavier iPhone)
 $("#duo-chargement").append(duo({ entree: true }));
 initPWA();

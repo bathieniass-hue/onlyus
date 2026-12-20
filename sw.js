@@ -14,8 +14,7 @@
 // V0.10.5 : « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.18.0";
-const FRAICHEUR_MS = 30 * 60 * 1000;   // au-delà, la copie locale d'un fichier du site est revérifiée en arrière-plan
+const VERSION = "onlyus-v0.18.1";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const COQUILLE = [
@@ -46,6 +45,7 @@ const COQUILLE = [
   "js/profile.js",
   "js/pwa.js",
   "js/maj.js",
+  "js/secours.js",
   "js/receipts.js",
   "js/avatar.js",
   "js/avatar-api.js",
@@ -87,17 +87,17 @@ async function precacherEsm(cache, url, profondeur = 0) {
   await Promise.allSettled([...liens].map((l) => precacherEsm(cache, l, profondeur + 1)));
 }
 
+// V0.18.1 : installation TOUT-OU-RIEN. Si un seul fichier du site manque (mise en ligne incomplète), l'installation échoue,
+// le cache à moitié rempli est supprimé et l'ancienne version, qui marche, continue : une mise en ligne cassée n'arrive
+// jamais sur le téléphone. cache:"reload" : toujours la version du serveur (jamais une copie du cache HTTP du navigateur).
 self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(VERSION).then((cache) =>
-      // allSettled : un fichier manquant ne bloque pas l'installation. cache:"reload" : toujours la version du serveur
-      // (jamais une copie plus ancienne du cache HTTP du navigateur).
-      Promise.allSettled([
-        ...COQUILLE.map((u) => cache.add(new Request(u, { cache: "reload" }))),
-        precacherEsm(cache, SUPABASE_ESM),
-      ])
-    )
-  );
+  e.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    try {
+      await Promise.all(COQUILLE.map((u) => cache.add(new Request(u, { cache: "reload" }))));
+    } catch (err) { await caches.delete(VERSION); throw err; }
+    await precacherEsm(cache, SUPABASE_ESM).catch(() => {});   // bibliothèque externe : jamais bloquant
+  })());
   self.skipWaiting();
 });
 
@@ -108,12 +108,6 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
-// Copie plus ancienne que FRAICHEUR_MS ? (en-tête « Date » du serveur ; absent -> à revérifier)
-function trop_ancienne(rep) {
-  const d = Date.parse(rep.headers.get("date") || "");
-  return !d || Date.now() - d > FRAICHEUR_MS;
-}
-
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -122,6 +116,8 @@ self.addEventListener("fetch", (e) => {
 
   // Jamais d'interception des appels Supabase (authentification, données)
   if (url.hostname.endsWith(".supabase.co") || url.hostname.endsWith(".supabase.in")) return;
+
+  if (url.pathname.endsWith("/reparer.html")) return;   // page de secours : toujours depuis le réseau
 
   const memeOrigine = url.origin === self.location.origin;
   const cdn = url.hostname === "cdn.jsdelivr.net";
@@ -138,11 +134,9 @@ self.addEventListener("fetch", (e) => {
       return rep;
     });
 
-    if (copie) {
-      // L'interface s'ouvre tout de suite. Revérification en arrière-plan seulement si la copie est ancienne.
-      if (memeOrigine && trop_ancienne(copie)) e.waitUntil(reseau().catch(() => {}));
-      return copie;
-    }
+    // V0.18.1 : l'interface vient TOUJOURS du cache de sa version (jamais de fichiers de deux versions mélangés) ;
+    // elle ne change que par une nouvelle VERSION (installation complète, voir plus haut).
+    if (copie) return copie;
     try { return await reseau(); } catch { return Response.error(); }
   })());
 });

@@ -18,3 +18,8 @@ Aucun changement Supabase. Remplace sur GitHub ces 4 fichiers (mêmes dossiers) 
 ## À tester sur téléphone
 Ouvrir Photos et Épinglés, glisser le volet (haut, bas, fermeture), défiler la grille, rouvrir le volet (2e ouverture plus rapide).
 Pas encore testé sur un vrai téléphone.
+
+## Mettre en ligne sans casser l'application (V0.18.1)
+- Envoyez TOUS les fichiers du dossier (pas seulement les modifiés) et changez `VERSION` dans `sw.js` ET `js/ui.js` (même numéro).
+- Si un fichier manque, la nouvelle version ne s'installe pas : l'ancienne continue de marcher. Complétez les fichiers puis changez le numéro de version.
+- Si l'application ne s'ouvre plus : un bandeau « Réparer l'application » apparaît après 10 s. Sinon, ouvrez l'adresse du site suivie de `/reparer.html`.

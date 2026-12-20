@@ -732,10 +732,13 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .vide .duo { margin-bottom: 12px; }
 
 /* --- Thème de discussion (V0.17) --- */
-.theme-fixe { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--bordure); }
-.theme-fixe .sous-entete { position: static; border-bottom: 0; }
-.apercu-theme { height: 11rem; overflow-y: auto; padding: 6px 14px; background: var(--c50); }   /* hauteur constante : l'aperçu ne bouge jamais */
-.apercu-theme .msg { margin-inline: 0; padding-inline: 0; }
+.theme-fixe { position: sticky; top: 0; z-index: 5; background: #fff; padding-bottom: 12px; }
+.theme-fixe .sous-entete { position: static; }
+.apercu-bloc { display: flex; flex-direction: column; width: min(calc(100% - 24px), 42vh); aspect-ratio: 1; margin: 12px auto 0; overflow: hidden;
+  border: 1px solid var(--bordure); border-radius: 20px; background: var(--c50); }   /* carré de taille constante : il ne bouge jamais */
+.apercu-theme { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 0; justify-content: center; }
+.apercu-theme .msg { margin-inline: 0; }
+.apercu-champ { flex: none; margin: 0; border: 0; border-top: 1px solid var(--bordure); border-radius: 0; padding: 10px 14px; background: #fff; font: inherit; font-size: .95rem; }
 .choix-polices { display: flex; flex-direction: column; gap: 8px; }
 .choix-police { width: 100%; min-height: 56px; padding: 10px 14px; text-align: left; font-size: 1.1rem;
   border: 2px solid var(--bordure); border-radius: 14px; background: #fff; color: var(--texte); cursor: pointer; }

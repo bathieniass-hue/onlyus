@@ -41,9 +41,8 @@ export async function appliquer() {
   return navigator.onLine ? "a-jour" : "hors-ligne";
 }
 
-/** Écran Profil > Mise à jour. */
-export function creerEcranMaj() {
-  const etat = el("p", { class: "maj-etat", role: "status" });
+// Bouton « Mettre à jour » (écran du profil et écran plein écran).
+function boutonMaj(etat) {
   const bouton = el("button", { type: "button", class: "btn btn-principal btn-grand", text: "Mettre à jour", onclick: async () => {
     bouton.disabled = true; bouton.textContent = "Mise à jour…";
     const r = await appliquer();
@@ -51,9 +50,30 @@ export function creerEcranMaj() {
     if (r === "a-jour") etat.textContent = `Vous avez déjà la dernière version (${VERSION}).`;
     else if (r === "hors-ligne") etat.textContent = "Pas de connexion : réessayez une fois en ligne.";
   } });
+  return bouton;
+}
+
+/** Écran Profil > Mise à jour. */
+export function creerEcranMaj() {
+  const etat = el("p", { class: "maj-etat", role: "status" });
   const dire = () => { etat.textContent = prete ? `Une nouvelle version est prête : ${prete}.` : ""; };
   dire(); onChange(() => { if (etat.isConnected) dire(); });
   return el("article", { class: "carte maj" },
-    el("p", {}, el("strong", { text: `Version installée : ${VERSION}` })), etat, bouton,
+    el("p", {}, el("strong", { text: `Version installée : ${VERSION}` })), etat, boutonMaj(etat),
     el("p", { class: "discret", text: "Les messages en cours d'écriture sont conservés par l'appareil. Si rien ne change, fermez puis rouvrez l'application." }));
 }
+
+// V0.18.2 : dès qu'une nouvelle version est prête, un écran plein écran s'affiche, où que l'on soit dans l'application.
+// « Plus tard » le masque jusqu'à la prochaine ouverture (le bandeau de l'Accueil et l'écran du profil restent).
+let ecartee = null;
+onChange(() => {
+  if (!prete || prete === ecartee || document.getElementById("ecran-maj")) return;
+  const etat = el("p", { class: "maj-etat", role: "status" });
+  const racine = el("div", { id: "ecran-maj", class: "ecran-maj", role: "dialog", "aria-modal": "true", "aria-label": "Nouvelle version" },
+    el("div", { class: "ecran-maj-corps" },
+      el("h1", { text: "Nouvelle version" }),
+      el("p", { text: `Une nouvelle version d'OnlyUs est disponible (${prete}).` }),
+      boutonMaj(etat), etat,
+      el("button", { type: "button", class: "lien", text: "Plus tard", onclick: () => { ecartee = prete; racine.remove(); } })));
+  document.body.append(racine);
+});

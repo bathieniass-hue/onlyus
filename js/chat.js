@@ -428,18 +428,18 @@ function elementSticker(m) {
   const img = el("img", { alt: "Sticker", draggable: "false" });
   const connue = photos.urlConnue(m.media.path);
   if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
-  const cadre = el("div", { class: `sticker-img stk-${stickerDe(m)}` }, img);
+  const cadre = el("div", { class: `sticker-img stk-${stickerDe(m)}${stickers.contourDe(m.media.path) ? " stk-contour" : ""}` }, img);
   cadre.addEventListener("click", async () => {
     if (choisis.size || m.statut === "echec" || Date.now() - derniereOuverture < 700) return;
     const blob = await photos.blobPhoto(m.media.path);
-    if (blob) stickers.ouvrirFiche({ blob, forme: stickerDe(m) }); else toast("Sticker pas encore disponible sur cet appareil", "erreur");
+    if (blob) stickers.ouvrirFiche({ blob, forme: stickerDe(m), contour: stickers.contourDe(m.media.path) }); else toast("Sticker pas encore disponible sur cet appareil", "erreur");
   });
   return cadre;
 }
 
-async function envoyerSticker({ blob, forme }) {
+async function envoyerSticker({ blob, forme, contour }) {
   if (!state.me) return;
-  const m = msgs.get(await preparerPhoto({ blob, w: 384, h: 384 }, true, null, stickers.suffixe(forme)));
+  const m = msgs.get(await preparerPhoto({ blob, w: 384, h: 384 }, true, null, stickers.suffixe(forme, contour)));
   m.body = stickers.CORPS_STICKER;
   rendre({ versBas: true });
   notifier();

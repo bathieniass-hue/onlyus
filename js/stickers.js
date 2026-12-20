@@ -6,8 +6,11 @@ import { state } from "./state.js";
 
 export const CORPS_STICKER = "Sticker";
 const COTE = 384, QUALITE = 0.7;
-export const formeDe = (chemin) => { const r = /_s(c?)\.jpg$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
-export const suffixe = (forme) => (forme === "rond" ? "_sc" : "_s");
+export const formeDe = (chemin) => { const r = /_s(c?)o?\.jpg$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
+// V0.18.2 : le trait de contour n'est PAS dans l'image (« Modifier » peut donc l'enlever) : il est noté dans le nom du fichier
+// (« o » en plus) et dessiné par l'affichage, pour tous les appareils.
+export const contourDe = (chemin) => /_sc?o\.jpg$/.test(chemin || "");
+export const suffixe = (forme, contour) => (forme === "rond" ? "_sc" : "_s") + (contour ? "o" : "");
 
 // ---------- Bibliothèque (IndexedDB propre au compte, effacée à la déconnexion par local-db.js) ----------
 const ouvrirBase = () => new Promise((ok, non) => {
@@ -31,10 +34,10 @@ const tous = () => base("readonly", (s) => s.getAll());
 const empreinte = async (blob) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))].map((o) => o.toString(16).padStart(2, "0")).join("");
 
 /** Ajoute ou met à jour un sticker (même image = même entrée). */
-export async function noter({ blob, forme }, champs) {
+export async function noter({ blob, forme, contour }, champs) {
   const id = await empreinte(blob);
   const ancien = await base("readonly", (s) => s.get(id));
-  await base("readwrite", (s) => s.put({ mien: false, favori: false, utilise: 0, ...ancien, id, blob, forme, ...champs }));
+  await base("readwrite", (s) => s.put({ mien: false, favori: false, utilise: 0, ...ancien, id, blob, forme, contour: Boolean(contour), ...champs }));
 }
 
 // ---------- Fiche d'un sticker (envoyé, reçu : toucher ; dans le panneau : appui long) ----------
@@ -52,6 +55,7 @@ const TRAITS = {
   fermer: "M6 6l12 12M18 6 6 18",
   texte: "M5 6V4h14v2M12 4v16M9 20h6",
   rond: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+  contour: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM8 8h8v8H8z",
   carre: "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z",
   tourner: "M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4",
 };
@@ -73,7 +77,7 @@ async function garderEtEnvoyer(s, champs = {}) {
 }
 
 let fermerFiche = null;
-export async function ouvrirFiche({ blob, forme }, { rangee = false } = {}) {
+export async function ouvrirFiche({ blob, forme, contour }, { rangee = false } = {}) {
   fermerFiche?.();
   let id, garde;
   try { id = await empreinte(blob); garde = await base("readonly", (s) => s.get(id)); }
@@ -83,7 +87,7 @@ export async function ouvrirFiche({ blob, forme }, { rangee = false } = {}) {
   const action = (icone, nom, faire) => el("button", { type: "button", class: "stk-action", onclick: faire }, trait(icone), el("span", { text: nom }));
   const liste = el("div", { class: "stk-menu" });
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); URL.revokeObjectURL(url); fermerFiche = null; };
-  const terminer = async (champs, message) => { fermer(); await noter({ blob, forme }, champs); rafraichir(); toast(message, "info"); };
+  const terminer = async (champs, message) => { fermer(); await noter({ blob, forme, contour }, champs); rafraichir(); toast(message, "info"); };
 
   async function choisirPack() {
     const noms = [...new Set((await tous()).map(packDe).filter(Boolean))];
@@ -101,14 +105,14 @@ export async function ouvrirFiche({ blob, forme }, { rangee = false } = {}) {
       // Depuis le panneau, la version modifiée remplace l'ancienne ; depuis la discussion, elle s'ajoute.
       if (rangee) await base("readwrite", (st) => st.delete(id));
       await garderEtEnvoyer(s, garde ? { favori: garde.favori, pack: garde.pack, packLe: garde.packLe } : {});
-    }); }),
+    }, { forme, contour }); }),
     action("creer", "Créez le vôtre", () => { fermer(); choisirImage(garderEtEnvoyer); }),
     ...(rangee ? [action("supprimer", "Supprimer", async () => { fermer(); await base("readwrite", (st) => st.delete(id)); rafraichir(); })] : []));
 
   const feuille = el("div", { class: "stk-feuille" },
     el("div", { class: "stk-tete" }, el("div", { class: "sp-poignee", "aria-hidden": "true" }),
       el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }),
-      el("img", { class: `stk-apercu stk-${forme}`, src: url, alt: "Sticker" })),
+      el("img", { class: `stk-apercu stk-${forme}${contour ? " stk-contour" : ""}`, src: url, alt: "Sticker" })),
     liste);
   const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Sticker" }, feuille);
   // Le relâchement de l'appui long ne doit pas refermer la fiche.
@@ -140,7 +144,7 @@ export function creerPanneau({ envoyer }) {
 
   function tuile(s) {
     const url = URL.createObjectURL(s.blob); urls.push(url);
-    const b = el("button", { type: "button", class: `stk-tuile stk-${s.forme}`, "aria-label": "Envoyer le sticker" }, el("img", { src: url, alt: "", draggable: "false" }));
+    const b = el("button", { type: "button", class: `stk-tuile stk-${s.forme}${s.contour ? " stk-contour" : ""}`, "aria-label": "Envoyer le sticker" }, el("img", { src: url, alt: "", draggable: "false" }));
     let delai = 0, long = false, x = 0, y = 0;
     const annuler = () => clearTimeout(delai);
     const fiche = () => { annuler(); if (!long) { long = true; ouvrirFiche(s, { rangee: true }); } };
@@ -150,7 +154,7 @@ export function creerPanneau({ envoyer }) {
     b.addEventListener("contextmenu", (e) => { e.preventDefault(); fiche(); });
     b.addEventListener("click", async () => {
       if (long) return;
-      envoyer({ blob: s.blob, forme: s.forme });
+      envoyer({ blob: s.blob, forme: s.forme, contour: s.contour });
       await base("readwrite", (st) => st.put({ ...s, utilise: Date.now() }));
     });
     return b;
@@ -195,7 +199,7 @@ export function creerPanneau({ envoyer }) {
 
 // ---------- Création : la photo entière est visible, seul le cadre est net ----------
 // Un doigt : déplacer la photo. Deux doigts : zoomer. En haut : texte, forme (rond / carré), rotation. En bas à droite : envoyer.
-export async function ouvrirEditeur(fichier, fini) {
+export async function ouvrirEditeur(fichier, fini, initial = {}) {
   const source = URL.createObjectURL(fichier);
   const img = new Image(); img.src = source;
   try { await img.decode(); } catch { URL.revokeObjectURL(source); return toast("Photo illisible ou format non pris en charge.", "erreur"); }
@@ -203,7 +207,7 @@ export async function ouvrirEditeur(fichier, fini) {
   const toile = el("canvas", { class: "stk-toile" });
   const champ = el("input", { type: "text", class: "stk-texte", maxlength: "30", placeholder: "Texte (facultatif)", "aria-label": "Texte du sticker" });
   const ligneTexte = el("div", { class: "stk-texte-ligne", hidden: true }, champ);
-  let tour = 0, k = 0, dx = 0, dy = 0, forme = "carre", W = 0, H = 0, dpr = 1;
+  let tour = 0, k = 0, dx = 0, dy = 0, forme = initial.forme || "carre", contour = Boolean(initial.contour), touche = false, W = 0, H = 0, dpr = 1;
   const nw = img.naturalWidth, nh = img.naturalHeight;
   const cadre = () => Math.min(W, H) * 0.8;          // côté du cadre (px à l'écran)
   const kMin = () => cadre() / Math.max(nw, nh), kMax = () => (cadre() / Math.min(nw, nh)) * 5;
@@ -231,11 +235,13 @@ export async function ouvrirEditeur(fichier, fini) {
     const F = cadre(), x = (W - F) / 2, y = (H - F) / 2, g = toile.getContext("2d");
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.fillStyle = "#111"; g.fillRect(0, 0, W, H);
-    photo(g, W / 2 + dx, H / 2 + dy, k, 0.35);                       // toute la photo, assombrie
+    if (touche) photo(g, W / 2 + dx, H / 2 + dy, k, 0.35);          // le reste de la photo n'apparaît que pendant le toucher
     g.save(); trace(g, x, y, F); g.clip();
     g.fillStyle = "#fff"; g.fillRect(x, y, F, F);
     photo(g, W / 2 + dx, H / 2 + dy, k, 1);                          // le cadre : net
-    ecrire(g, W / 2, y, F); g.restore();
+    ecrire(g, W / 2, y, F);
+    if (contour) { trace(g, x, y, F); g.lineWidth = 6; g.strokeStyle = "#111"; g.stroke(); }   // aperçu du trait (3 px visibles, comme à l'affichage)
+    g.restore();
     trace(g, x, y, F); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
   }
   function mesurer() {
@@ -249,7 +255,7 @@ export async function ouvrirEditeur(fichier, fini) {
 
   const doigts = new Map();
   const ecart = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-  toile.addEventListener("pointerdown", (e) => { toile.setPointerCapture(e.pointerId); doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
+  toile.addEventListener("pointerdown", (e) => { toile.setPointerCapture(e.pointerId); doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); touche = true; dessiner(); });
   toile.addEventListener("pointermove", (e) => {
     const p = doigts.get(e.pointerId); if (!p) return;
     const avant = doigts.size === 2 ? ecart() : 0, mx = e.clientX - p.x, my = e.clientY - p.y;
@@ -257,17 +263,21 @@ export async function ouvrirEditeur(fichier, fini) {
     if (avant) k *= ecart() / avant; else { dx += mx; dy += my; }
     dessiner();
   });
-  for (const ev of ["pointerup", "pointercancel"]) toile.addEventListener(ev, (e) => doigts.delete(e.pointerId));
+  for (const ev of ["pointerup", "pointercancel"]) toile.addEventListener(ev, (e) => { doigts.delete(e.pointerId); touche = doigts.size > 0; dessiner(); });
 
   const outil = (icone, nom, faire) => el("button", { type: "button", "aria-label": nom, title: nom, onclick: faire }, trait(icone));
   const btnTexte = outil("texte", "Ajouter un texte", () => { ligneTexte.hidden = !ligneTexte.hidden; if (!ligneTexte.hidden) champ.focus(); });
   // L'icône montre la forme VERS laquelle on bascule : rond si le sticker est carré, carré s'il est rond.
-  const btnForme = outil("rond", "Passer en rond", () => {
+  const btnForme = outil(forme === "carre" ? "rond" : "carre", forme === "carre" ? "Passer en rond" : "Passer en carré", () => {
     forme = forme === "carre" ? "rond" : "carre";
     btnForme.replaceChildren(trait(forme === "carre" ? "rond" : "carre"));
     const nom = forme === "carre" ? "Passer en rond" : "Passer en carré"; btnForme.title = nom; btnForme.setAttribute("aria-label", nom);
     dessiner();
   });
+  const btnContour = outil("contour", "Trait de contour", () => {
+    contour = !contour; btnContour.setAttribute("aria-pressed", String(contour)); dessiner();
+  });
+  btnContour.setAttribute("aria-pressed", String(contour));
   const btnTourner = outil("tourner", "Tourner", () => { tour = (tour + 1) % 4; dessiner(); });
 
   const fermer = () => { window.removeEventListener("hashchange", fermer); obs.disconnect(); URL.revokeObjectURL(source); racine.remove(); };
@@ -277,12 +287,12 @@ export async function ouvrirEditeur(fichier, fini) {
     g.fillStyle = "#fff"; g.fillRect(0, 0, COTE, COTE);
     photo(g, COTE / 2 + dx * s, COTE / 2 + dy * s, k * s, 1);
     ecrire(g, COTE / 2, 0, COTE);
-    c.toBlob((blob) => { fermer(); if (blob) fini({ blob, forme }); }, "image/jpeg", QUALITE);
+    c.toBlob((blob) => { fermer(); if (blob) fini({ blob, forme, contour }); }, "image/jpeg", QUALITE);
   } });
   valider.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
 
   const racine = el("div", { class: "stk-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Créer un sticker" },
-    el("div", { class: "stk-entete" }, outil("fermer", "Annuler", fermer), el("div", { class: "stk-outils" }, btnTexte, btnForme, btnTourner)),
+    el("div", { class: "stk-entete" }, outil("fermer", "Annuler", fermer), el("div", { class: "stk-outils" }, btnTexte, btnForme, btnContour, btnTourner)),
     ligneTexte, el("div", { class: "stk-scene" }, toile), valider);
   const obs = new ResizeObserver(mesurer);
   window.addEventListener("hashchange", fermer);
@@ -296,6 +306,6 @@ export async function ouvrirEditeur(fichier, fini) {
 export const lister = async () => (await tous()).sort((a, b) => (b.utilise || 0) - (a.utilise || 0));
 export const creerNouveau = () => choisirImage(garderEtEnvoyer);
 export async function envoyerEnregistre(s) {
-  envoyerSticker({ blob: s.blob, forme: s.forme });
+  envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour });
   await base("readwrite", (st) => st.put({ ...s, utilise: Date.now() }));
 }

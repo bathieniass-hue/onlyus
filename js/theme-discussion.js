@@ -43,17 +43,18 @@ export function appliquer(valeurs = lire()) {
 appliquer();   // dès le chargement : les messages s'affichent directement à la bonne taille, sans clignotement
 
 // Aperçu : les VRAIS blocs de la discussion (elementMessage : heure, coches), avec un message d'exemple que l'on peut écrire.
-let exemple = "Vers 19 h, je prends le pain.";   // gardé pendant la session, d'un écran du thème à l'autre
+const DEFAUT = "Vers 19 h, je prends le pain.";
+let exemple = "";   // gardé pendant la session, d'un écran du thème à l'autre ; vide = texte par défaut
 const quand = (h, min) => { const d = new Date(); d.setHours(h, min, 0, 0); return d.toISOString(); };
 
 /** Aperçu fixe : carré aux coins arrondis, de taille constante (voir .apercu-bloc). */
 export function creerApercu() {
   const base = { statut: "ok", supprime: false, media: null, reply_to: null };
   const autre = elementMessage({ ...base, id: "apercu-1", sender_id: "apercu-autre", body: "Coucou ! Tu rentres à quelle heure ? 💙", created_at: quand(18, 42) });
-  const moi = elementMessage({ ...base, id: "apercu-2", sender_id: state.me.id, body: exemple, lu: true, distribue: true, created_at: quand(18, 43) });
+  const moi = elementMessage({ ...base, id: "apercu-2", sender_id: state.me.id, body: exemple || DEFAUT, lu: true, distribue: true, created_at: quand(18, 43) });
   const texte = moi.querySelector(".bulle > p");
   const champ = el("input", { type: "text", class: "apercu-champ", maxlength: "120", value: exemple, placeholder: "Écrire un message d'exemple",
-    "aria-label": "Message d'exemple", oninput: () => { exemple = champ.value; texte.textContent = exemple || "…"; } });
+    "aria-label": "Message d'exemple", oninput: () => { exemple = champ.value; texte.textContent = exemple || DEFAUT; } });
   return el("div", { class: "apercu-bloc" },
     el("ul", { class: "msgs apercu-theme", "aria-label": "Aperçu des messages" }, autre, moi), champ);
 }

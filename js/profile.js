@@ -14,7 +14,7 @@ import * as chat from "./chat.js";
 import { retour } from "./navigation.js";
 import { confirmer } from "./message-menu.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
-import { creerCarteTheme } from "./theme-discussion.js";
+import { creerApercu, creerMenuTheme, creerEcranPolice, creerEcranTaille } from "./theme-discussion.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
 let racine;
@@ -28,6 +28,7 @@ let sous = "";            // V0.15 : sous-écran affiché ("" = Profil principal
 const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Taille et police des messages"],
   ["securite", "Sécurité", "Appareils et protection du compte"]];
+const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
 
 export function init(r) {
@@ -40,7 +41,7 @@ export function init(r) {
 // V0.7 : la page s'affiche TOUT DE SUITE avec ce que l'appareil sait ; le serveur ne fait que la mettre à jour ensuite
 // (une connexion lente ne bloque plus rien).
 export function show(ecran = "") {
-  sous = ENTREES.some(([id]) => id === ecran) ? ecran : "";
+  sous = [...ENTREES, ...SOUS_THEME].some(([id]) => id === ecran) ? ecran : "";
   rendre();
   racine.scrollTop = 0;
   chargerAppareils();
@@ -85,7 +86,9 @@ function rendre() {
       form)],
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
-    theme: () => [creerCarteTheme()],
+    theme: () => [creerMenuTheme()],
+    "theme-police": () => [creerEcranPolice()],
+    "theme-taille": () => [creerEcranTaille()],
     securite: () => [
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),
@@ -104,10 +107,13 @@ function rendre() {
   };
 
   if (sous) {
+    const leTheme = sous.startsWith("theme");
+    const entete = el("header", { class: "sous-entete" },
+      boutonRetour("Retour", () => retour(sous === "theme" || !leTheme ? "#/profil" : "#/profil/theme")),
+      el("h1", { text: [...ENTREES, ...SOUS_THEME].find(([id]) => id === sous)[1] }));
+    // Écrans du thème : titre + aperçu dans un bloc fixe, le réglage défile dessous.
     racine.replaceChildren(
-      el("header", { class: "sous-entete" },
-        boutonRetour("Retour au profil", () => retour("#/profil")),
-        el("h1", { text: ENTREES.find(([id]) => id === sous)[1] })),
+      leTheme ? el("div", { class: "theme-fixe" }, entete, creerApercu()) : entete,
       el("div", { class: "page" }, ...contenus[sous]()));
     return;
   }

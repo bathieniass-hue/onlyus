@@ -32,7 +32,7 @@ const normal = (h) => (!h || h === "#" || h === "#/" ? ACCUEIL : h);
 export function parentDe(h) {
   const [nom, ...reste] = normal(h).replace(/^#\/?/, "").split("/").filter(Boolean);
   if (nom !== "discussion" && nom !== "profil") return null;   // Accueil (ou adresse inconnue, affichée comme l'Accueil)
-  return reste.length ? `#/${nom}` : ACCUEIL;
+  return reste.length ? (/^theme-/.test(reste[0]) ? `#/${nom}/theme` : `#/${nom}`) : ACCUEIL;   // Police / Taille -> menu du thème
 }
 
 /** Change d'écran SANS ajouter d'entrée dans l'historique. */

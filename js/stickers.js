@@ -49,6 +49,11 @@ const TRAITS = {
   creer: "M7 4h10a3 3 0 0 1 3 3v6l-7 7H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 13h-4a3 3 0 0 0-3 3v4",
   supprimer: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   recents: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+  fermer: "M6 6l12 12M18 6 6 18",
+  texte: "M5 6V4h14v2M12 4v16M9 20h6",
+  rond: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+  carre: "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z",
+  tourner: "M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4",
 };
 function trait(nom) {
   const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg"), p = document.createElementNS(NS, "path");
@@ -188,72 +193,103 @@ export function creerPanneau({ envoyer }) {
   return { element, afficher };
 }
 
-// ---------- Création : déplacer, zoomer, tourner, forme, texte ----------
+// ---------- Création : la photo entière est visible, seul le cadre est net ----------
+// Un doigt : déplacer la photo. Deux doigts : zoomer. En haut : texte, forme (rond / carré), rotation. En bas à droite : envoyer.
 export async function ouvrirEditeur(fichier, fini) {
   const source = URL.createObjectURL(fichier);
   const img = new Image(); img.src = source;
   try { await img.decode(); } catch { URL.revokeObjectURL(source); return toast("Photo illisible ou format non pris en charge.", "erreur"); }
 
-  const toile = el("canvas", { class: "stk-toile stk-carre", width: COTE, height: COTE });
-  const zoom = el("input", { type: "range", min: "0", max: "1000", "aria-label": "Zoom" });
-  const texte = el("input", { type: "text", class: "stk-texte", maxlength: "30", placeholder: "Texte (facultatif)" });
-  let tour = 0, k, dx = 0, dy = 0, forme = "carre";
-  const contient = () => COTE / Math.max(img.naturalWidth, img.naturalHeight);
-  const remplit = () => COTE / Math.min(img.naturalWidth, img.naturalHeight);
-  const kMax = () => remplit() * 5;
-  k = remplit();
+  const toile = el("canvas", { class: "stk-toile" });
+  const champ = el("input", { type: "text", class: "stk-texte", maxlength: "30", placeholder: "Texte (facultatif)", "aria-label": "Texte du sticker" });
+  const ligneTexte = el("div", { class: "stk-texte-ligne", hidden: true }, champ);
+  let tour = 0, k = 0, dx = 0, dy = 0, forme = "carre", W = 0, H = 0, dpr = 1;
+  const nw = img.naturalWidth, nh = img.naturalHeight;
+  const cadre = () => Math.min(W, H) * 0.8;          // côté du cadre (px à l'écran)
+  const kMin = () => cadre() / Math.max(nw, nh), kMax = () => (cadre() / Math.min(nw, nh)) * 5;
+
+  const photo = (g, x, y, ks, alpha) => {
+    g.save(); g.globalAlpha = alpha; g.translate(x, y); g.rotate(tour * Math.PI / 2); g.scale(ks, ks);
+    g.drawImage(img, -nw / 2, -nh / 2); g.restore();
+  };
+  const trace = (g, x, y, F) => {   // contour du cadre : rond ou carré arrondi
+    g.beginPath();
+    if (forme === "rond") g.arc(x + F / 2, y + F / 2, F / 2, 0, Math.PI * 2);
+    else { const r = F * 18 / COTE; g.moveTo(x + r, y); g.arcTo(x + F, y, x + F, y + F, r); g.arcTo(x + F, y + F, x, y + F, r); g.arcTo(x, y + F, x, y, r); g.arcTo(x, y, x + F, y, r); g.closePath(); }
+  };
+  const ecrire = (g, cx, y0, F) => {   // texte en bas du cadre (y0 = haut du cadre)
+    const t = champ.value.trim(); if (!t) return;
+    g.font = `bold ${F * 40 / COTE}px system-ui, sans-serif`; g.textAlign = "center"; g.lineJoin = "round"; g.lineWidth = F * 8 / COTE;
+    g.strokeStyle = "#000"; g.fillStyle = "#fff";
+    const y = y0 + F - F * (forme === "rond" ? 62 : 24) / COTE, large = forme === "rond" ? F * 250 / COTE : F - F * 30 / COTE;
+    g.strokeText(t, cx, y, large); g.fillText(t, cx, y, large);
+  };
 
   function dessiner() {
-    k = Math.min(kMax(), Math.max(contient(), k));
-    zoom.value = String(Math.round(1000 * Math.log(k / contient()) / Math.log(kMax() / contient())));
-    const g = toile.getContext("2d");
-    g.fillStyle = "#fff"; g.fillRect(0, 0, COTE, COTE);
-    g.save(); g.translate(COTE / 2 + dx, COTE / 2 + dy); g.rotate(tour * Math.PI / 2); g.scale(k, k);
-    g.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2); g.restore();
-    const t = texte.value.trim();
-    if (t) {
-      g.font = "bold 40px system-ui, sans-serif"; g.textAlign = "center"; g.lineJoin = "round"; g.lineWidth = 8;
-      g.strokeStyle = "#000"; g.fillStyle = "#fff";
-      const y = forme === "rond" ? COTE - 62 : COTE - 24, large = forme === "rond" ? 250 : COTE - 30;
-      g.strokeText(t, COTE / 2, y, large); g.fillText(t, COTE / 2, y, large);
-    }
+    if (!W) return;
+    k = Math.min(kMax(), Math.max(kMin(), k));
+    const F = cadre(), x = (W - F) / 2, y = (H - F) / 2, g = toile.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#111"; g.fillRect(0, 0, W, H);
+    photo(g, W / 2 + dx, H / 2 + dy, k, 0.35);                       // toute la photo, assombrie
+    g.save(); trace(g, x, y, F); g.clip();
+    g.fillStyle = "#fff"; g.fillRect(x, y, F, F);
+    photo(g, W / 2 + dx, H / 2 + dy, k, 1);                          // le cadre : net
+    ecrire(g, W / 2, y, F); g.restore();
+    trace(g, x, y, F); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
   }
-  zoom.addEventListener("input", () => { k = contient() * (kMax() / contient()) ** (zoom.value / 1000); dessiner(); });
-  texte.addEventListener("input", dessiner);
+  function mesurer() {
+    const r = toile.getBoundingClientRect(); if (!r.width || !r.height) return;
+    dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
+    toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
+    if (!k) k = cadre() / Math.min(nw, nh);   // au départ : la photo remplit le cadre
+    dessiner();
+  }
+  champ.addEventListener("input", dessiner);
 
-  // Un doigt : déplacer. Deux doigts : zoomer.
   const doigts = new Map();
   const ecart = () => { const [a, b] = [...doigts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   toile.addEventListener("pointerdown", (e) => { toile.setPointerCapture(e.pointerId); doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
   toile.addEventListener("pointermove", (e) => {
     const p = doigts.get(e.pointerId); if (!p) return;
-    const r = COTE / toile.clientWidth, avant = doigts.size === 2 ? ecart() : 0, mx = e.clientX - p.x, my = e.clientY - p.y;
+    const avant = doigts.size === 2 ? ecart() : 0, mx = e.clientX - p.x, my = e.clientY - p.y;
     p.x = e.clientX; p.y = e.clientY;
-    if (avant) k *= ecart() / avant; else { dx += mx * r; dy += my * r; }
+    if (avant) k *= ecart() / avant; else { dx += mx; dy += my; }
     dessiner();
   });
   for (const ev of ["pointerup", "pointercancel"]) toile.addEventListener(ev, (e) => doigts.delete(e.pointerId));
 
-  const formes = el("div", { class: "stk-formes" }, ...[["carre", "Carré"], ["rond", "Rond"]].map(([id, nom]) =>
-    el("button", { type: "button", text: nom, "aria-pressed": String(id === forme), onclick: (e) => {
-      forme = id; toile.className = `stk-toile stk-${id}`;
-      for (const b of formes.querySelectorAll("[aria-pressed]")) b.setAttribute("aria-pressed", String(b === e.currentTarget));
-      dessiner();
-    } })), el("button", { type: "button", text: "⟳ Tourner", onclick: () => { tour = (tour + 1) % 4; dessiner(); } }));
+  const outil = (icone, nom, faire) => el("button", { type: "button", "aria-label": nom, title: nom, onclick: faire }, trait(icone));
+  const btnTexte = outil("texte", "Ajouter un texte", () => { ligneTexte.hidden = !ligneTexte.hidden; if (!ligneTexte.hidden) champ.focus(); });
+  // L'icône montre la forme VERS laquelle on bascule : rond si le sticker est carré, carré s'il est rond.
+  const btnForme = outil("rond", "Passer en rond", () => {
+    forme = forme === "carre" ? "rond" : "carre";
+    btnForme.replaceChildren(trait(forme === "carre" ? "rond" : "carre"));
+    const nom = forme === "carre" ? "Passer en rond" : "Passer en carré"; btnForme.title = nom; btnForme.setAttribute("aria-label", nom);
+    dessiner();
+  });
+  const btnTourner = outil("tourner", "Tourner", () => { tour = (tour + 1) % 4; dessiner(); });
 
-  const fermer = () => { window.removeEventListener("hashchange", fermer); URL.revokeObjectURL(source); racine.remove(); };
-  const valider = el("button", { type: "button", class: "stk-valider", text: "Envoyer", onclick: () => {
+  const fermer = () => { window.removeEventListener("hashchange", fermer); obs.disconnect(); URL.revokeObjectURL(source); racine.remove(); };
+  const valider = el("button", { type: "button", class: "envoyer stk-envoyer", "aria-label": "Envoyer", onclick: () => {
     valider.disabled = true;
-    toile.toBlob((blob) => { fermer(); if (blob) fini({ blob, forme }); }, "image/jpeg", QUALITE);
+    const F = cadre(), s = COTE / F, c = el("canvas", { width: COTE, height: COTE }), g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, COTE, COTE);
+    photo(g, COTE / 2 + dx * s, COTE / 2 + dy * s, k * s, 1);
+    ecrire(g, COTE / 2, 0, COTE);
+    c.toBlob((blob) => { fermer(); if (blob) fini({ blob, forme }); }, "image/jpeg", QUALITE);
   } });
+  valider.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
+
   const racine = el("div", { class: "stk-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Créer un sticker" },
-    el("div", { class: "stk-entete" }, el("button", { type: "button", text: "✕", "aria-label": "Annuler", onclick: fermer }), el("strong", { text: "Créer un sticker" }), valider),
-    el("div", { class: "stk-scene" }, toile), zoom, formes, texte);
+    el("div", { class: "stk-entete" }, outil("fermer", "Annuler", fermer), el("div", { class: "stk-outils" }, btnTexte, btnForme, btnTourner)),
+    ligneTexte, el("div", { class: "stk-scene" }, toile), valider);
+  const obs = new ResizeObserver(mesurer);
   window.addEventListener("hashchange", fermer);
   couche(fermer, () => racine.isConnected);   // V0.16
   document.activeElement?.blur?.();
   document.body.append(racine);
-  dessiner();
+  obs.observe(toile);
 }
 
 // ---------- Volet « Stickers » de la page Discussion ----------

@@ -14,6 +14,7 @@ import * as chat from "./chat.js";
 import { retour } from "./navigation.js";
 import { confirmer } from "./message-menu.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
+import { creerEcranMaj, disponible as majDispo, onChange as majChange } from "./maj.js";
 import { creerApercu, creerMenuTheme, creerEcranPolice, creerEcranTaille } from "./theme-discussion.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
@@ -27,13 +28,14 @@ let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // V0.15 : sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Taille et police des messages"],
-  ["securite", "Sécurité", "Appareils et protection du compte"]];
+  ["securite", "Sécurité", "Appareils et protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
 
 export function init(r) {
   racine = r;
   rendre();
+  majChange(() => { if (!sous && racine.isConnected && !racine.hidden) rendre(); });   // « Nouvelle version disponible » dans la liste
   // V0.7 : l'état d'envoi des réglages (« en attente » / « enregistré ») suit en direct, sans redessiner la page.
   reglages.onChange(() => { if (champReglage && champReglage.isConnected) majReglage(); });
 }
@@ -87,6 +89,7 @@ function rendre() {
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
+    maj: () => [creerEcranMaj()],
     "theme-police": () => [creerEcranPolice()],
     "theme-taille": () => [creerEcranTaille()],
     securite: () => [
@@ -124,7 +127,7 @@ function rendre() {
       el("article", { class: "carte ligne" }, pastille,
         el("div", {}, el("strong", { text: me.display_name }), el("span", { class: "discret", text: state.user.email }))),
       el("nav", { class: "carte entrees", "aria-label": "Réglages du profil" }, ...ENTREES.map(([id, titre, detail]) =>
-        el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" })))),
+        el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, el("span", {}, el("strong", { text: titre }), el("small", { text: id === "maj" && majDispo() ? "Nouvelle version disponible" : detail })), el("i", { text: "›" })))),
       el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => {
         const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour retrouver la discussion sur cet appareil.", bouton: "Déconnecter" });
         if (!oui) return;

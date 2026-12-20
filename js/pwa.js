@@ -1,15 +1,17 @@
 // Service worker, bouton d'installation, bandeau hors ligne.
 import { $ } from "./ui.js";
+import { verifier, controler, disponible, onChange } from "./maj.js";
 
 export function initPWA() {
   if ("serviceWorker" in navigator) {
-    // V0.7 : nouvelle version installée pendant que l'application est ouverte -> proposition d'actualiser (jamais de
-    // rechargement automatique : un message en cours d'écriture ne doit pas être perdu).
-    const dejaControle = Boolean(navigator.serviceWorker.controller);
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (dejaControle) $("#bandeau-maj").hidden = false; });
-    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+    // V0.18 : « nouvelle version prête » se déduit à chaque ouverture / retour au premier plan (voir maj.js) et reste affiché
+    // jusqu'à la mise à jour, dans son propre écran (Profil > Mise à jour). Jamais de rechargement automatique.
+    navigator.serviceWorker.addEventListener("controllerchange", controler);
+    window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(() => verifier()).catch(() => {}));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) verifier(); });
+    window.addEventListener("online", verifier);
   }
-  $("#btn-maj").addEventListener("click", () => location.reload());
+  onChange(() => ($("#bandeau-maj").hidden = !disponible()));
 
   let invite;
   window.addEventListener("beforeinstallprompt", (e) => {

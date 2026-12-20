@@ -1,0 +1,100 @@
+// Utilitaires d'interface : sélection, création d'éléments, messages, dates.
+export const VERSION = "0.18.0";
+export const $ = (sel) => document.querySelector(sel);
+// Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
+export function boutonRetour(libelle, surClic, classe = "") {
+  const b = el("button", { type: "button", class: ("btn-retour " + classe).trim(), "aria-label": libelle, onclick: surClic });
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 6.5 9 12l5.5 5.5"/></svg>';
+  return b;
+}
+
+// Création d'éléments SANS innerHTML : tout texte passe par textContent (anti-XSS).
+export function el(tag, attrs = {}, ...enfants) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  n.append(...enfants.flat().filter((c) => c != null && c !== false));
+  return n;
+}
+
+const ECRANS = ["config", "chargement", "auth", "nouveau-mdp", "code", "appareil", "erreur", "app"];
+// L'écran de chargement (les deux mascottes) reste visible au moins DUREE_ACCUEIL ms à l'ouverture, même si l'application est prête avant.
+const DUREE_ACCUEIL = 3600;
+let debutAccueil = 0, attenteAccueil;
+export function afficherEcran(nom) {
+  clearTimeout(attenteAccueil);
+  if (nom === "chargement" && !debutAccueil) debutAccueil = Date.now();
+  const reste = debutAccueil + DUREE_ACCUEIL - Date.now();
+  if (debutAccueil && nom !== "chargement" && nom !== "config" && document.body.dataset.ecran === "chargement" && reste > 0) {
+    attenteAccueil = setTimeout(() => afficherEcran(nom), reste);
+    return;
+  }
+  for (const e of ECRANS) $(`#ecran-${e}`).hidden = e !== nom;
+  $("#nav").hidden = nom !== "app";
+  document.body.dataset.ecran = nom;
+}
+
+let minuteur;
+export function toast(texte, type = "info", duree = 5000) {
+  const t = $("#toast");
+  t.textContent = texte;
+  t.className = `toast ${type}`;
+  t.hidden = false;
+  clearTimeout(minuteur);
+  minuteur = setTimeout(() => (t.hidden = true), duree);
+}
+
+export function bloquer(form, etat) {
+  form.querySelectorAll("button, input, textarea").forEach((x) => (x.disabled = etat));
+}
+
+export function traduireErreur(err) {
+  const m = (err && (err.message || err.error_description)) || String(err);
+  if (/Invalid login credentials/i.test(m)) return "Email ou mot de passe incorrect.";
+  if (/Email not confirmed/i.test(m)) return "Ce compte n'est pas confirmé. Contactez le propriétaire.";
+  if (/rate limit|too many requests|over_.*_rate_limit/i.test(m)) return "Trop de tentatives. Patientez quelques minutes.";
+  if (/Password should be|weak_password/i.test(m)) return "Mot de passe trop faible (12 caractères minimum).";
+  if (/same password/i.test(m)) return "Le nouveau mot de passe doit être différent de l'ancien.";
+  if (/row-level security|permission denied|42501/i.test(m)) return "Action non autorisée.";
+  if (/limite de 2 comptes/i.test(m)) return "Limite de deux comptes atteinte.";
+  if (/limite de 2 appareils/i.test(m)) return "Ce compte a déjà 2 appareils (maximum). Révoquez-en un depuis un appareil autorisé (Profil > Appareils), puis réessayez.";
+  if (/limite de 4 appareils/i.test(m)) return "Limite de 4 appareils au total atteinte.";
+  if (/trop de demandes d'appareil/i.test(m)) return "Trop de demandes d'appareil. Réessayez plus tard.";
+  if (/réservée à un appareil autorisé/i.test(m)) return "Action réservée à un appareil déjà autorisé.";
+  if (/compte non autorisé/i.test(m)) return "Ce compte n'est pas autorisé à utiliser OnlyUs.";
+  if (/session invalide|déjà liée/i.test(m)) return "Session invalide. Déconnectez-vous puis reconnectez-vous.";
+  if (/exceeded the maximum allowed size|payload too large|entity too large/i.test(m)) return "Photo trop volumineuse.";
+  if (/mime type|not supported|invalid_mime_type/i.test(m)) return "Format non accepté : choisissez une photo JPEG, PNG ou WebP.";
+  if (/bucket not found/i.test(m)) return "Le stockage des photos n'est pas encore activé.";
+  if (/media_path|media_w|media_h|PGRST204/i.test(m)) return "Les photos ne sont pas encore activées sur le serveur (script SQL à exécuter).";
+  if (/row-level security.*object|new row violates.*storage|Unauthorized/i.test(m)) return "Envoi de la photo refusé par le serveur.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "Connexion internet impossible.";
+  return m;
+}
+
+const fmtHeure = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const fmtJour = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+const cleJour = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+export const heure = (iso) => fmtHeure.format(new Date(iso));
+
+export function jour(iso) {
+  const d = new Date(iso);
+  const auj = new Date();
+  const hier = new Date(); hier.setDate(auj.getDate() - 1);
+  if (cleJour(d) === cleJour(auj)) return "Aujourd'hui";
+  if (cleJour(d) === cleJour(hier)) return "Hier";
+  return fmtJour.format(d);
+}
+
+export function dateCourte(iso) {
+  const d = new Date(iso);
+  return cleJour(d) === cleJour(new Date()) ? heure(iso) : jour(iso);
+}
+
+export const initiale = (nom) => (nom || "?").trim().charAt(0).toUpperCase() || "?";

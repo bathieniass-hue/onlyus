@@ -2,6 +2,8 @@
 // Chaque réglage a son écran (Police, Taille) avec un aperçu fixe. Réglage PERSONNEL, gardé sur cet appareil (localStorage) : rien n'est envoyé au serveur, et il s'applique tout de suite,
 // même hors connexion. Les polices sont celles du téléphone (aucun téléchargement : l'application reste rapide et privée).
 import { el } from "./ui.js";
+import { state } from "./state.js";
+import { elementMessage } from "./chat.js";
 
 const CLE = "onlyus.theme.discussion";
 export const TAILLE_MIN = 80, TAILLE_MAX = 140, TAILLE_DEFAUT = 100;   // en % de la taille normale
@@ -40,12 +42,20 @@ export function appliquer(valeurs = lire()) {
 
 appliquer();   // dès le chargement : les messages s'affichent directement à la bonne taille, sans clignotement
 
-/** Aperçu fixe (hauteur constante, voir .apercu-theme) : il ne bouge pas quand la taille ou la police change. */
+// Aperçu : les VRAIS blocs de la discussion (elementMessage : heure, coches), avec un message d'exemple que l'on peut écrire.
+let exemple = "Vers 19 h, je prends le pain.";   // gardé pendant la session, d'un écran du thème à l'autre
+const quand = (h, min) => { const d = new Date(); d.setHours(h, min, 0, 0); return d.toISOString(); };
+
+/** Aperçu fixe : carré aux coins arrondis, de taille constante (voir .apercu-bloc). */
 export function creerApercu() {
-  const bulle = (cls, texte, heure) => el("li", { class: `msg ${cls}` }, el("div", { class: "bulle" }, el("p", { text: texte }), el("small", { text: heure })));
-  return el("ul", { class: "msgs apercu-theme", "aria-label": "Aperçu des messages" },
-    bulle("autre", "Coucou ! Tu rentres à quelle heure ? 💙", "18:42"),
-    bulle("moi", "Vers 19 h, je prends le pain.", "18:43"));
+  const base = { statut: "ok", supprime: false, media: null, reply_to: null };
+  const autre = elementMessage({ ...base, id: "apercu-1", sender_id: "apercu-autre", body: "Coucou ! Tu rentres à quelle heure ? 💙", created_at: quand(18, 42) });
+  const moi = elementMessage({ ...base, id: "apercu-2", sender_id: state.me.id, body: exemple, lu: true, distribue: true, created_at: quand(18, 43) });
+  const texte = moi.querySelector(".bulle > p");
+  const champ = el("input", { type: "text", class: "apercu-champ", maxlength: "120", value: exemple, placeholder: "Écrire un message d'exemple",
+    "aria-label": "Message d'exemple", oninput: () => { exemple = champ.value; texte.textContent = exemple || "…"; } });
+  return el("div", { class: "apercu-bloc" },
+    el("ul", { class: "msgs apercu-theme", "aria-label": "Aperçu des messages" }, autre, moi), champ);
 }
 
 /** Menu Profil > Thème de discussion : une entrée par réglage, qui ouvre son propre écran. */

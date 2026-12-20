@@ -516,7 +516,7 @@ function messageDePhoto(chemin) {
   return [...msgs.values()].find((m) => m.statut === "ok" && !m.supprime && (m.media?.path || m.media_path) === chemin) || null;
 }
 
-function elementMessage(premier, groupe = [premier]) {
+export function elementMessage(premier, groupe = [premier]) {
   if (premier.supprime) return elementSupprime(premier);
   const bloc = groupe.length > 1;
   const dernier = groupe[groupe.length - 1];

@@ -9,6 +9,8 @@ import { sb } from "./supabase.js";
 import { el, toast } from "./ui.js";
 import { couche } from "./navigation.js";
 import * as local from "./local-db.js";
+import { creerSelecteur } from "./emoji.js";
+import { editerPhoto } from "./editeur-photo.js";
 
 export const BUCKET = "chat-photos";
 export const LEGENDE_DEFAUT = "📷 Photo";   // texte du message quand la photo n'a pas de légende (aperçu, notification)
@@ -20,6 +22,7 @@ const QUALITE = 0.82;
 const SVG = "http://www.w3.org/2000/svg";
 const TRACES = {
   fermer: "M6 6l12 12M18 6 6 18",
+  modifier: "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14",
   retour: "M15 5l-7 7 7 7",
   envoyer: "M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z",
   supprimer: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
@@ -152,16 +155,18 @@ export function ouvrirApercu(fichiers) {
     const image = el("img", { class: "ap-image", alt: "" });
     const chargement = el("div", { class: "ap-chargement" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("p", { text: "Préparation…" }));
     const bande = el("div", { class: "ap-bande", hidden: true });
-    const legende = el("input", { type: "text", class: "ap-legende", placeholder: "Ajouter une légende…", maxlength: "1000",
+    const legende = el("input", { type: "text", class: "ap-legende", placeholder: "Légende", maxlength: "1000",
       enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Légende de la photo" });
     const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer", disabled: true }, icone("envoyer", 22, true));
     const btnFermer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Annuler" }, icone("fermer", 26));
     const btnRetirer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Retirer cette photo", hidden: true }, icone("supprimer", 24));
+    const btnModifier = el("button", { type: "button", class: "ap-bouton", "aria-label": "Recadrer, tourner, ajouter un texte" }, icone("modifier", 24));
     const titre = el("strong", { class: "ap-titre", text: "" });
+    const emojis = creerSelecteur(legende);   // V0.19 : même sélecteur d'emojis que la discussion (sans stickers)
     const scene = el("div", { class: "ap-scene" }, image, chargement);
-    const pied = el("div", { class: "ap-pied" }, bande, el("div", { class: "ap-saisie" }, legende, btnEnvoyer));
+    const pied = el("div", { class: "ap-pied" }, bande, el("div", { class: "ap-saisie" }, emojis.bouton, legende, btnEnvoyer));
     const racine = el("div", { class: "apercu-photo", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu avant l'envoi" },
-      el("div", { class: "ap-barre" }, btnFermer, titre, btnRetirer), scene, pied);
+      el("div", { class: "ap-barre" }, btnFermer, titre, btnModifier, btnRetirer), scene, pied, emojis.panneau);
 
     const nettoyer = () => { for (const p of liste) URL.revokeObjectURL(p.url); };
     const terminer = (res) => {
@@ -169,6 +174,7 @@ export function ouvrirApercu(fichiers) {
       ferme = true;
       document.removeEventListener("keydown", touche, true);
       window.removeEventListener("hashchange", annuler);
+      emojis.fermer();
       racine.remove();
       nettoyer();
       fin(res);
@@ -203,6 +209,15 @@ export function ouvrirApercu(fichiers) {
     btnEnvoyer.addEventListener("pointerdown", (e) => e.preventDefault());
     btnEnvoyer.addEventListener("click", envoyer);
     btnFermer.addEventListener("click", annuler);
+    btnModifier.addEventListener("click", async () => {   // V0.19 : recadrer / tourner / texte, puis la photo modifiée remplace l'originale
+      const p = liste[courant]; if (!p) return;
+      emojis.fermer(); legende.blur();
+      const r = await editerPhoto(p);
+      if (!r || ferme || liste[courant] !== p) return;
+      URL.revokeObjectURL(p.url);
+      Object.assign(p, { blob: r.blob, w: r.w, h: r.h, url: URL.createObjectURL(r.blob) });
+      afficher();
+    });
     btnRetirer.addEventListener("click", () => {
       const [p] = liste.splice(courant, 1);
       if (p) URL.revokeObjectURL(p.url);
@@ -281,6 +296,7 @@ function epurerAuToucher(zone, racine, auMasquage) {
  * puis appelle la fonction de la photo affichée.
  */
 export async function ouvrirVisionneuse(opts) {
+  const stk = await import("./stickers.js");   // chargé à la demande (évite une dépendance circulaire)
   const liste = opts.liste || [{ chemin: opts.chemin, auteur: opts.auteur || "", quand: opts.quand || "", legende: opts.legende || "",
     onSupprimer: opts.onSupprimer || null, onRepondre: opts.onRepondre || null, onRenvoyer: opts.onRenvoyer || null }];
   if (!liste.length) return;
@@ -307,10 +323,12 @@ export async function ouvrirVisionneuse(opts) {
   const champ = el("input", { type: "text", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
     enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
   const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
-  const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, champ, btnEnvoyer));
+  // V0.19 : le même bloc que la discussion : emojis + stickers (réponse par un sticker = onRepondre({ sticker })).
+  const emojis = creerSelecteur(champ, { autocollants: stk.creerPanneau({ envoyer: (sticker) => agir("onRepondre", { sticker }) }) });
+  const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, emojis.bouton, champ, btnEnvoyer));
   const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
     el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger, btnRenvoyer, btnPlus),
-    menuPlus, scene, legendeEl, pied);
+    menuPlus, scene, legendeEl, pied, emojis.panneau);
 
   let fichier = null, jeton = 0, enAnimation = false;
   const attendre = () => attente.replaceChildren(el("div", { class: "spinner", "aria-hidden": "true" }));
@@ -341,6 +359,7 @@ export async function ouvrirVisionneuse(opts) {
   const fermer = () => {
     document.removeEventListener("keydown", touche, true);
     window.removeEventListener("hashchange", fermer);
+    emojis.fermer();
     racine.remove();
     if (visionneuseOuverte === fermer) visionneuseOuverte = null;
   };

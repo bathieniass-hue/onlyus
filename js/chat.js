@@ -491,7 +491,7 @@ function descripteurPhoto(m, avant) {
     chemin, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`, legende: legendeDe(m),
     onSupprimer: async () => { avant?.(); photos.fermerAlbum(); selectionner(m.id); await supprimerSelection(); quitterSelection(); },
     // réponse directe depuis la photo, sans ouvrir le clavier de la discussion
-    onRepondre: (texte) => { avant?.(); photos.fermerAlbum(); reponseA = m.id; envoyer(texte); },
+    onRepondre: (r) => { avant?.(); photos.fermerAlbum(); reponseA = m.id; if (typeof r === "string") envoyer(r); else envoyerSticker(r.sticker); },   // V0.19 : texte, emoji ou sticker
     // renvoyer : la photo repart comme un nouveau message, avec l'aperçu (légende possible)
     onRenvoyer: async () => {
       avant?.(); photos.fermerAlbum();

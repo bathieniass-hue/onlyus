@@ -201,7 +201,7 @@ export function init(racine) {
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
-  ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion,
+  ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion, galerie: grillePhotos,
     ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant, true); else photos.ouvrirVisionneuse({ chemin }); } });   // V0.11 : photos dans la discussion
   ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
@@ -491,7 +491,11 @@ function descripteurPhoto(m, avant) {
     chemin, auteur: auteurDe(m.sender_id), quand: `${jour(m.created_at)} · ${heure(m.created_at)}`, legende: legendeDe(m),
     onSupprimer: async () => { avant?.(); photos.fermerAlbum(); selectionner(m.id); await supprimerSelection(); quitterSelection(); },
     // réponse directe depuis la photo, sans ouvrir le clavier de la discussion
-    onRepondre: (r) => { avant?.(); photos.fermerAlbum(); reponseA = m.id; if (typeof r === "string") envoyer(r); else envoyerSticker(r.sticker); },   // V0.19 : texte, emoji ou sticker
+    onRepondre: (r) => { avant?.(); photos.fermerAlbum(); reponseA = m.id; if (typeof r === "string") envoyer(r);
+      else if (r.sticker) envoyerSticker(r.sticker);
+      else if (r.photos) envoyerPhotos(r.photos).then((ok) => { if (ok === false) reponseA = null; });
+      else { reponseA = null; ui.pieces.choisirFichier(r.fichier); }   // un fichier est un transfert : pas de citation possible
+    },
     // renvoyer : la photo repart comme un nouveau message, avec l'aperçu (légende possible)
     onRenvoyer: async () => {
       avant?.(); photos.fermerAlbum();
@@ -1317,6 +1321,11 @@ async function creerVignette(chemin) {
 function voletPhotos() {
   const { corps, fermer } = ouvrirVolet("Photos");
   if (!photosDeLaDiscussion().length) return corps.append(volet_vide("Les photos de la discussion apparaîtront ici."));
+  grillePhotos(corps, fermer);
+}
+
+// Grille avec sélection (appui long), partagée par le volet « Photos » et l'écran d'envoi (« Dans la discussion »).
+function grillePhotos(corps, fermer) {
   const choisies = new Set();      // chemins sélectionnés
   const fichiers = new Map();      // chemin -> File, préparé d'avance : le partage exige un geste direct
   let avale = false, couchePosee = false;
@@ -1454,7 +1463,7 @@ function photosDeLaDiscussion() {
 async function envoyerPhotos(fichiers) {
   if (!state.me) return;
   const liste = await photos.ouvrirApercu(fichiers);
-  if (!liste || !liste.length) return;
+  if (!liste || !liste.length) return false;
   // V0.13 : plusieurs photos avec une seule légende (ou aucune) = un seul bloc. Deux légendes ou plus = messages séparés.
   const album = liste.length > 1 && liste.filter((p) => p.legende).length <= 1 ? crypto.randomUUID().slice(0, 8) : null;
   const ids = [];

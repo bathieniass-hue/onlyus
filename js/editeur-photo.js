@@ -11,7 +11,9 @@ const trait = (nom) => {
 };
 const MIN = 40, QUALITE = 0.85, PRISE = 30;   // plus petit recadrage (px de la photo) ; zone de saisie d'une poignée (px écran)
 
-export async function editerPhoto({ blob }) {
+// mode "texte" : seulement le texte (ni cadre ni rotation) ; sinon recadrer / tourner (sans le bouton texte).
+export async function editerPhoto({ blob }, mode = "recadrer") {
+  const seulTexte = mode === "texte";
   const url = URL.createObjectURL(blob);
   const img = new Image(); img.src = url;
   try { await img.decode(); } catch { URL.revokeObjectURL(url); return null; }
@@ -22,7 +24,7 @@ export async function editerPhoto({ blob }) {
     let W = 0, H = 0, dpr = 1, s = 1, ox = 0, oy = 0, prise = null;
     const toile = el("canvas", { class: "stk-toile" });
     const champ = el("input", { type: "text", class: "stk-texte", maxlength: "60", placeholder: "Texte (facultatif)", "aria-label": "Texte sur la photo" });
-    const ligneTexte = el("div", { class: "stk-texte-ligne", hidden: true }, champ);
+    const ligneTexte = el("div", { class: "stk-texte-ligne", hidden: !seulTexte }, champ);
 
     const police = () => Math.max(14, Math.min(rw, rh) * 0.07);
     function tracer(g) {   // la photo tournée + le texte, en pixels de la photo (0..rw, 0..rh)
@@ -37,6 +39,7 @@ export async function editerPhoto({ blob }) {
       const g = toile.getContext("2d");
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#111"; g.fillRect(0, 0, W, H);
       g.save(); g.translate(ox, oy); g.scale(s, s); tracer(g); g.restore();
+      if (seulTexte) return;
       const x = ox + crop.x * s, y = oy + crop.y * s, w = crop.w * s, h = crop.h * s;
       g.fillStyle = "rgba(0,0,0,.55)"; g.beginPath(); g.rect(0, 0, W, H); g.rect(x, y, w, h); g.fill("evenodd");   // hors du cadre : assombri
       g.strokeStyle = "rgba(255,255,255,.45)"; g.lineWidth = 1; g.strokeRect(x, y, w, h);
@@ -73,7 +76,7 @@ export async function editerPhoto({ blob }) {
     const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
     toile.addEventListener("pointerdown", (e) => {
       const r = toile.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-      prise = poignee(px, py) || (surTexte(px, py) ? { type: "texte" } : null);
+      prise = (!seulTexte && poignee(px, py)) || (surTexte(px, py) ? { type: "texte" } : null);
       if (prise) toile.setPointerCapture(e.pointerId);
     });
     toile.addEventListener("pointermove", (e) => {
@@ -94,7 +97,6 @@ export async function editerPhoto({ blob }) {
     champ.addEventListener("input", dessiner);
 
     const outil = (icone, nom, faire) => el("button", { type: "button", "aria-label": nom, title: nom, onclick: faire }, trait(icone));
-    const btnTexte = outil("texte", "Ajouter un texte", () => { ligneTexte.hidden = !ligneTexte.hidden; if (!ligneTexte.hidden) champ.focus(); });
     const btnTourner = outil("tourner", "Tourner", () => {
       tour = (tour + 1) % 4; [rw, rh] = tour % 2 ? [nh, nw] : [nw, nh]; crop = { x: 0, y: 0, w: rw, h: rh }; mesurer();   // un quart de tour : le cadre repart sur toute la photo
     });
@@ -110,12 +112,13 @@ export async function editerPhoto({ blob }) {
       c.toBlob((b) => terminer(b ? { blob: b, w: c.width, h: c.height } : null), "image/jpeg", QUALITE);
     };
     const racine = el("div", { class: "stk-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Modifier la photo" },
-      el("div", { class: "stk-entete" }, outil("fermer", "Annuler", annuler), el("div", { class: "stk-outils" }, btnTexte, btnTourner, outil("valider", "Terminé", valider))),
+      el("div", { class: "stk-entete" }, outil("fermer", "Annuler", annuler), el("div", { class: "stk-outils" }, seulTexte ? null : btnTourner, outil("valider", "Terminé", valider))),
       ligneTexte, el("div", { class: "stk-scene" }, toile));
     const obs = new ResizeObserver(mesurer);
     window.addEventListener("hashchange", annuler);
     couche(annuler, () => racine.isConnected);   // Retour du téléphone
     document.body.append(racine);
     obs.observe(toile);
+    if (seulTexte) champ.focus();
   });
 }

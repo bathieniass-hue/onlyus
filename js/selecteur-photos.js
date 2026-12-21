@@ -8,7 +8,7 @@
 // Résout avec la liste de File choisis (vers l'aperçu avec légende de photos.js), ou null si annulé.
 import { el, toast } from "./ui.js";
 import { couche } from "./navigation.js";
-import * as photos from "./photos.js";
+import * as photos from "./photos.js";   // MAX_PHOTOS
 
 const SVG = "http://www.w3.org/2000/svg";
 const TRACES = {
@@ -27,9 +27,9 @@ function icone(nom, taille = 24) {
 }
 
 /**
- * @param {{ recentes?: () => string[], ouvrirPhoto?: (chemin: string, avant: () => void) => void }} options  recentes : chemins des photos déjà dans la discussion (les plus récentes d'abord) ; ouvrirPhoto : ouvre l'une d'elles en grand.
+ * @param {{ recentes?: () => string[], galerie?: (conteneur: HTMLElement, fermer: () => void) => void }} options  galerie : remplit la section « Dans la discussion ».
  */
-export function ouvrirSelecteur({ recentes = () => [], ouvrirPhoto = null } = {}) {
+export function ouvrirSelecteur({ recentes = () => [], galerie = null } = {}) {
   return new Promise((fin) => {
     const choix = [];   // { cle, fichier, url, chemin? }  (url : miniature locale, révoquée à la fermeture)
     let ferme = false, camera = null;
@@ -51,8 +51,7 @@ export function ouvrirSelecteur({ recentes = () => [], ouvrirPhoto = null } = {}
     const tuileCamera = el("button", { type: "button", class: "sp-tuile" }, el("span", { class: "sp-pastille" }, icone("camera", 28)), el("span", { text: "Appareil photo" }));
     const plateau = el("div", { class: "sp-plateau", hidden: true });
     const sectionRecentes = el("section", { class: "sp-section", hidden: true },
-      el("h2", { text: "Dans la discussion" }), el("div", { class: "sp-grille" }));
-    const grille = sectionRecentes.querySelector(".sp-grille");
+      el("h2", { text: "Dans la discussion" }));
     const corps = el("div", { class: "sp-corps" },
       el("div", { class: "sp-tuiles" }, tuileGalerie, tuileCamera),
       el("p", { class: "sp-aide", text: "Sur téléphone, l'accès à la galerie passe par le sélecteur de votre appareil. Vous pouvez en ajouter plusieurs fois." }),
@@ -145,28 +144,6 @@ export function ouvrirSelecteur({ recentes = () => [], ouvrirPhoto = null } = {}
       maj();
     }
 
-    // ---------- Photos de la discussion ----------
-    const observateur = new IntersectionObserver((entrees) => {
-      for (const e of entrees) {
-        if (!e.isIntersecting) continue;
-        observateur.unobserve(e.target);
-        const t = e.target;
-        photos.urlPhoto(t.dataset.chemin).then((u) => { if (u && t.isConnected) t.querySelector("img").src = u; });
-      }
-    }, { root: corps, rootMargin: "200px" });
-    const chemins = recentes().slice(0, 60);
-    if (chemins.length) {
-      sectionRecentes.hidden = false;
-      for (const chemin of chemins) {
-        const t = el("button", { type: "button", class: "sp-photo", "data-chemin": chemin, "aria-label": "Ouvrir la photo de la discussion" },
-          el("img", { alt: "" }));
-        // V0.16.8 : toucher = ouvrir (plus de sélection) ; « avant » ferme ce panneau quand on répond ou supprime depuis la photo
-        t.addEventListener("click", () => { if (ouvrirPhoto) ouvrirPhoto(chemin, annuler); else photos.ouvrirVisionneuse({ chemin }); });
-        grille.append(t);
-        observateur.observe(t);
-      }
-    }
-
     // ---------- Appareil photo intégré ----------
     async function ouvrirCamera() {
       if (!navigator.mediaDevices?.getUserMedia) return entreeCamera.click();   // pas de caméra intégrée : appareil photo du système
@@ -209,7 +186,7 @@ export function ouvrirSelecteur({ recentes = () => [], ouvrirPhoto = null } = {}
     }
 
     // ---------- Fermeture ----------
-    const nettoyer = () => { for (const c of choix) URL.revokeObjectURL(c.url); observateur.disconnect(); };
+    const nettoyer = () => { for (const c of choix) URL.revokeObjectURL(c.url); };
     const terminer = (res) => {
       if (ferme) return;
       ferme = true;
@@ -245,5 +222,6 @@ export function ouvrirSelecteur({ recentes = () => [], ouvrirPhoto = null } = {}
     couche(() => (camera ? camera() : annuler()), () => !ferme);   // V0.16 : Retour ferme d'abord la caméra, puis le sélecteur
     maj();
     poser(false);
+    if (galerie && recentes().length) { sectionRecentes.hidden = false; galerie(sectionRecentes, annuler); }
   });
 }

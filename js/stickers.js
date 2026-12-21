@@ -240,9 +240,9 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     g.fillStyle = "#fff"; g.fillRect(x, y, F, F);
     photo(g, W / 2 + dx, H / 2 + dy, k, 1);                          // le cadre : net
     ecrire(g, W / 2, y, F);
-    if (contour) { trace(g, x, y, F); g.lineWidth = 6; g.strokeStyle = "#111"; g.stroke(); }   // aperçu du trait (3 px visibles, comme à l'affichage)
+    if (contour) { trace(g, x, y, F); g.lineWidth = 6; g.strokeStyle = "#fff"; g.stroke(); }   // aperçu du trait (3 px visibles, comme à l'affichage)
     g.restore();
-    trace(g, x, y, F); g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke();
+    if (!contour) { trace(g, x, y, F); g.setLineDash([2, 7]); g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); }   // sans contour : simples points
   }
   function mesurer() {
     const r = toile.getBoundingClientRect(); if (!r.width || !r.height) return;

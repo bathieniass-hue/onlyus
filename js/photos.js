@@ -29,6 +29,9 @@ const TRACES = {
   partager: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
   telecharger: "M12 3v12M7 10l5 5 5-5M5 19h14",
   plus: "M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  texte: "M5 6V4h14v2M12 4v16M9 20h6",
+  joindre: "M20 11.500 12.3 19a5 5 0 0 1-7-7l8.200-8a3.300 3.300 0 0 1 4.700 4.700L10 16.600a1.700 1.700 0 0 1-2.400-2.400L15 7",
+  galerie: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5-8 8",
   renvoyer: "M15 4l6 6-6 6M21 10H9a6 6 0 0 0-6 6v4",
 };
 function icone(nom, taille = 24, plein = false) {
@@ -160,13 +163,14 @@ export function ouvrirApercu(fichiers) {
     const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer", disabled: true }, icone("envoyer", 22, true));
     const btnFermer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Annuler" }, icone("fermer", 26));
     const btnRetirer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Retirer cette photo", hidden: true }, icone("supprimer", 24));
-    const btnModifier = el("button", { type: "button", class: "ap-bouton", "aria-label": "Recadrer, tourner, ajouter un texte" }, icone("modifier", 24));
+    const btnModifier = el("button", { type: "button", class: "ap-bouton", "aria-label": "Recadrer, tourner" }, icone("modifier", 24));
+    const btnTexte = el("button", { type: "button", class: "ap-bouton", "aria-label": "Ajouter un texte" }, icone("texte", 24));
     const titre = el("strong", { class: "ap-titre", text: "" });
     const emojis = creerSelecteur(legende);   // V0.19 : même sélecteur d'emojis que la discussion (sans stickers)
     const scene = el("div", { class: "ap-scene" }, image, chargement);
-    const pied = el("div", { class: "ap-pied" }, bande, el("div", { class: "ap-saisie" }, emojis.bouton, legende, btnEnvoyer));
+    const pied = el("div", { class: "ap-pied" }, bande, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, legende), btnEnvoyer));
     const racine = el("div", { class: "apercu-photo", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu avant l'envoi" },
-      el("div", { class: "ap-barre" }, btnFermer, titre, btnModifier, btnRetirer), scene, pied, emojis.panneau);
+      el("div", { class: "ap-barre" }, btnFermer, titre, btnTexte, btnModifier, btnRetirer), scene, pied, emojis.panneau);
 
     const nettoyer = () => { for (const p of liste) URL.revokeObjectURL(p.url); };
     const terminer = (res) => {
@@ -203,21 +207,60 @@ export function ouvrirApercu(fichiers) {
       }));
     }
 
-    epurerAuToucher(scene, racine, () => legende.blur());
     legende.addEventListener("input", () => { if (liste[courant]) liste[courant].legende = legende.value; });
     legende.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyer(); } });
     btnEnvoyer.addEventListener("pointerdown", (e) => e.preventDefault());
     btnEnvoyer.addEventListener("click", envoyer);
     btnFermer.addEventListener("click", annuler);
-    btnModifier.addEventListener("click", async () => {   // V0.19 : recadrer / tourner / texte, puis la photo modifiée remplace l'originale
+    const modifier = async (mode) => {   // la photo modifiée remplace l'originale
       const p = liste[courant]; if (!p) return;
       emojis.fermer(); legende.blur();
-      const r = await editerPhoto(p);
+      const r = await editerPhoto(p, mode);
       if (!r || ferme || liste[courant] !== p) return;
       URL.revokeObjectURL(p.url);
       Object.assign(p, { blob: r.blob, w: r.w, h: r.h, url: URL.createObjectURL(r.blob) });
       afficher();
-    });
+    };
+    btnModifier.addEventListener("click", () => modifier("recadrer"));
+    btnTexte.addEventListener("click", () => modifier("texte"));
+    // Défilement entre les photos choisies (comme la visionneuse) : la voisine suit le doigt. Vers la gauche = suivante.
+    const voisine = el("img", { class: "ap-image ap-voisine", alt: "", draggable: "false", hidden: true });
+    scene.append(voisine);
+    let g = null, bouge = false;
+    const placer = (dx, cote, anime) => {
+      image.style.transition = voisine.style.transition = anime ? "transform .18s ease-out" : "none";
+      image.style.transform = `translateX(${dx}px)`;
+      voisine.style.transform = `translateX(${dx + cote * scene.clientWidth}px)`;
+    };
+    scene.addEventListener("touchstart", (e) => { bouge = false; g = e.touches.length === 1 && liste.length > 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 } : null; }, { passive: true });
+    scene.addEventListener("touchmove", (e) => {
+      if (!g) return;
+      const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+      if (!bouge) {
+        if (Math.hypot(dx, dy) < 10) return;
+        if (Math.abs(dy) > Math.abs(dx)) { g = null; return; }
+        bouge = true; legende.blur();
+      }
+      if (e.cancelable) e.preventDefault();
+      const cote = dx < 0 ? 1 : -1, p = liste[courant + cote];
+      g.dx = dx; g.cote = cote; voisine.hidden = !p;
+      if (p) voisine.src = p.url;
+      placer(p ? dx : dx * 0.3, cote, false);
+    }, { passive: false });
+    const lacher = () => {
+      const s = g; g = null;
+      if (!s || !bouge) return;
+      const va = Math.abs(s.dx) > 60 && Boolean(liste[courant + s.cote]);
+      placer(va ? -s.cote * scene.clientWidth : 0, s.cote, true);
+      setTimeout(() => {
+        if (va) { courant += s.cote; afficher(); }
+        image.style.transition = image.style.transform = ""; voisine.hidden = true;
+      }, 190);
+    };
+    scene.addEventListener("touchend", lacher);
+    scene.addEventListener("touchcancel", lacher);
+    scene.addEventListener("click", (e) => { if (bouge) { bouge = false; e.stopImmediatePropagation(); } }, true);
+    epurerAuToucher(scene, racine, () => legende.blur());
     btnRetirer.addEventListener("click", () => {
       const [p] = liste.splice(courant, 1);
       if (p) URL.revokeObjectURL(p.url);
@@ -325,7 +368,16 @@ export async function ouvrirVisionneuse(opts) {
   const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
   // V0.19 : le même bloc que la discussion : emojis + stickers (réponse par un sticker = onRepondre({ sticker })).
   const emojis = creerSelecteur(champ, { autocollants: stk.creerPanneau({ envoyer: (sticker) => agir("onRepondre", { sticker }) }) });
-  const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, emojis.bouton, champ, btnEnvoyer));
+  const entreeFichier = el("input", { type: "file", accept: ".pdf,.docx,.xlsx,.pptx,.txt", hidden: true });
+  entreeFichier.addEventListener("change", () => { const f = entreeFichier.files[0]; if (f) agir("onRepondre", { fichier: f }); });
+  const outil = (nom, libelle, faire) => el("button", { type: "button", class: "btn-emoji btn-photo", "aria-label": libelle, onclick: () => { champ.blur(); emojis.fermer(); faire(); } }, icone(nom, 24));
+  const btnFichier = outil("joindre", "Joindre un fichier", () => entreeFichier.click());
+  const btnPhotos = outil("galerie", "Photos", async () => {
+    const { ouvrirSelecteur } = await import("./selecteur-photos.js");
+    const fs = await ouvrirSelecteur();
+    if (fs?.length) agir("onRepondre", { photos: fs });
+  });
+  const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, champ, btnFichier, btnPhotos), btnEnvoyer), entreeFichier);
   const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
     el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger, btnRenvoyer, btnPlus),
     menuPlus, scene, legendeEl, pied, emojis.panneau);

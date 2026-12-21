@@ -777,3 +777,16 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .reseau svg { width: 18px; height: 18px; fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .reseau.ok svg { stroke: #4ade80; }
 @media (prefers-reduced-motion: reduce) { .reseau { transition: opacity .2s, visibility .2s; } }
+
+/* Fond de discussion (V0.19.5) */
+.chat-fil, .apercu-bloc { background-image: var(--fond-chat, none); background-size: cover; background-position: center top; background-repeat: no-repeat; }
+button.entree { width: 100%; border-width: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.fond-editeur { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; background: #000; }
+.fond-tete { flex: none; padding: calc(10px + env(safe-area-inset-top)) 8px 10px; background: #fff; }
+.fond-scene { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.fond-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.fond-scene .msgs { position: absolute; inset: 0; justify-content: center; padding: 12px 14px; pointer-events: none; }
+.fond-bande { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); background: #111; color: #fff; }
+.fond-noir { display: flex; flex-direction: row; align-items: center; gap: 10px; font-size: .85rem; color: #fff; }
+.fond-noir input { flex: 1; min-width: 0; margin: 0; padding: 0; border: 0; background: transparent; }
+.fond-boutons { display: flex; justify-content: flex-end; gap: 10px; }

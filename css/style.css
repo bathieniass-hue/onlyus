@@ -202,7 +202,8 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .liste-securite { margin: 10px 0 12px; padding-left: 18px; font-size: .92rem; display: flex; flex-direction: column; gap: 4px; }
 
 /* --- V0.2 : confirmations de lecture --- */
-.bulle small { display: inline-flex; align-items: center; gap: 4px; float: right; margin: .78em 0 -.12em .7em; line-height: 1; text-align: right; white-space: nowrap; }
+.bulle small { display: flex; justify-content: flex-end; align-items: center; gap: 4px; clear: both; margin: 6px 0 -1px; line-height: 1; white-space: nowrap; }
+.msgs .bulle .emo { font-size: 1.35em; line-height: 1; vertical-align: -.06em; }   /* suit la taille choisie, toujours plus grand que le texte */
 .horloge { width: 13px; height: 13px; flex: none; fill: none; stroke: rgba(15, 42, 67, .6); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .coches { width: 14px; height: 12px; flex: none; fill: none; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .coches.lu, .coches.distribue { width: 20px; }
@@ -580,7 +581,9 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .sticker-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .msg .bulle.sticker.libre, .msg.moi .bulle.sticker.libre, .msg.autre .bulle.sticker.libre { background: none; border: 0; box-shadow: none; padding: 0; opacity: 1; }
 .bulle.sticker > small { float: right; clear: both; margin-top: 3px; }
-.bulle.sticker.libre > small { padding: 2px 8px; border-radius: 10px; background: #fff; color: var(--gris); }
+.bulle.sticker.libre > small { margin: 4px 0 0; padding: 5px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--bordure); box-shadow: 0 1px 2px rgba(12, 74, 110, .08); }
+.moi .bulle.sticker.libre > small { background: linear-gradient(160deg, var(--c200), var(--c300)); border-color: transparent; color: var(--c900); }   /* même couleur que mes messages */
+.msg.echec .bulle.sticker.libre > small { background: #fee2e2; color: var(--erreur); }
 .msg.selection .bulle.sticker.libre { background: rgba(14, 165, 233, .22); border-radius: 20px; }
 .stk-vue { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .stk-vue[hidden], .emoji-defile[hidden], .emoji-onglets[hidden] { display: none; }

@@ -85,7 +85,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   const defile = el("div", { class: "emoji-defile" });
   const onglets = el("div", { class: "emoji-onglets", role: "group", "aria-label": "Catégories" });
 
-  // En-tête : recherche, onglets Emojis / GIF / Autocollants (pas encore actifs), effacer.
+  // En-tête : recherche, onglets Emojis / Stickers, effacer (emojis) ou « Gérer » (stickers). V0.19.7 : plus de touche GIF (elle reviendra avec les GIF du clavier).
   const bientot = (nom, contenu, actif = false) => {
     const b = el("button", { type: "button", class: "emoji-seg", "aria-label": nom, title: actif ? nom : nom + " (bientôt)", "aria-pressed": String(actif) });
     if (contenu.startsWith("<")) b.innerHTML = contenu; else b.textContent = contenu;
@@ -94,17 +94,26 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   const rech = el("button", { type: "button", class: "emoji-outil", "aria-label": "Rechercher (bientôt)", title: "Rechercher (bientôt)" });
   rech.innerHTML = ICONE_RECHERCHE;
   const segments = el("div", { class: "emoji-segments", role: "group", "aria-label": "Type" },
-    bientot("Emojis", ICONE_VISAGE, true), bientot("GIF", "GIF"), bientot("Stickers", ICONE_STICKER, Boolean(autocollants)));
-  const [segEmojis, , segStickers] = segments.children;
+    bientot("Emojis", ICONE_VISAGE, true), bientot("Stickers", ICONE_STICKER, Boolean(autocollants)));
+  const [segEmojis, segStickers] = segments.children;
   segStickers.title = "Stickers";
   segStickers.setAttribute("aria-pressed", "false");
   const eff = el("button", { type: "button", class: "emoji-outil emoji-effacer", "aria-label": "Effacer", title: "Effacer" });
   eff.innerHTML = ICONE_EFFACER;
-  const entete = el("div", { class: "emoji-entete" }, rech, segments, eff);
+  const gerer = el("button", { type: "button", class: "emoji-gerer", hidden: true, "aria-label": "Gérer les stickers", "aria-pressed": "false", text: "Gérer" });
+  const entete = el("div", { class: "emoji-entete" }, rech, segments, eff, gerer);
 
   const panneau = el("div", { class: "emoji-clavier", hidden: true }, el("div", { class: "emoji-poignee", "aria-hidden": "true" }), entete, defile, onglets);
   const sections = new Map(), tabs = new Map();
+  // « Gérer » : sélection de plusieurs stickers (supprimer, favoris, pack). On en sort en quittant l'onglet ou en fermant le panneau.
+  function quitterGestion() {
+    if (!autocollants) return;
+    autocollants.quitter();
+    gerer.textContent = "Gérer"; gerer.setAttribute("aria-pressed", "false");
+  }
   function montrer(stk) {
+    if (!stk) quitterGestion();
+    eff.hidden = stk; gerer.hidden = !stk;
     defile.hidden = onglets.hidden = stk;
     autocollants.element.hidden = !stk;
     segEmojis.setAttribute("aria-pressed", String(!stk));
@@ -115,6 +124,10 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     panneau.append(autocollants.element);
     segStickers.addEventListener("click", () => montrer(true));
     segEmojis.addEventListener("click", () => montrer(false));
+    gerer.addEventListener("click", () => {
+      const actif = autocollants.basculer();
+      gerer.textContent = actif ? "Terminé" : "Gérer"; gerer.setAttribute("aria-pressed", String(actif));
+    });
   }
 
   // Effacer : un appui = un caractère ; appui prolongé = répétition (comme le clavier).
@@ -231,6 +244,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     ouvert = false;
     majBouton();
     const retirer = () => {
+      quitterGestion();
       panneau.classList.remove("reserve");
       panneau.hidden = true;
       document.body.classList.remove("emojis-ouverts");

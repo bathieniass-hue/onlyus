@@ -1,4 +1,4 @@
-// OnlyUs V0.14 : autocollants (récents, favoris, mes stickers, création). La bibliothèque reste sur CET appareil.
+// OnlyUs V0.14 (V0.19.7 : plusieurs packs par sticker, récents = derniers envoyés, mode « Gérer ») : autocollants (récents, favoris, mes stickers, création). La bibliothèque reste sur CET appareil.
 // Un sticker envoyé est une petite photo (384 px) ; sa forme est notée dans le nom du fichier (« _s » ou « _sc »).
 import { el, toast } from "./ui.js";
 import { couche } from "./navigation.js";
@@ -43,7 +43,25 @@ export async function noter({ blob, forme, contour }, champs) {
 // ---------- Fiche d'un sticker (envoyé, reçu : toucher ; dans le panneau : appui long) ----------
 let envoyerSticker = () => {}, rafraichir = () => {};
 const PACK_DEFAUT = "Mes stickers";
-const packDe = (s) => s.pack || (s.mien ? PACK_DEFAUT : "");
+// V0.19.7 : un sticker peut être dans plusieurs packs (champ « packs »). Les anciens stickers (champ « pack » unique) sont lus tels quels.
+const packsDe = (s) => (s?.packs ? [...s.packs] : s?.pack ? [s.pack] : s?.mien ? [PACK_DEFAUT] : []);
+const dateDans = (s, n) => s?.packsLe?.[n] ?? s?.packLe ?? 0;
+const portes = (s) => { const packs = packsDe(s); return { packs, packsLe: Object.fromEntries(packs.map((p) => [p, dateDans(s, p)])) }; };
+const versPack = (s, n) => { const c = portes(s); return c.packs.includes(n) ? c : { packs: [...c.packs, n], packsLe: { ...c.packsLe, [n]: Date.now() } }; };
+const nomsDePacks = async () => [...new Set((await tous()).flatMap(packsDe))];
+/** Met à jour plusieurs stickers d'un coup (fn renvoie le nouvel objet, ou null pour supprimer). Lit la version la plus récente. */
+async function majPlusieurs(ids, fn) {
+  const db = await ouvrirBase();
+  try {
+    await new Promise((ok, non) => {
+      const tx = db.transaction("stickers", "readwrite"), st = tx.objectStore("stickers");
+      for (const id of ids) { const r = st.get(id); r.onsuccess = () => { if (!r.result) return; const n = fn(r.result); if (n === null) st.delete(id); else st.put(n); }; }
+      tx.oncomplete = ok; tx.onerror = tx.onabort = () => non(tx.error);
+    });
+  } finally { db.close(); }
+}
+// Un sticker ENVOYÉ passe en tête des récents (on relit la fiche enregistrée : on n'écrase jamais un favori ou un pack modifié entre-temps).
+const marquerEnvoye = (id) => majPlusieurs([id], (s) => ({ ...s, utilise: Date.now() }));
 const TRAITS = {
   favori: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z",
   retirer: "M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8zM4 4l16 16",
@@ -65,6 +83,29 @@ function trait(nom) {
   return svg;
 }
 
+const action = (icone, nom, faire) => el("button", { type: "button", class: "stk-action", onclick: faire }, trait(icone), el("span", { text: nom }));
+/** Liste « packs existants + nouveau pack » (fiche d'un sticker et sélection groupée). */
+function listePacks(noms, ranger) {
+  const donner = (n) => { n = n.trim(); if (n) ranger(n); };
+  const nom = el("input", { type: "text", class: "stk-nom", maxlength: "24", placeholder: "Nom du nouveau pack" });
+  nom.addEventListener("keydown", (e) => { if (e.key === "Enter") donner(nom.value); });
+  return [...noms.map((n) => action("pack", n, () => donner(n))), nom, action("pack", "Créer ce pack", () => (nom.value.trim() ? donner(nom.value) : nom.focus()))];
+}
+/** Petite feuille « Ajouter au pack » pour plusieurs stickers sélectionnés. */
+async function feuillePacks(ranger) {
+  const noms = await nomsDePacks();
+  const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); };
+  const liste = el("div", { class: "stk-menu" }, ...listePacks(noms, (n) => { fermer(); ranger(n); }));
+  const feuille = el("div", { class: "stk-feuille" },
+    el("div", { class: "stk-tete stk-tete-simple" }, el("div", { class: "sp-poignee", "aria-hidden": "true" }),
+      el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }), el("strong", { text: "Ajouter au pack" })), liste);
+  const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Ajouter au pack" }, feuille);
+  racine.addEventListener("click", (e) => { if (e.target === racine) fermer(); });
+  couche(fermer, () => racine.isConnected);
+  window.addEventListener("hashchange", fermer);
+  document.body.append(racine);
+}
+
 function choisirImage(fini) {
   const entree = el("input", { type: "file", accept: "image/*" });
   entree.addEventListener("change", () => { const f = entree.files?.[0]; if (f) ouvrirEditeur(f, fini); });
@@ -77,34 +118,32 @@ async function garderEtEnvoyer(s, champs = {}) {
 }
 
 let fermerFiche = null;
-export async function ouvrirFiche({ blob, forme, contour }, { rangee = false } = {}) {
+export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pack = null } = {}) {
   fermerFiche?.();
   let id, garde;
   try { id = await empreinte(blob); garde = await base("readonly", (s) => s.get(id)); }
   catch { return toast("Stickers indisponibles sur cet appareil.", "erreur"); }
   fermerFiche?.();
   const url = URL.createObjectURL(blob), ouverte = Date.now();
-  const action = (icone, nom, faire) => el("button", { type: "button", class: "stk-action", onclick: faire }, trait(icone), el("span", { text: nom }));
   const liste = el("div", { class: "stk-menu" });
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); URL.revokeObjectURL(url); fermerFiche = null; };
   const terminer = async (champs, message) => { fermer(); await noter({ blob, forme, contour }, champs); rafraichir(); toast(message, "info"); };
 
   async function choisirPack() {
-    const noms = [...new Set((await tous()).map(packDe).filter(Boolean))];
-    const nom = el("input", { type: "text", class: "stk-nom", maxlength: "24", placeholder: "Nom du nouveau pack" });
-    const ranger = (n) => { n = n.trim(); if (n) terminer({ pack: n, packLe: Date.now() }, `Ajouté au pack « ${n} »`); };
-    nom.addEventListener("keydown", (e) => { if (e.key === "Enter") ranger(nom.value); });
-    liste.replaceChildren(...noms.map((n) => action("pack", n, () => ranger(n))), nom, action("pack", "Créer ce pack", () => (nom.value.trim() ? ranger(nom.value) : nom.focus())));
+    liste.replaceChildren(...listePacks(await nomsDePacks(), (n) => terminer(versPack(garde, n), `Ajouté au pack « ${n} »`)));
   }
 
   liste.append(
     action(garde?.favori ? "retirer" : "favori", garde?.favori ? "Retirer des favoris" : "Ajouter aux favoris",
       () => terminer({ favori: !garde?.favori }, garde?.favori ? "Retiré des favoris" : "Ajouté aux favoris")),
     action("pack", "Ajouter au pack de stickers", choisirPack),
+    // Retirer d'UN pack (seulement si le sticker reste rangé ailleurs : il ne devient jamais introuvable).
+    ...(rangee && pack && garde && packsDe(garde).includes(pack) && (packsDe(garde).length > 1 || garde.favori)
+      ? [action("pack", `Retirer du pack « ${pack} »`, () => terminer({ packs: packsDe(garde).filter((p) => p !== pack) }, "Retiré du pack"))] : []),
     action("modifier", "Modifier", () => { fermer(); ouvrirEditeur(blob, async (s) => {
       // Depuis le panneau, la version modifiée remplace l'ancienne ; depuis la discussion, elle s'ajoute.
       if (rangee) await base("readwrite", (st) => st.delete(id));
-      await garderEtEnvoyer(s, garde ? { favori: garde.favori, pack: garde.pack, packLe: garde.packLe } : {});
+      await garderEtEnvoyer(s, garde ? { favori: garde.favori, ...(packsDe(garde).length ? portes(garde) : {}) } : {});
     }, { forme, contour }); }),
     action("creer", "Créez le vôtre", () => { fermer(); choisirImage(garderEtEnvoyer); }),
     ...(rangee ? [action("supprimer", "Supprimer", async () => { fermer(); await base("readwrite", (st) => st.delete(id)); rafraichir(); })] : []));
@@ -129,33 +168,84 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false } =
 }
 
 // ---------- Panneau : sections qui défilent, barre en bas (comme les emojis) ----------
+// V0.19.7 : « Gérer » (bouton de l'en-tête) = sélection de plusieurs stickers : favori, ajouter au pack, supprimer.
 export function creerPanneau({ envoyer }) {
   envoyerSticker = envoyer;
-  let urls = [], sections = new Map(), tabs = new Map(), rang = 0;
+  let urls = [], sections = new Map(), tabs = new Map(), rang = 0, gestion = false, armeSuppr = 0;
+  const choisis = new Set();
   const defile = el("div", { class: "emoji-defile stk-defile" });
   const onglets = el("div", { class: "emoji-onglets stk-barre", role: "group", "aria-label": "Stickers" });
-  const element = el("div", { class: "stk-vue", hidden: true }, defile, onglets);
+  const outil = (icone, nom, faire) => el("button", { type: "button", "aria-label": nom, title: nom, onclick: faire }, trait(icone));
+  const nb = el("span", { text: "" });
+  const bFavori = outil("favori", "Favoris : ajouter ou retirer", () => lot(async (sel) => {
+    const tousFavoris = sel.every((s) => s.favori);
+    await majPlusieurs(sel.map((s) => s.id), (s) => ({ ...s, favori: !tousFavoris }));
+    toast(tousFavoris ? "Retirés des favoris" : "Ajoutés aux favoris", "info");
+  }));
+  const bPack = outil("pack", "Ajouter au pack", () => { if (choisis.size) feuillePacks((n) => lot(async (sel) => {
+    await majPlusieurs(sel.map((s) => s.id), (s) => ({ ...s, ...versPack(s, n) }));
+    toast(`Ajouté au pack « ${n} »`, "info");
+  })); });
+  const bSuppr = outil("supprimer", "Supprimer", async () => {
+    if (!choisis.size) return;
+    if (!armeSuppr) {   // un 1er appui demande confirmation (3 s), le 2e supprime
+      bSuppr.classList.add("stk-confirme"); bSuppr.replaceChildren(`Supprimer (${choisis.size}) ?`);
+      armeSuppr = setTimeout(desarmer, 3000); return;
+    }
+    desarmer();
+    await lot(async (sel) => { await majPlusieurs(sel.map((s) => s.id), () => null); toast(sel.length > 1 ? "Stickers supprimés" : "Sticker supprimé", "info"); });
+  });
+  const barre = el("div", { class: "stk-gestion-barre", hidden: true }, nb, bFavori, bPack, bSuppr);
+  const element = el("div", { class: "stk-vue", hidden: true }, barre, defile, onglets);
   const activer = (cle) => { for (const [c, t] of tabs) t.setAttribute("aria-pressed", String(c === cle)); };
+
+  function desarmer() { clearTimeout(armeSuppr); armeSuppr = 0; bSuppr.classList.remove("stk-confirme"); bSuppr.replaceChildren(trait("supprimer")); }
+  function majBarre() {
+    desarmer();
+    nb.textContent = choisis.size ? `${choisis.size} sélectionné${choisis.size > 1 ? "s" : ""}` : "Touchez des stickers";
+    for (const b of [bFavori, bPack, bSuppr]) b.disabled = !choisis.size;
+  }
+  /** Applique une action aux stickers sélectionnés (versions enregistrées les plus récentes), puis vide la sélection. */
+  async function lot(faire) {
+    try {
+      const sel = (await tous()).filter((s) => choisis.has(s.id));
+      if (sel.length) await faire(sel);
+    } catch { toast("Action impossible sur cet appareil.", "erreur"); }
+    choisis.clear(); majBarre(); afficher();
+  }
+  function basculer() {
+    gestion = !gestion; choisis.clear();
+    element.classList.toggle("stk-gestion", gestion); barre.hidden = !gestion;
+    majBarre(); rafraichir();
+    return gestion;
+  }
+  const quitter = () => { if (gestion) basculer(); };
+
   defile.addEventListener("scroll", () => {
     let courant = null;
     for (const [c, s] of sections) if (s.offsetTop <= defile.scrollTop + 12) courant = c;
     if (courant) activer(courant);
   }, { passive: true });
 
-  function tuile(s) {
+  function tuile(s, nomPack = null) {
     const url = URL.createObjectURL(s.blob); urls.push(url);
-    const b = el("button", { type: "button", class: `stk-tuile stk-${s.forme}${s.contour ? " stk-contour" : ""}`, "aria-label": "Envoyer le sticker" }, el("img", { src: url, alt: "", draggable: "false" }));
+    const b = el("button", { type: "button", class: `stk-tuile stk-${s.forme}${s.contour ? " stk-contour" : ""}${choisis.has(s.id) ? " stk-choisi" : ""}`, "aria-label": "Envoyer le sticker", "data-id": s.id }, el("img", { src: url, alt: "", draggable: "false" }));
     let delai = 0, long = false, x = 0, y = 0;
     const annuler = () => clearTimeout(delai);
-    const fiche = () => { annuler(); if (!long) { long = true; ouvrirFiche(s, { rangee: true }); } };
+    const fiche = () => { annuler(); if (!long && !gestion) { long = true; ouvrirFiche(s, { rangee: true, pack: nomPack }); } };
     b.addEventListener("pointerdown", (e) => { long = false; x = e.clientX; y = e.clientY; delai = setTimeout(fiche, 450); });
     b.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) annuler(); });
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, annuler);
     b.addEventListener("contextmenu", (e) => { e.preventDefault(); fiche(); });
     b.addEventListener("click", async () => {
+      if (gestion) {   // mode « Gérer » : toucher = (dé)sélectionner, partout où ce sticker apparaît
+        const on = !choisis.has(s.id); if (on) choisis.add(s.id); else choisis.delete(s.id);
+        for (const t of defile.querySelectorAll(`.stk-tuile[data-id="${s.id}"]`)) t.classList.toggle("stk-choisi", on);
+        majBarre(); return;
+      }
       if (long) return;
       envoyer({ blob: s.blob, forme: s.forme, contour: s.contour });
-      await base("readwrite", (st) => st.put({ ...s, utilise: Date.now() }));
+      try { await marquerEnvoye(s.id); } catch { /* récents indisponibles : l'envoi reste valable */ }
     });
     return b;
   }
@@ -167,13 +257,12 @@ export function creerPanneau({ envoyer }) {
     if (mien !== rang) return;
     const position = defile.scrollTop;
     urls.forEach(URL.revokeObjectURL); urls = [];
-    const packs = new Map();
-    for (const s of [...liste].sort((a, b) => (a.packLe || 0) - (b.packLe || 0))) {
-      const n = packDe(s);
-      if (n) { if (!packs.has(n)) packs.set(n, []); packs.get(n).push(s); }
-    }
+    for (const id of [...choisis]) if (!liste.some((s) => s.id === id)) choisis.delete(id);
+    const packs = new Map(), entrees = [];
+    for (const s of liste) for (const n of packsDe(s)) entrees.push([n, s, dateDans(s, n)]);
+    for (const [n, s] of entrees.sort((a, b) => a[2] - b[2])) { if (!packs.has(n)) packs.set(n, []); packs.get(n).push(s); }
     const groupes = [
-      ["recents", "Récents", liste.filter((s) => s.utilise).sort((a, b) => b.utilise - a.utilise).slice(0, 24), trait("recents")],
+      ["recents", "Récents", liste.filter((s) => s.utilise).sort((a, b) => b.utilise - a.utilise).slice(0, 24), trait("recents")],   // derniers ENVOYÉS
       ["favoris", "Favoris", liste.filter((s) => s.favori), trait("favori")],
       // L'icône d'un pack est son premier sticker.
       ...[...packs].map(([n, l]) => { const u = URL.createObjectURL(l[0].blob); urls.push(u); return [`pack:${n}`, n, l, el("img", { src: u, alt: "" })]; }),
@@ -183,7 +272,7 @@ export function creerPanneau({ envoyer }) {
       const grille = el("div", { class: "stk-grille" });
       if (cle === "recents") grille.append(el("button", { type: "button", class: "stk-tuile stk-creer", onclick: () => choisirImage(garderEtEnvoyer) },
         el("span", { text: "+" }), el("small", { text: "Créer" })));
-      grille.append(...contenu.map(tuile));
+      grille.append(...contenu.map((s) => tuile(s, cle.startsWith("pack:") ? nom : null)));
       sections.set(cle, el("section", {}, el("h3", { text: nom }), grille));
       tabs.set(cle, el("button", { type: "button", "aria-label": nom, title: nom, onclick: () => { activer(cle); defile.scrollTop = sections.get(cle).offsetTop; } }, icone));
     }
@@ -194,7 +283,7 @@ export function creerPanneau({ envoyer }) {
     defile.dispatchEvent(new Event("scroll"));
   }
   rafraichir = () => { if (!element.hidden) afficher(); };
-  return { element, afficher };
+  return { element, afficher, basculer, quitter };
 }
 
 // ---------- Création : la photo entière est visible, seul le cadre est net ----------
@@ -307,5 +396,5 @@ export const lister = async () => (await tous()).sort((a, b) => (b.utilise || 0)
 export const creerNouveau = () => choisirImage(garderEtEnvoyer);
 export async function envoyerEnregistre(s) {
   envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour });
-  await base("readwrite", (st) => st.put({ ...s, utilise: Date.now() }));
+  await marquerEnvoye(s.id);
 }

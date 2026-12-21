@@ -7,7 +7,7 @@ import * as stickers from "./stickers.js";
 import { retour, conversationOuverte, CONVERSATION, naviguer, couche } from "./navigation.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
-import { el, toast, traduireErreur, heure, jour, boutonRetour, signalerReseau, reseauRetabli } from "./ui.js";
+import { el, toast, traduireErreur, heure, jour, boutonRetour, signalerReseau, reseauRetabli, avecEmojis } from "./ui.js";
 import { appliquerAvatar } from "./avatar.js";
 import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
@@ -539,11 +539,11 @@ export function elementMessage(premier, groupe = [premier]) {
   if (epingle) marque[0].classList.add("marque-epingle");
   const legende = groupe.map(legendeDe).find(Boolean) || "";
   const pied = el("small", {}, ...marque, info, ...coches);
-  // La légende et l'heure partagent un même pied : texte court = même ligne que l'heure.
+  // L'heure et les coches sont toujours sur leur propre ligne, sous le message.
   const sticker = !bloc && stickerDe(m);
   const contenu = sticker ? [elementSticker(m), pied] : m.media
-    ? [bloc ? elementAlbum(groupe) : elementPhoto(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende", text: legende }), pied) : pied]
-    : [el("p", { text: m.body }), pied];
+    ? [bloc ? elementAlbum(groupe) : elementPhoto(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende" }, ...avecEmojis(legende)), pied) : pied]
+    : [el("p", {}, ...avecEmojis(m.body)), pied];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id, "data-ids": groupe.map((x) => x.id).join(" ") },
     el("div", { class: sticker ? `bulle sticker${m.reply_to ? "" : " libre"}` : `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
   if (m.statut === "echec") {

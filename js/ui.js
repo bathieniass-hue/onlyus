@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.5";
+export const VERSION = "0.19.6";
 export const $ = (sel) => document.querySelector(sel);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
 export function boutonRetour(libelle, surClic, classe = "") {
@@ -123,3 +123,17 @@ export function signalerReseau(enLigne = false) {
 }
 // À appeler quand une requête réussit : si une coupure avait été signalée, annonce le retour (utile quand « online » ne se déclenche pas).
 export const reseauRetabli = () => signalerReseau(true);
+
+// V0.19.6 : chaque emoji est isolé dans un <span class="emo">, plus grand que le texte (voir style.css). Toujours en textContent.
+const EMOJI = /\p{Emoji_Presentation}|\p{Emoji}\uFE0F|\p{Regional_Indicator}/u;   // « © » ou un chiffre seul ne comptent pas
+const graphemes = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter() : null;
+export function morceauxEmojis(texte) {
+  const l = [];
+  if (!graphemes) return [{ t: texte, emoji: false }];   // ancien navigateur : texte normal
+  for (const { segment } of graphemes.segment(texte)) {
+    const emoji = EMOJI.test(segment), dernier = l[l.length - 1];
+    if (dernier && dernier.emoji === emoji) dernier.t += segment; else l.push({ t: segment, emoji });
+  }
+  return l;
+}
+export const avecEmojis = (texte) => morceauxEmojis(texte).map((m) => (m.emoji ? el("span", { class: "emo", text: m.t }) : document.createTextNode(m.t)));

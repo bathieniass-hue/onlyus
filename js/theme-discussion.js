@@ -1,7 +1,7 @@
 // Thème de discussion (V0.17) : taille et police des messages, réglées dans Profil > Thème de discussion.
 // Chaque réglage a son écran (Police, Taille) avec un aperçu fixe. Réglage PERSONNEL, gardé sur cet appareil (localStorage) : rien n'est envoyé au serveur, et il s'applique tout de suite,
 // même hors connexion. Les polices sont celles du téléphone (aucun téléchargement : l'application reste rapide et privée).
-import { el } from "./ui.js";
+import { el, avecEmojis } from "./ui.js";
 import { state } from "./state.js";
 import { elementMessage } from "./chat.js";
 import { aUnFond, choisirFond, retirerFond } from "./fond-discussion.js";
@@ -55,7 +55,7 @@ export function creerApercu() {
   const moi = elementMessage({ ...base, id: "apercu-2", sender_id: state.me.id, body: exemple || DEFAUT, lu: true, distribue: true, created_at: quand(18, 43) });
   const texte = moi.querySelector(".bulle > p");
   const champ = el("input", { type: "text", class: "apercu-champ", maxlength: "120", value: exemple, placeholder: "Écrire un message d'exemple",
-    "aria-label": "Message d'exemple", oninput: () => { exemple = champ.value; texte.textContent = exemple || DEFAUT; } });
+    "aria-label": "Message d'exemple", oninput: () => { exemple = champ.value; texte.replaceChildren(...avecEmojis(exemple || DEFAUT)); } });
   return el("div", { class: "apercu-bloc" },
     el("ul", { class: "msgs apercu-theme", "aria-label": "Aperçu des messages" }, autre, moi), champ);
 }

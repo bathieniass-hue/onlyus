@@ -17,6 +17,7 @@ function appliquer() {
   const h = vv ? vv.height : window.innerHeight;
   const t = vv ? vv.offsetTop : 0;
   racine.style.setProperty("--vvh", Math.round(h) + "px");
+  racine.style.setProperty("--h-fond", Math.round(Math.max(plein, h)) + "px");   // V0.19.10 : hauteur du fond, inchangée quand le clavier s'ouvre
   racine.style.setProperty("--vvt", Math.round(t) + "px");
   // iOS décale la page pour montrer le champ : on la remet en place, la mise en page suit déjà la zone visible.
   if (t > 0 || window.scrollY > 0) window.scrollTo(0, 0);

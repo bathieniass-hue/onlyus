@@ -7,7 +7,7 @@ import * as stickers from "./stickers.js";
 import { retour, conversationOuverte, CONVERSATION, naviguer, couche } from "./navigation.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
-import { el, toast, traduireErreur, heure, jour, boutonRetour } from "./ui.js";
+import { el, toast, traduireErreur, heure, jour, boutonRetour, signalerReseau } from "./ui.js";
 import { appliquerAvatar } from "./avatar.js";
 import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
@@ -1510,6 +1510,7 @@ async function transmettre(id) {
   const m = msgs.get(id);
   if (!m || envoisEnVol.has(id)) return;
   envoisEnVol.add(id);
+  if (!navigator.onLine) signalerReseau(false);
   if (m.statut === "echec") { m.statut = "envoi"; rendre(); }
   let error = null, reseau = false;
   // V0.11 : photo -> d'abord le fichier (bucket privé), ensuite seulement le message.
@@ -1537,6 +1538,9 @@ async function transmettre(id) {
     }
     reseau = estReseau(error);
   }
+  // Refus reçu alors que la session n'a pas pu être rafraîchie : c'est le réseau, le message reste en attente.
+  if (error && !reseau && error.code !== "23505" && !(await sb.auth.getSession()).data.session) reseau = true;
+  if (reseau) signalerReseau(false);
   envoisEnVol.delete(id);
   const actuel = msgs.get(id);
   if (!actuel) return;

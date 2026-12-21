@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.1";
+export const VERSION = "0.19.2";
 export const $ = (sel) => document.querySelector(sel);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
 export function boutonRetour(libelle, surClic, classe = "") {
@@ -98,3 +98,20 @@ export function dateCourte(iso) {
 }
 
 export const initiale = (nom) => (nom || "?").trim().charAt(0).toUpperCase() || "?";
+
+// V0.19.2 : petite fenêtre réseau (glisse depuis le haut, se referme seule).
+const WIFI = "M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0M12 20h.01";
+let fenetre = null, minuteurReseau = null;
+export function signalerReseau(enLigne = false) {
+  if (!fenetre) {
+    fenetre = el("div", { class: "reseau", role: "status" });
+    document.body.append(fenetre);
+    fenetre.offsetHeight;
+  }
+  fenetre.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${WIFI}${enLigne ? "" : "M3 3l18 18"}"/></svg><span></span>`;
+  fenetre.lastChild.textContent = enLigne ? "Connexion rétablie" : "Vous êtes hors ligne";
+  fenetre.classList.toggle("ok", enLigne);
+  fenetre.classList.add("visible");
+  clearTimeout(minuteurReseau);
+  minuteurReseau = setTimeout(() => fenetre.classList.remove("visible"), 3000);
+}

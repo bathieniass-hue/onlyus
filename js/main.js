@@ -81,7 +81,7 @@ function demarrer() {
   });
   $("#btn-erreur-reessayer").addEventListener("click", async () => {
     const { data } = await sb.auth.getSession();
-    data.session ? entrer(data.session.user, true) : afficherEcran("auth");
+    data.session ? entrer(data.session.user, true) : sansSession();
   });
   $("#btn-erreur-quitter").addEventListener("click", deconnecterConfirme);
   window.addEventListener("hashchange", route);
@@ -110,11 +110,22 @@ function demarrer() {
     if (evenement === "SIGNED_OUT") return setTimeout(sortir, 0);
     if (evenement === "INITIAL_SESSION" || evenement === "SIGNED_IN") {
       // setTimeout : évite d'appeler Supabase à l'intérieur du callback (recommandation officielle)
-      if (!session) return setTimeout(async () => { await demarrageLocal; entre !== null ? sortir() : afficherEcran("auth"); }, 0);
+      if (!session) return setTimeout(sansSession, 0);
       if (recuperation) return afficherEcran("nouveau-mdp");
       setTimeout(() => apresSession(session.user), 0);
     }
   });
+}
+
+// Aucune session renvoyée. Si elle est toujours enregistrée sur l'appareil, ce n'est PAS une déconnexion (Supabase n'a
+// simplement pas pu la rafraîchir : réseau absent ou lent) -> jamais la page de connexion. Une session réellement refusée
+// est effacée par Supabase, qui envoie alors SIGNED_OUT.
+async function sansSession() {
+  await demarrageLocal;
+  if (!sessionEnregistree()) return entre !== null ? sortir() : afficherEcran("auth");
+  if (entre !== null) return;   // application ouverte depuis l'appareil : reprendreEnLigne réessaie tout seul
+  $("#erreur-texte").textContent = "Connexion trop faible pour le moment. Vous restez connecté : réessayez dans un instant.";
+  afficherEcran("erreur");
 }
 
 // Le serveur a confirmé la session. Si l'application est déjà ouverte depuis l'appareil : on la revérifie sans rien
@@ -177,6 +188,8 @@ async function entrer(user, forcer = false) {
     verification.arreter();
     const moi = await chargerProfils();
     if (!moi) {
+      // Sans session active (rafraîchissement impossible), une réponse vide ne prouve rien : on ne déconnecte pas.
+      if (!(await sb.auth.getSession()).data.session) throw new TypeError("Failed to fetch : session non rafraîchie");
       toast("Ce compte n'est pas autorisé à utiliser OnlyUs.", "erreur");
       return await deconnecter();
     }
@@ -243,6 +256,7 @@ async function reprendreEnLigne() {
   clearTimeout(minuteurReprise);
   try {
     const user = state.user;
+    if (!(await sb.auth.getSession()).data.session) throw new TypeError("Failed to fetch : session non rafraîchie");
     const reg = await enregistrerSession();
     state.device = reg;
     if (reg.status === "revoked") { horsLigne = false; arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }

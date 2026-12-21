@@ -14,9 +14,10 @@
 // V0.10.5 : « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.19.1";
+const VERSION = "onlyus-v0.19.2";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
+const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
 const COQUILLE = [
   "./",
   "index.html",
@@ -76,16 +77,18 @@ const UUID_MSG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 
 // Bibliothèque Supabase (jsDelivr) : le fichier principal importe d'autres fichiers jsDelivr. On les met TOUS en
 // cache à l'installation, sinon la première ouverture sans connexion échouerait.
-async function precacherEsm(cache, url, profondeur = 0) {
-  if (profondeur > 3) return;
-  if (await cache.match(url)) return;
-  const rep = await fetch(url);
-  if (!rep.ok) return;
-  await cache.put(url, rep.clone());
-  const texte = await rep.text();
-  const liens = new Set();
-  for (const m of texte.matchAll(/(?:from|import)\s*\(?\s*["'](\/npm\/[^"']+)["']/g)) liens.add(new URL(m[1], url).href);
-  await Promise.allSettled([...liens].map((l) => precacherEsm(cache, l, profondeur + 1)));
+async function precacherEsm(cache, url, vus = new Set()) {
+  if (vus.has(url)) return;
+  vus.add(url);
+  let rep = await cache.match(url);
+  if (!rep) {
+    rep = await fetch(url);
+    if (!rep.ok) throw new Error("bibliothèque incomplète");
+    await cache.put(url, rep.clone());
+  }
+  const liens = [];
+  for (const m of (await rep.text()).matchAll(/(?:from|import)\s*\(?\s*["'](\/npm\/[^"']+)["']/g)) liens.push(new URL(m[1], url).href);
+  await Promise.all(liens.map((l) => precacherEsm(cache, l, vus)));   // un fichier déjà en cache est quand même parcouru
 }
 
 // V0.18.1 : installation TOUT-OU-RIEN. Si un seul fichier du site manque (mise en ligne incomplète), l'installation échoue,
@@ -96,15 +99,15 @@ self.addEventListener("install", (e) => {
     const cache = await caches.open(VERSION);
     try {
       await Promise.all(COQUILLE.map((u) => cache.add(new Request(u, { cache: "reload" }))));
+      await precacherEsm(await caches.open(CACHE_LIB), SUPABASE_ESM);   // sans elle, pas d'ouverture hors ligne
     } catch (err) { await caches.delete(VERSION); throw err; }
-    await precacherEsm(cache, SUPABASE_ESM).catch(() => {});   // bibliothèque externe : jamais bloquant
   })());
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION && k !== CACHE_PHOTO).map((k) => caches.delete(k))))
+    caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION && k !== CACHE_PHOTO && k !== CACHE_LIB).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
@@ -125,7 +128,7 @@ self.addEventListener("fetch", (e) => {
   if (!memeOrigine && !cdn) return;
 
   e.respondWith((async () => {
-    const cache = await caches.open(VERSION);
+    const cache = await caches.open(cdn ? CACHE_LIB : VERSION);
     const navigation = req.mode === "navigate";
     const copie = (await cache.match(req, { ignoreSearch: navigation })) || (navigation ? await cache.match("index.html") : null);
 

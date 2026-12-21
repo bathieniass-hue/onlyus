@@ -27,7 +27,7 @@ let apercu = null;        // photo préparée (réduite, carrée) en attente de 
 let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // V0.15 : sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
-  ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Taille et police des messages"],
+  ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
   ["securite", "Sécurité", "Appareils et protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)

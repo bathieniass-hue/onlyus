@@ -4,6 +4,7 @@
 import { el } from "./ui.js";
 import { state } from "./state.js";
 import { elementMessage } from "./chat.js";
+import { aUnFond, choisirFond, retirerFond } from "./fond-discussion.js";
 
 const CLE = "onlyus.theme.discussion";
 export const TAILLE_MIN = 80, TAILLE_MAX = 140, TAILLE_DEFAUT = 100;   // en % de la taille normale
@@ -65,14 +66,19 @@ export function creerMenuTheme() {
   const entree = (id, titre, detail) => el("a", { class: "entree", href: `#/profil/${id}` },
     el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" }));
   const reinit = el("button", { type: "button", class: "btn btn-secondaire", text: "Rétablir le thème d'origine",
-    disabled: v.taille === TAILLE_DEFAUT && v.police === "defaut",
-    onclick: () => { ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); appliquer(); location.reload(); } });
-  return el("div", { class: "page-theme" },
+    disabled: v.taille === TAILLE_DEFAUT && v.police === "defaut" && !aUnFond(),
+    onclick: async () => { ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); await retirerFond(); location.reload(); } });
+  const rafraichir = () => page.replaceWith(creerMenuTheme());
+  const page = el("div", { class: "page-theme" },
     el("nav", { class: "carte entrees", "aria-label": "Réglages du thème" },
       entree("theme-police", "Police", POLICES.find((p) => p.id === v.police).nom),
-      entree("theme-taille", "Taille des messages", `${v.taille} %`)),
+      entree("theme-taille", "Taille des messages", `${v.taille} %`),
+      el("button", { type: "button", class: "entree", onclick: () => choisirFond(rafraichir) },
+        el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Ma photo (toucher pour changer)" : "Ajouter une photo" })), el("i", { text: "›" }))),
+    aUnFond() && el("button", { type: "button", class: "btn btn-secondaire", text: "Retirer le fond", onclick: async () => { await retirerFond(); rafraichir(); } }),
     el("p", { class: "discret", text: "Ces réglages ne changent que l'affichage sur cet appareil : votre moitié garde les siens." }),
     reinit);
+  return page;
 }
 
 /** Écran Police : chaque bouton porte seulement le nom, écrit dans la police qu'il désigne. */

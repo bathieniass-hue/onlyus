@@ -203,7 +203,7 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 
 /* --- V0.2 : confirmations de lecture --- */
 .bulle small { display: flex; justify-content: flex-end; align-items: center; gap: 4px; clear: both; margin: 6px 0 -1px; line-height: 1; white-space: nowrap; }
-.msgs .bulle .emo { font-size: 1.35em; line-height: 1; vertical-align: -.06em; }   /* suit la taille choisie, toujours plus grand que le texte */
+.msgs .bulle .emo { font-size: 1.5em; line-height: 1; vertical-align: -.06em; }   /* suit la taille choisie, toujours plus grand que le texte */
 .horloge { width: 13px; height: 13px; flex: none; fill: none; stroke: rgba(15, 42, 67, .6); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .coches { width: 14px; height: 12px; flex: none; fill: none; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .coches.lu, .coches.distribue { width: 20px; }
@@ -787,7 +787,7 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 @media (prefers-reduced-motion: reduce) { .reseau { transition: opacity .2s, visibility .2s; } }
 
 /* Fond de discussion (V0.19.5) */
-.chat-fil, .apercu-bloc { background-image: var(--fond-chat, none); background-size: cover; background-position: center top; background-repeat: no-repeat; }
+.chat.compact .chat-fil, .apercu-bloc { background-image: var(--fond-chat, none); background-size: cover; background-position: center top; background-repeat: no-repeat; }
 button.entree { width: 100%; border-width: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .fond-editeur { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; background: #000; }
 .fond-tete { flex: none; padding: calc(10px + env(safe-area-inset-top)) 8px 10px; background: #fff; }
@@ -818,3 +818,13 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .sticker-img.stk-gif { width: 200px; max-width: 100%; height: auto; border-radius: 12px; }
 .sticker-img.stk-gif img { height: auto; max-height: 260px; object-fit: contain; }
 .stk-tuile.stk-gif img { object-fit: contain; }
+
+/* V0.19.10 : fond FIXE derrière toute la discussion (clavier, panneau, épinglé : la photo ne bouge pas) */
+.chat:not(.compact) { isolation: isolate; overflow: clip; }
+.chat:not(.compact)::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: var(--h-fond, 100lvh); z-index: -1; pointer-events: none;
+  background: var(--fond-chat, none) center top / cover no-repeat; }
+.chat-entete { background: #fff; }
+/* heure à droite du texte, un peu plus bas ; passe à la ligne si la place manque */
+.msgs .bulle:not(.photo):not(.sticker) > small { float: right; clear: none; margin: 10px -4px -3px 10px; }
+/* stickers : bloc de l'heure rapproché */
+.msg .bulle.sticker.libre > small { position: relative; margin-top: -4px; }

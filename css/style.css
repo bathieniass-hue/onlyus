@@ -768,3 +768,9 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .vg-barre .vg-x, .vg-barre .vg-btn { background: transparent; }
 .vg-barre .vg-btn:last-child { background: transparent; }
 .sp-corps .vg-barre { top: -12px; }
+
+/* V0.19.2 : fenêtre réseau */
+.reseau { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 50%; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 16px; background: #1f2937; color: #fff; font-size: .9rem; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, -160%); transition: transform .3s ease, opacity .3s, visibility .3s; }
+.reseau.visible { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.reseau svg { width: 22px; height: 22px; fill: none; stroke: #fbbf24; stroke-width: 2; stroke-linecap: round; }
+.reseau.ok svg { stroke: #4ade80; }

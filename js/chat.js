@@ -7,7 +7,7 @@ import * as stickers from "./stickers.js";
 import { retour, conversationOuverte, CONVERSATION, naviguer, couche } from "./navigation.js";
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
-import { el, toast, traduireErreur, heure, jour, boutonRetour, signalerReseau } from "./ui.js";
+import { el, toast, traduireErreur, heure, jour, boutonRetour, signalerReseau, reseauRetabli } from "./ui.js";
 import { appliquerAvatar } from "./avatar.js";
 import { chargerProfils } from "./profiles.js";
 import { lireReglage, marquerLu, lireConfirmations, marquerDistribue, lireDistributions } from "./receipts.js";
@@ -1562,6 +1562,7 @@ async function transmettre(id) {
     }
   } else {
     actuel.statut = "ok";
+    reseauRetabli();                               // V0.19.3 : envoi réussi après une coupure -> « Connexion rétablie »
     actuel.fichier = null;                         // la copie reste sur l'appareil (photos.retenir) et sur le serveur
     aSauvegarder(id);                              // passe de la file d'attente au cache confirmé
   }

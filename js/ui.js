@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.3";
+export const VERSION = "0.19.4";
 export const $ = (sel) => document.querySelector(sel);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
 export function boutonRetour(libelle, surClic, classe = "") {
@@ -99,19 +99,27 @@ export function dateCourte(iso) {
 
 export const initiale = (nom) => (nom || "?").trim().charAt(0).toUpperCase() || "?";
 
-// V0.19.2 : petite fenêtre réseau (glisse depuis le haut, se referme seule).
+// V0.19.3 : petite fenêtre réseau (glisse depuis le haut, se referme seule).
+// - « hors ligne » : à la perte de connexion ou quand une action demande le réseau (envoi...). Jamais répétée en boucle (10 s mini).
+// - « rétablie » : seulement APRÈS une coupure signalée (événement « online » ou premier envoi réussi).
 const WIFI = "M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0M12 20h.01";
-let fenetre = null, minuteurReseau = null;
+let fenetre = null, minuteurReseau = null, coupure = false, dernierAvis = 0;
 export function signalerReseau(enLigne = false) {
+  const maintenant = Date.now();
+  if (enLigne) { if (!coupure) return; coupure = false; }
+  else { const deja = coupure; coupure = true; if (deja && maintenant - dernierAvis < 10000) return; }
+  dernierAvis = maintenant;
   if (!fenetre) {
-    fenetre = el("div", { class: "reseau", role: "status" });
+    fenetre = el("div", { class: "reseau", role: "status", "aria-live": "polite" });
     document.body.append(fenetre);
     fenetre.offsetHeight;
   }
-  fenetre.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${WIFI}${enLigne ? "" : "M3 3l18 18"}"/></svg><span></span>`;
+  fenetre.innerHTML = `<i class="reseau-pastille"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${WIFI}${enLigne ? "" : "M4 4l16 16"}"/></svg></i><span></span>`;
   fenetre.lastChild.textContent = enLigne ? "Connexion rétablie" : "Vous êtes hors ligne";
   fenetre.classList.toggle("ok", enLigne);
   fenetre.classList.add("visible");
   clearTimeout(minuteurReseau);
-  minuteurReseau = setTimeout(() => fenetre.classList.remove("visible"), 3000);
+  minuteurReseau = setTimeout(() => fenetre.classList.remove("visible"), enLigne ? 2400 : 3200);
 }
+// À appeler quand une requête réussit : si une coupure avait été signalée, annonce le retour (utile quand « online » ne se déclenche pas).
+export const reseauRetabli = () => signalerReseau(true);

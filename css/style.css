@@ -813,3 +813,8 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .stk-choisi::after { content: "✓"; position: absolute; top: 50%; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: var(--c600); color: #fff; display: grid; place-items: center; font: 700 1rem/1 system-ui, sans-serif; box-shadow: 0 0 0 2px #fff; }
 .stk-tete-simple { padding: 0 0 12px; justify-items: center; align-content: start; }
 .stk-tete-simple strong { margin-top: 6px; }
+
+/* V0.19.9 : GIF (proportions conservées, jamais rogné) */
+.sticker-img.stk-gif { width: 200px; max-width: 100%; height: auto; border-radius: 12px; }
+.sticker-img.stk-gif img { height: auto; max-height: 260px; object-fit: contain; }
+.stk-tuile.stk-gif img { object-fit: contain; }

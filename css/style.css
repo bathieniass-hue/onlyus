@@ -770,7 +770,10 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .sp-corps .vg-barre { top: -12px; }
 
 /* V0.19.2 : fenêtre réseau */
-.reseau { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 50%; z-index: 90; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-radius: 16px; background: #1f2937; color: #fff; font-size: .9rem; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, -160%); transition: transform .3s ease, opacity .3s, visibility .3s; }
+.reseau { position: fixed; top: calc(env(safe-area-inset-top) + 10px); left: 50%; z-index: 400; display: flex; align-items: center; gap: 10px; padding: 7px 18px 7px 8px; border-radius: 999px; background: rgba(17, 24, 39, .94); color: #fff; font-size: .88rem; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 24px rgba(0, 0, 0, .28); pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, -180%); transition: transform .35s cubic-bezier(.2, .9, .3, 1), opacity .25s, visibility .35s; }
 .reseau.visible { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-.reseau svg { width: 22px; height: 22px; fill: none; stroke: #fbbf24; stroke-width: 2; stroke-linecap: round; }
+.reseau-pastille { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(251, 191, 36, .18); }
+.reseau.ok .reseau-pastille { background: rgba(74, 222, 128, .18); }
+.reseau svg { width: 18px; height: 18px; fill: none; stroke: #fbbf24; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .reseau.ok svg { stroke: #4ade80; }
+@media (prefers-reduced-motion: reduce) { .reseau { transition: opacity .2s, visibility .2s; } }

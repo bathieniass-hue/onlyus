@@ -317,7 +317,7 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .apercu-corps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gris); }
 .apercu-annuler { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--gris); font-size: 1rem; cursor: pointer; }
 
-.feuille-fond { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: rgba(12, 42, 67, 0); transition: background .18s; }
+.feuille-fond { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; background: rgba(12, 42, 67, 0); transition: background .18s; }
 .feuille-fond.visible { background: rgba(12, 42, 67, .42); }
 .feuille { width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0;
   background: #fff; box-shadow: 0 -8px 30px rgba(12, 74, 110, .22); transform: translateY(24px); opacity: 0; transition: transform .2s, opacity .2s; outline: none; }
@@ -573,7 +573,7 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .composer.avec-texte .ligne-saisie > .btn-photo:not(.btn-galerie) { margin-right: 2px; }
 
 /* V0.14 : autocollants */
-.stk-contour { outline: 3px solid #111; outline-offset: -3px; }   /* V0.18.2 : trait de contour, dessiné par l'affichage */
+.stk-contour { outline: 3px solid #fff; outline-offset: -3px; }   /* V0.18.2 : trait de contour, dessiné par l'affichage */
 .stk-rond, .stk-rond img { border-radius: 50%; }
 .stk-carre, .stk-carre img { border-radius: 18px; }
 .sticker-img { width: 140px; height: 140px; overflow: hidden; }
@@ -754,3 +754,17 @@ body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { conten
 .choix-police:focus-visible { outline: 2px solid var(--c500); outline-offset: 2px; }
 .carte .btn-secondaire { margin-top: 16px; }
 .btn-secondaire:disabled { opacity: .5; }
+
+/* V0.19.1 : saisie des photos comme dans la discussion */
+.ap-champ { flex: 1; min-width: 0; display: flex; align-items: center; border-radius: 24px; background: #fff; }
+.ap-champ .ap-legende, .ap-champ .ap-legende:focus { background: transparent; color: var(--texte); padding: 0 4px; }
+.ap-champ .ap-legende::placeholder { color: var(--gris); }
+.ap-saisie .ap-champ .btn-emoji { color: var(--c600); }
+.ap-champ .btn-photo svg { fill: none; }
+.ap-voisine { pointer-events: none; }
+.ap-voisine[hidden] { display: none; }
+/* barre de sélection : collée en haut, icônes sans rond */
+.volet-corps { padding-top: 0; }
+.vg-barre .vg-x, .vg-barre .vg-btn { background: transparent; }
+.vg-barre .vg-btn:last-child { background: transparent; }
+.sp-corps .vg-barre { top: -12px; }

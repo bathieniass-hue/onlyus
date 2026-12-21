@@ -337,7 +337,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     const r = toile.getBoundingClientRect(); if (!r.width || !r.height) return;
     dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
     toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
-    if (!k) k = cadre() / Math.min(nw, nh);   // au départ : la photo remplit le cadre
+    if (!k) k = initial.entier ? kMin() : cadre() / Math.min(nw, nh);   // au départ : la photo remplit le cadre
     dessiner();
   }
   champ.addEventListener("input", dessiner);
@@ -394,6 +394,8 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
 // ---------- Volet « Stickers » de la page Discussion ----------
 export const lister = async () => (await tous()).sort((a, b) => (b.utilise || 0) - (a.utilise || 0));
 export const creerNouveau = () => choisirImage(garderEtEnvoyer);
+// V0.19.8 : image collée. Elle est montrée entière au départ (un sticker ou un emoji ne doit pas être rogné).
+export const creerDepuisImage = (fichier) => ouvrirEditeur(fichier, garderEtEnvoyer, { entier: true });
 export async function envoyerEnregistre(s) {
   envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour });
   await marquerEnvoye(s.id);

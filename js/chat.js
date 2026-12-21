@@ -269,6 +269,15 @@ export function init(racine) {
       ui.form.requestSubmit();
     }
   });
+  // V0.19.8 : image collée (« Coller », clavier GIF) -> aperçu sticker avant envoi. Un texte collé garde le comportement normal.
+  ui.saisie.addEventListener("paste", (e) => {
+    const presse = e.clipboardData;
+    if (!presse || presse.getData("text/plain").trim()) return;
+    const image = [...presse.items].find((i) => i.kind === "file" && i.type.startsWith("image/"))?.getAsFile();
+    if (!image) return;
+    e.preventDefault();
+    stickers.creerDepuisImage(image);
+  });
   ui.saisie.addEventListener("focus", () => document.body.classList.add("clavier"));
   ui.saisie.addEventListener("blur", () => document.body.classList.remove("clavier"));
   ui.bouton.addEventListener("pointerdown", (e) => e.preventDefault()); // garde le clavier ouvert

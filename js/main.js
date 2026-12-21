@@ -2,7 +2,7 @@
 // L'ACCÈS aux données est décidé par la base (RLS). Ces écrans ne servent qu'à guider :
 // contourner le frontend ne donne accès à rien.
 import { conversationOuverte, CONVERSATION, naviguer, armerRetour } from "./navigation.js";
-import { sb, configOk, cleRefusee, sessionEnregistree } from "./supabase.js";
+import { sb, configOk, cleRefusee, sessionEnregistree, sessionConnue, restaurerSession, sauvegarderSession, effacerSecours, sortieVolontaire, acquitterSortie } from "./supabase.js";
 import { $, afficherEcran, toast, traduireErreur } from "./ui.js";
 import { state, reinitialiser } from "./state.js";
 import { chargerProfils, chargerProfilsLocaux } from "./profiles.js";
@@ -39,6 +39,7 @@ let minuteurDemandes = null;
 let horsLigne = false;     // V0.6/V0.7 : application ouverte sur les données de l'appareil, pas encore revérifiée auprès du serveur
 let demarrageLocal = Promise.resolve(false);   // V0.7 : ouverture immédiate depuis l'appareil (voir ouvrirDepuisAppareil)
 let minuteurReprise = null;
+let minuteurErreur = null;
 
 // V0.6 : erreur de réseau (aucune réponse du serveur), à distinguer d'un refus du serveur.
 const estReseau = (e) => !navigator.onLine || (Boolean(e) && !e.code && /Failed to fetch|NetworkError|Load failed|fetch|réseau|connexion/i.test(e.message || String(e)));
@@ -99,7 +100,7 @@ function demarrer() {
   chat.onConnexion(() => presence.evaluer());
   notif.onChange(photoNotif);
   document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); reprendreEnLigne(); });
-  window.addEventListener("online", reprendreEnLigne);
+  window.addEventListener("online", () => { reprendreEnLigne(); relancerSession(); });
 
   // V0.7 : si cet appareil a déjà une session et une autorisation récente, l'application s'ouvre TOUT DE SUITE sur ses
   // données (aucune attente du réseau, même très lent) ; la vérification auprès du serveur se fait ensuite en arrière-plan.
@@ -107,7 +108,14 @@ function demarrer() {
 
   sb.auth.onAuthStateChange((evenement, session) => {
     if (evenement === "PASSWORD_RECOVERY") { recuperation = true; return afficherEcran("nouveau-mdp"); }
-    if (evenement === "SIGNED_OUT") return setTimeout(sortir, 0);
+    if (evenement === "SIGNED_OUT") {
+      // V0.19.3 : déconnexion voulue -> connexion. Sinon (mauvaise connexion...) : on vérifie avant, jamais d'écran de connexion par erreur.
+      const voulue = sortieVolontaire();
+      acquitterSortie();
+      return setTimeout(voulue ? sortir : verifierSortie, 0);
+    }
+    if (session && (evenement === "INITIAL_SESSION" || evenement === "SIGNED_IN" || evenement === "TOKEN_REFRESHED")) sauvegarderSession(session);
+    if (evenement === "SIGNED_IN") acquitterSortie();
     if (evenement === "INITIAL_SESSION" || evenement === "SIGNED_IN") {
       // setTimeout : évite d'appeler Supabase à l'intérieur du callback (recommandation officielle)
       if (!session) return setTimeout(sansSession, 0);
@@ -122,10 +130,39 @@ function demarrer() {
 // est effacée par Supabase, qui envoie alors SIGNED_OUT.
 async function sansSession() {
   await demarrageLocal;
-  if (!sessionEnregistree()) return entre !== null ? sortir() : afficherEcran("auth");
+  if (!sessionConnue()) return entre !== null ? sortir() : afficherEcran("auth");
   if (entre !== null) return;   // application ouverte depuis l'appareil : reprendreEnLigne réessaie tout seul
-  $("#erreur-texte").textContent = "Connexion trop faible pour le moment. Vous restez connecté : réessayez dans un instant.";
+  // Session connue mais non renvoyée : on tente la copie de secours, puis l'ouverture depuis l'appareil.
+  if (!sessionEnregistree()) {
+    const r = await restaurerSession();
+    if (r === "ok") return;   // SIGNED_IN suit : parcours normal
+    if (r === "refuse") return sortir();
+  }
+  if (entre === null && await ouvrirDepuisAppareil()) { horsLigne = true; minuteurReprise = setTimeout(reprendreEnLigne, REPRISE_RELANCE_MS); return; }
+  connexionFaible();
+}
+
+// Écran « connexion trop faible » : jamais la page de connexion. Nouvel essai automatique toutes les 8 s et au retour du réseau.
+function connexionFaible() {
+  $("#erreur-texte").textContent = "Connexion trop faible pour le moment. Vous restez connecté : nouvel essai automatique.";
   afficherEcran("erreur");
+  clearTimeout(minuteurErreur);
+  minuteurErreur = setTimeout(relancerSession, 8000);
+}
+async function relancerSession() {
+  if (entre !== null || enCours || document.body.dataset.ecran !== "erreur" || !sb) return;
+  const { data } = await sb.auth.getSession();
+  data.session ? entrer(data.session.user, true) : sansSession();
+}
+
+// Supabase a perdu la session sans que ce soit voulu : on la rétablit ; seul un refus explicite du serveur déconnecte.
+async function verifierSortie() {
+  if (recuperation || !local.dernierCompte()) return sortir();
+  const r = await restaurerSession();
+  if (r === "ok") return;
+  if (r === "refuse") return sortir();
+  if (entre === null) { await demarrageLocal; if (entre === null) sansSession(); return; }
+  if (!horsLigne) { horsLigne = true; clearTimeout(minuteurReprise); minuteurReprise = setTimeout(reprendreEnLigne, REPRISE_RELANCE_MS); }
 }
 
 // Le serveur a confirmé la session. Si l'application est déjà ouverte depuis l'appareil : on la revérifie sans rien
@@ -145,7 +182,7 @@ async function apresSession(user) {
 // été autorisé il y a moins de 30 jours et ses profils sont gardés localement. Sinon : parcours normal.
 function ouvrirDepuisAppareil() {
   const dernier = local.dernierCompte();
-  if (!dernier || recuperation || !sessionEnregistree()) return Promise.resolve(false);
+  if (!dernier || recuperation || !sessionConnue()) return Promise.resolve(false);
   return (async () => {
     if (enCours || entre !== null) return false;
     enCours = true;
@@ -256,7 +293,11 @@ async function reprendreEnLigne() {
   clearTimeout(minuteurReprise);
   try {
     const user = state.user;
-    if (!(await sb.auth.getSession()).data.session) throw new TypeError("Failed to fetch : session non rafraîchie");
+    if (!(await sb.auth.getSession()).data.session) {
+      const r = await restaurerSession();   // V0.19.3 : copie de secours avant de conclure quoi que ce soit
+      if (r === "refuse") { horsLigne = false; return sortir(); }
+      if (r !== "ok") throw new TypeError("Failed to fetch : session non rafraîchie");
+    }
     const reg = await enregistrerSession();
     state.device = reg;
     if (reg.status === "revoked") { horsLigne = false; arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
@@ -302,6 +343,7 @@ function route() {
 }
 
 function sortir() {
+  effacerSecours();
   arreterApp();
   horsLigne = false;
   clearTimeout(minuteurReprise);

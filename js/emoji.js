@@ -98,6 +98,8 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   const [segEmojis, segStickers] = segments.children;
   segStickers.title = "Stickers";
   segStickers.setAttribute("aria-pressed", "false");
+  const segGif = autocollants ? bientot("GIF", "GIF") : null;   // V0.19.9 : GIF importés depuis le téléphone
+  if (segGif) { segGif.title = "GIF"; segments.append(segGif); }
   const eff = el("button", { type: "button", class: "emoji-outil emoji-effacer", "aria-label": "Effacer", title: "Effacer" });
   eff.innerHTML = ICONE_EFFACER;
   const gerer = el("button", { type: "button", class: "emoji-gerer", hidden: true, "aria-label": "Gérer les stickers", "aria-pressed": "false", text: "Gérer" });
@@ -111,19 +113,28 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     autocollants.quitter();
     gerer.textContent = "Gérer"; gerer.setAttribute("aria-pressed", "false");
   }
-  function montrer(stk) {
+  function montrer(type) {   // "emojis", "stickers" ou "gif"
+    const stk = type !== "emojis";
     if (!stk) quitterGestion();
     eff.hidden = stk; gerer.hidden = !stk;
     defile.hidden = onglets.hidden = stk;
     autocollants.element.hidden = !stk;
     segEmojis.setAttribute("aria-pressed", String(!stk));
-    segStickers.setAttribute("aria-pressed", String(stk));
-    if (stk) autocollants.afficher();
+    segStickers.setAttribute("aria-pressed", String(type === "stickers"));
+    segGif.setAttribute("aria-pressed", String(type === "gif"));
+    gerer.setAttribute("aria-label", type === "gif" ? "Gérer les GIF" : "Gérer les stickers");
+    if (stk) {
+      autocollants.choisirType(type === "gif");
+      gerer.textContent = "Gérer"; gerer.setAttribute("aria-pressed", "false");
+      quitterGestion();
+      autocollants.afficher();
+    }
   }
   if (autocollants) {
     panneau.append(autocollants.element);
-    segStickers.addEventListener("click", () => montrer(true));
-    segEmojis.addEventListener("click", () => montrer(false));
+    segStickers.addEventListener("click", () => montrer("stickers"));
+    segGif.addEventListener("click", () => montrer("gif"));
+    segEmojis.addEventListener("click", () => montrer("emojis"));
     gerer.addEventListener("click", () => {
       const actif = autocollants.basculer();
       gerer.textContent = actif ? "Terminé" : "Gérer"; gerer.setAttribute("aria-pressed", String(actif));

@@ -5,8 +5,10 @@ import { couche } from "./navigation.js";
 import { state } from "./state.js";
 
 export const CORPS_STICKER = "Sticker";
+export const CORPS_GIF = "GIF";
+const GIF_MAX = 2 * 1024 * 1024;
 const COTE = 384, QUALITE = 0.7;
-export const formeDe = (chemin) => { const r = /_s(c?)o?\.jpg$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
+export const formeDe = (chemin) => { if (/\.gif$/.test(chemin || "")) return "gif"; const r = /_s(c?)o?\.jpg$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
 // V0.18.2 : le trait de contour n'est PAS dans l'image (« Modifier » peut donc l'enlever) : il est noté dans le nom du fichier
 // (« o » en plus) et dessiné par l'affichage, pour tous les appareils.
 export const contourDe = (chemin) => /_sc?o\.jpg$/.test(chemin || "");
@@ -106,6 +108,26 @@ async function feuillePacks(ranger) {
   document.body.append(racine);
 }
 
+// V0.19.9 : un GIF est gardé et envoyé TEL QUEL (aucune conversion, il reste animé). Rangé à part : forme « gif ».
+export async function garderGif(blob, champs = {}) {
+  if (blob.size > GIF_MAX) { toast("GIF trop lourd (2 Mo maximum).", "erreur"); return null; }
+  const debut = new TextDecoder().decode(await blob.slice(0, 4).arrayBuffer());
+  if (debut !== "GIF8") { toast("Ce fichier n'est pas un GIF.", "erreur"); return null; }
+  const gif = { blob: new Blob([blob], { type: "image/gif" }), forme: "gif", contour: false };
+  try { await noter(gif, champs); } catch { toast("GIF indisponibles sur cet appareil.", "erreur"); return null; }
+  rafraichir();
+  return gif;
+}
+function choisirGif() {
+  const entree = el("input", { type: "file", accept: "image/gif" });
+  entree.addEventListener("change", async () => {
+    const f = entree.files?.[0]; if (!f) return;
+    const gif = await garderGif(f, { utilise: Date.now() });
+    if (gif) envoyerSticker(gif);
+  });
+  entree.click();
+}
+
 function choisirImage(fini) {
   const entree = el("input", { type: "file", accept: "image/*" });
   entree.addEventListener("change", () => { const f = entree.files?.[0]; if (f) ouvrirEditeur(f, fini); });
@@ -171,7 +193,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
 // V0.19.7 : « Gérer » (bouton de l'en-tête) = sélection de plusieurs stickers : favori, ajouter au pack, supprimer.
 export function creerPanneau({ envoyer }) {
   envoyerSticker = envoyer;
-  let urls = [], sections = new Map(), tabs = new Map(), rang = 0, gestion = false, armeSuppr = 0;
+  let urls = [], sections = new Map(), tabs = new Map(), rang = 0, gestion = false, armeSuppr = 0, gifs = false;
   const choisis = new Set();
   const defile = el("div", { class: "emoji-defile stk-defile" });
   const onglets = el("div", { class: "emoji-onglets stk-barre", role: "group", "aria-label": "Stickers" });
@@ -229,10 +251,10 @@ export function creerPanneau({ envoyer }) {
 
   function tuile(s, nomPack = null) {
     const url = URL.createObjectURL(s.blob); urls.push(url);
-    const b = el("button", { type: "button", class: `stk-tuile stk-${s.forme}${s.contour ? " stk-contour" : ""}${choisis.has(s.id) ? " stk-choisi" : ""}`, "aria-label": "Envoyer le sticker", "data-id": s.id }, el("img", { src: url, alt: "", draggable: "false" }));
+    const b = el("button", { type: "button", class: `stk-tuile stk-${s.forme}${s.contour ? " stk-contour" : ""}${choisis.has(s.id) ? " stk-choisi" : ""}`, "aria-label": gifs ? "Envoyer le GIF" : "Envoyer le sticker", "data-id": s.id }, el("img", { src: url, alt: "", draggable: "false" }));
     let delai = 0, long = false, x = 0, y = 0;
     const annuler = () => clearTimeout(delai);
-    const fiche = () => { annuler(); if (!long && !gestion) { long = true; ouvrirFiche(s, { rangee: true, pack: nomPack }); } };
+    const fiche = () => { annuler(); if (!long && !gestion && s.forme !== "gif") { long = true; ouvrirFiche(s, { rangee: true, pack: nomPack }); } };
     b.addEventListener("pointerdown", (e) => { long = false; x = e.clientX; y = e.clientY; delai = setTimeout(fiche, 450); });
     b.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) annuler(); });
     for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, annuler);
@@ -255,6 +277,7 @@ export function creerPanneau({ envoyer }) {
     let liste = [];
     try { liste = await tous(); } catch { toast("Stickers indisponibles sur cet appareil.", "erreur"); }
     if (mien !== rang) return;
+    liste = liste.filter((s) => (s.forme === "gif") === gifs);
     const position = defile.scrollTop;
     urls.forEach(URL.revokeObjectURL); urls = [];
     for (const id of [...choisis]) if (!liste.some((s) => s.id === id)) choisis.delete(id);
@@ -267,11 +290,13 @@ export function creerPanneau({ envoyer }) {
       // L'icône d'un pack est son premier sticker.
       ...[...packs].map(([n, l]) => { const u = URL.createObjectURL(l[0].blob); urls.push(u); return [`pack:${n}`, n, l, el("img", { src: u, alt: "" })]; }),
     ];
+    if (gifs) groupes.splice(0, groupes.length, ["recents", "Mes GIF", liste.sort((a, b) => (b.utilise || 0) - (a.utilise || 0)), trait("recents")]);
+    onglets.hidden = gifs; bFavori.hidden = bPack.hidden = gifs;
     sections = new Map(); tabs = new Map();
     for (const [cle, nom, contenu, icone] of groupes) {
       const grille = el("div", { class: "stk-grille" });
-      if (cle === "recents") grille.append(el("button", { type: "button", class: "stk-tuile stk-creer", onclick: () => choisirImage(garderEtEnvoyer) },
-        el("span", { text: "+" }), el("small", { text: "Créer" })));
+      if (cle === "recents") grille.append(el("button", { type: "button", class: "stk-tuile stk-creer", onclick: () => (gifs ? choisirGif() : choisirImage(garderEtEnvoyer)) },
+        el("span", { text: "+" }), el("small", { text: gifs ? "Importer" : "Créer" })));
       grille.append(...contenu.map((s) => tuile(s, cle.startsWith("pack:") ? nom : null)));
       sections.set(cle, el("section", {}, el("h3", { text: nom }), grille));
       tabs.set(cle, el("button", { type: "button", "aria-label": nom, title: nom, onclick: () => { activer(cle); defile.scrollTop = sections.get(cle).offsetTop; } }, icone));
@@ -283,7 +308,8 @@ export function creerPanneau({ envoyer }) {
     defile.dispatchEvent(new Event("scroll"));
   }
   rafraichir = () => { if (!element.hidden) afficher(); };
-  return { element, afficher, basculer, quitter };
+  const choisirType = (g) => { if (g !== gifs) { quitter(); gifs = g; defile.replaceChildren(); onglets.replaceChildren(); defile.scrollTop = 0; } };
+  return { element, afficher, basculer, quitter, choisirType };
 }
 
 // ---------- Création : la photo entière est visible, seul le cadre est net ----------
@@ -392,7 +418,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
 }
 
 // ---------- Volet « Stickers » de la page Discussion ----------
-export const lister = async () => (await tous()).sort((a, b) => (b.utilise || 0) - (a.utilise || 0));
+export const lister = async () => (await tous()).filter((s) => s.forme !== "gif").sort((a, b) => (b.utilise || 0) - (a.utilise || 0));
 export const creerNouveau = () => choisirImage(garderEtEnvoyer);
 // V0.19.8 : image collée. Elle est montrée entière au départ (un sticker ou un emoji ne doit pas être rogné).
 export const creerDepuisImage = (fichier) => ouvrirEditeur(fichier, garderEtEnvoyer, { entier: true });

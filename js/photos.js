@@ -131,7 +131,7 @@ export function toutOublier() {
 export async function televerser(chemin, blob) {
   let error = null;
   try {
-    ({ error } = await sb.storage.from(BUCKET).upload(chemin, blob, { contentType: "image/jpeg", upsert: false, cacheControl: "31536000" }));
+    ({ error } = await sb.storage.from(BUCKET).upload(chemin, blob, { contentType: blob.type === "image/gif" ? "image/gif" : "image/jpeg", upsert: false, cacheControl: "31536000" }));
   } catch (e) { error = e; }
   if (error && /already exists|duplicate|409/i.test(`${error.message} ${error.statusCode}`)) return null;
   return error;

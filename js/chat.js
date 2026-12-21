@@ -359,7 +359,7 @@ function estEpingle(id) {
 // V0.16.16 : aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
 // sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
-  if (m.media && stickerDe(m)) return { icone: "sticker", texte: "Sticker", sticker: true };
+  if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker", sticker: true };
   if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };
   return { icone: null, texte: m.body };
 }
@@ -438,9 +438,15 @@ function elementSticker(m) {
   const connue = photos.urlConnue(m.media.path);
   if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
   const cadre = el("div", { class: `sticker-img stk-${stickerDe(m)}${stickers.contourDe(m.media.path) ? " stk-contour" : ""}` }, img);
+  const gif = stickerDe(m) === "gif";
+  if (gif && m.media.w && m.media.h) img.style.aspectRatio = `${m.media.w} / ${m.media.h}`;
   cadre.addEventListener("click", async () => {
     if (choisis.size || m.statut === "echec" || Date.now() - derniereOuverture < 700) return;
     const blob = await photos.blobPhoto(m.media.path);
+    if (gif) {   // toucher un GIF = le garder dans « Mes GIF »
+      if (blob && await stickers.garderGif(blob)) toast("GIF gardé dans « Mes GIF »", "info");
+      return;
+    }
     if (blob) stickers.ouvrirFiche({ blob, forme: stickerDe(m), contour: stickers.contourDe(m.media.path) }); else toast("Sticker pas encore disponible sur cet appareil", "erreur");
   });
   return cadre;
@@ -448,8 +454,14 @@ function elementSticker(m) {
 
 async function envoyerSticker({ blob, forme, contour }) {
   if (!state.me) return;
-  const m = msgs.get(await preparerPhoto({ blob, w: 384, h: 384 }, true, null, stickers.suffixe(forme, contour)));
-  m.body = stickers.CORPS_STICKER;
+  const gif = forme === "gif";
+  let w = 384, h = 384;
+  if (gif) {   // dimensions réelles : la place est réservée avant le chargement
+    const image = await createImageBitmap(blob).catch(() => null);
+    if (image) { w = image.width; h = image.height; image.close(); }
+  }
+  const m = msgs.get(await preparerPhoto({ blob, w, h }, true, null, gif ? "" : stickers.suffixe(forme, contour), gif ? "gif" : "jpg"));
+  m.body = gif ? stickers.CORPS_GIF : stickers.CORPS_STICKER;
   rendre({ versBas: true });
   notifier();
   await transmettre(m.id);
@@ -1482,9 +1494,9 @@ async function envoyerPhotos(fichiers) {
   for (const id of ids) await transmettre(id);
 }
 
-async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker = "") {
+async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker = "", ext = "jpg") {
   const id = crypto.randomUUID();
-  const chemin = `${state.me.id}/${id}${album ? `_a${album}` : ""}${sticker}.jpg`;   // « _a… » : identifiant du bloc (aucune colonne ajoutée)   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
+  const chemin = `${state.me.id}/${id}${album ? `_a${album}` : ""}${sticker}.${ext}`;   // « _a… » : identifiant du bloc (aucune colonne ajoutée)   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
   const origine = premiere && reponseA ? msgs.get(reponseA) : null;
   const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
   if (premiere) reponseA = null;
@@ -1554,7 +1566,7 @@ async function transmettre(id) {
   const actuel = msgs.get(id);
   if (!actuel) return;
   // V0.13 : si le serveur refuse le nom de fichier d'un bloc, la photo repart seule sous le nom habituel.
-  if (error && !reseau && error.code !== "23505" && actuel.fichier && (albumDe(actuel) || stickerDe(actuel))) {
+  if (error && !reseau && error.code !== "23505" && actuel.fichier && (albumDe(actuel) || stickerDe(actuel)) && stickerDe(actuel) !== "gif") {
     const ancien = actuel.media.path;
     actuel.media = { ...actuel.media, path: `${state.me.id}/${id}.jpg`, envoye: false };
     photos.retenir(actuel.media.path, actuel.fichier);

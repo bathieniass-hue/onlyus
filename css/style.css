@@ -841,7 +841,14 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 /* saisie : même police et même taille que les messages */
 .champ-saisie textarea { font-size: calc(1.08rem * var(--msg-echelle, 1)); font-family: var(--msg-police, inherit); }
 /* V0.19.12 : emojis plus grands dans la saisie (police emoji du téléphone agrandie, le champ reste un textarea) */
-@font-face { font-family: "OnlyUsEmoji"; size-adjust: 140%;
+@font-face { font-family: "OnlyUsEmoji"; size-adjust: 128%;
   src: local("Noto Color Emoji"), local("NotoColorEmoji"), local("Apple Color Emoji"), local("AppleColorEmoji"), local("Samsung Color Emoji"), local("SamsungColorEmoji");
   unicode-range: U+200D, U+2600-27BF, U+2B00-2BFF, U+FE0F, U+1F000-1FAFF; }
 .champ-saisie textarea { font-family: "OnlyUsEmoji", var(--msg-police, system-ui), sans-serif; }
+
+/* V0.19.13 : lignes un peu plus espacées */
+.champ-saisie textarea { line-height: 1.5; }
+.msgs .bulle p { line-height: 1.45; }
+/* réponse : toujours un rectangle horizontal, bloc cité en retrait avec trait vert */
+.msg .bulle:not(.photo):not(.sticker):has(> .citation) { min-width: min(230px, 82%); }
+.msg .bulle:not(.photo):not(.sticker) > .citation { width: calc(100% + 14px); margin: -3px -7px 6px; padding: 7px 10px; border-left: 4px solid #22c55e; border-radius: 12px; }

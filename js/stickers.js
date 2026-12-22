@@ -86,32 +86,37 @@ function trait(nom) {
 }
 
 const action = (icone, nom, faire) => el("button", { type: "button", class: "stk-action", onclick: faire }, trait(icone), el("span", { text: nom }));
-/** Choix des favoris et des packs (existants, puis nouveau), validé par un bouton. deja = sticker déjà rangé (cases cochées). */
-async function feuillePacks(ranger, deja = null) {
-  const noms = await nomsDePacks();
+/** Page « Ajouter au pack » : nouveau pack en haut (saisie), puis les packs où le sticker n'est pas encore. Favoris : à la création. */
+async function feuillePacks(ranger, deja = null, { favoris = false } = {}) {
+  const noms = (await nomsDePacks()).filter((n) => !packsDe(deja).includes(n));
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); };
-  const ligne = (nom, icone, coche) => {
-    const b = el("button", { type: "button", class: "stk-action stk-choix", "aria-pressed": String(coche) }, trait(icone), el("span", { text: nom }));
-    b.disabled = coche;
-    b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); });
+  const ligne = (texte, icone) => {
+    const b = el("button", { type: "button", class: "stk-action stk-choix", "aria-pressed": "false" }, trait(icone), el("span", { text: texte }));
+    b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); majValider(); });
     return b;
   };
-  const favori = ligne("Favoris", "favori", Boolean(deja?.favori));
-  const lignes = noms.map((n) => [n, ligne(n, "pack", packsDe(deja).includes(n))]);
-  const nom = el("input", { type: "text", class: "stk-nom", maxlength: "24", placeholder: "Créer un nouveau pack" });
-  const valider = el("button", { type: "button", class: "btn btn-principal stk-valider", text: "Valider", onclick: () => {
-    const actif = (b) => !b.disabled && b.getAttribute("aria-pressed") === "true";
-    const choix = { favori: actif(favori), noms: lignes.filter(([, b]) => actif(b)).map(([n]) => n) };
-    if (nom.value.trim()) choix.noms.push(nom.value.trim());
-    if (!choix.favori && !choix.noms.length) return toast("Choisissez Favoris ou un pack.", "info");
-    fermer(); ranger(choix);
-  } });
-  const feuille = el("div", { class: "stk-feuille" },
-    el("div", { class: "stk-tete stk-tete-simple" }, el("div", { class: "sp-poignee", "aria-hidden": "true" }),
-      el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }), el("strong", { text: "Ajouter au pack" })),
-    el("div", { class: "stk-menu" }, favori, ...lignes.map(([, b]) => b), nom), valider);
-  const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Ajouter au pack" }, feuille);
-  racine.addEventListener("click", (e) => { if (e.target === racine) fermer(); });
+  const actif = (b) => Boolean(b) && b.getAttribute("aria-pressed") === "true";
+  const favori = favoris ? ligne("Favoris", "favori") : null;
+  const lignes = noms.map((n) => [n, ligne(n, "pack")]);
+  const choix = () => ({ favori: actif(favori), noms: lignes.filter(([, b]) => actif(b)).map(([n]) => n) });
+  const finir = (c) => { fermer(); ranger(c); };
+  const valider = el("button", { type: "button", class: "btn btn-principal stk-valider", text: "Valider", hidden: true, onclick: () => finir(choix()) });
+  const majValider = () => { const c = choix(); valider.hidden = !saisie.hidden || (!c.favori && !c.noms.length); };
+  const nom = el("input", { type: "text", class: "stk-nom", maxlength: "24", placeholder: "Nom du nouveau pack", "aria-label": "Nom du nouveau pack" });
+  const enregistrer = () => {
+    const n = nom.value.trim(); if (!n) return nom.focus();
+    const c = choix(); finir({ favori: c.favori, noms: [...c.noms, n] });
+  };
+  const basculerSaisie = (ouverte) => { saisie.hidden = !ouverte; nouveau.hidden = ouverte; nom.value = ""; majValider(); if (ouverte) nom.focus(); };
+  const nouveau = action("creer", "Nouveau pack", () => basculerSaisie(true));
+  const saisie = el("div", { class: "stk-saisie-pack", hidden: true }, nom, el("div", { class: "stk-saisie-boutons" },
+    el("button", { type: "button", class: "btn btn-secondaire", text: "Annuler", onclick: () => basculerSaisie(false) }),
+    el("button", { type: "button", class: "btn btn-principal", text: "Enregistrer", onclick: enregistrer })));
+  nom.addEventListener("keydown", (e) => { if (e.key === "Enter") enregistrer(); });
+  const page = el("div", { class: "stk-feuille stk-page" },
+    el("div", { class: "stk-page-tete" }, el("button", { type: "button", class: "stk-page-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }), el("strong", { text: "Ajouter au pack" })),
+    el("div", { class: "stk-menu" }, nouveau, saisie, favori, ...lignes.map(([, b]) => b)), valider);
+  const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Ajouter au pack" }, page);
   couche(fermer, () => racine.isConnected);
   window.addEventListener("hashchange", fermer);
   document.body.append(racine);
@@ -270,7 +275,6 @@ export function creerPanneau({ envoyer }) {
       }
       if (long) return;
       envoyer({ blob: s.blob, forme: s.forme, contour: s.contour });
-      element.dispatchEvent(new CustomEvent("sticker-envoye"));   // le panneau se referme en glissant
       try { await marquerEnvoye(s.id); } catch { /* récents indisponibles : l'envoi reste valable */ }
     });
     return b;
@@ -371,7 +375,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
       g.lineWidth = 4; g.strokeStyle = "#fff"; g.stroke();
     }
     g.restore();
-    if (!contour) { trace(g, x, y, F); g.setLineDash([2, 7]); g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); }   // sans contour : simples points
+    if (touche) { trace(g, x, y, F); g.setLineDash([6, 6]); g.lineWidth = 2; g.strokeStyle = "#38bdf8"; g.stroke(); g.setLineDash([]); }   // limite fixe du sticker, visible seulement au toucher
   }
   function mesurer() {
     const r = toile.getBoundingClientRect(); if (!r.width || !r.height) return;
@@ -430,7 +434,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
       await noter(s, { mien: true, ...range(ancien || {}, c) });
       rafraichir(); toast("Sticker rangé", "info");
     } catch { toast("Stickers indisponibles sur cet appareil.", "erreur"); }
-  })) }, trait("pack"), el("span", { text: "Ajouter au pack" }));
+  }), null, { favoris: true }) }, trait("pack"), el("span", { text: "Ajouter au pack" }));
   valider.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
 
   const racine = el("div", { class: "stk-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Créer un sticker" },

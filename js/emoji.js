@@ -149,7 +149,6 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   };
   panneau.addEventListener("pointerup", lacher);
   panneau.addEventListener("pointercancel", lacher);
-  autocollants?.element.addEventListener("sticker-envoye", fermerEnGlissant);
 
   // « Gérer » : sélection de plusieurs stickers (supprimer, favoris, pack). On en sort en quittant l'onglet ou en fermant le panneau.
   function quitterGestion() {

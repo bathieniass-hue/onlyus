@@ -4,6 +4,7 @@ import { el, toast, boutonRetour } from "./ui.js";
 import { state } from "./state.js";
 import { couche } from "./navigation.js";
 import { elementMessage } from "./chat.js";
+import { EXEMPLES } from "./theme-discussion.js";
 import * as local from "./local-db.js";
 
 const CLE = "fond-discussion";
@@ -92,8 +93,7 @@ function editer(image, apres) {
   for (const n of ["pointerup", "pointercancel"]) toile.addEventListener(n, (ev) => doigts.delete(ev.pointerId));
 
   const base = { statut: "ok", supprime: false, media: null, reply_to: null, created_at: new Date().toISOString(), lu: true, distribue: true };
-  const exemples = ["Coucou ! 💙", "Coucou toi 😊", "Tu rentres à quelle heure ?", "Vers 19 h, je prends le pain."]
-    .map((body, i) => elementMessage({ ...base, id: `fond-${i}`, body, sender_id: i % 2 ? state.me.id : "apercu-autre" }));
+  const exemples = EXEMPLES.map((body, i) => elementMessage({ ...base, id: `fond-${i}`, body, sender_id: i % 2 ? state.me.id : "apercu-autre" }));
 
   const fermer = () => { ecran.remove(); removeEventListener("resize", dessiner); removeEventListener("hashchange", fermer); };
   const valider = el("button", { type: "button", class: "btn btn-principal", text: "✓ Valider", onclick: () => {
@@ -108,14 +108,11 @@ function editer(image, apres) {
   } });
   const curseur = el("input", { type: "range", min: "0", max: "100", value: "0", "aria-label": "Assombrir le fond",
     oninput: () => { noir = curseur.value / 100; dessiner(); } });
+  // V0.19.16 : « Pivoter » et « Valider » en haut à droite ; en bas, seulement le curseur posé sur la photo.
+  const pivoter = el("button", { type: "button", class: "btn btn-secondaire", text: "⟳", "aria-label": "Pivoter", onclick: () => { quarts = (quarts + 1) % 4; x = y = 0; dessiner(); } });
   const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Fond de discussion" },
-    el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer())),
-    el("div", { class: "fond-scene" }, toile, el("ul", { class: "msgs", "aria-hidden": "true" }, ...exemples)),
-    el("div", { class: "fond-bande" },
-      el("label", { class: "fond-noir" }, "Photo", curseur, "Noir"),
-      el("div", { class: "fond-boutons" },
-        el("button", { type: "button", class: "btn btn-secondaire", text: "⟳ Pivoter", onclick: () => { quarts = (quarts + 1) % 4; x = y = 0; dessiner(); } }),
-        valider)));
+    el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, pivoter, valider)),
+    el("div", { class: "fond-scene" }, toile, el("ul", { class: "msgs", "aria-hidden": "true" }, ...exemples), el("div", { class: "fond-noir" }, curseur)));
   document.body.append(ecran);
   couche(fermer, () => ecran.isConnected);
   addEventListener("resize", dessiner);

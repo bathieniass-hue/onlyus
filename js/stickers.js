@@ -323,7 +323,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
   const toile = el("canvas", { class: "stk-toile" });
   const champ = el("input", { type: "text", class: "stk-texte", maxlength: "30", placeholder: "Texte (facultatif)", "aria-label": "Texte du sticker" });
   const ligneTexte = el("div", { class: "stk-texte-ligne", hidden: true }, champ);
-  let tour = 0, k = 0, dx = 0, dy = 0, forme = initial.forme || "carre", contour = Boolean(initial.contour), touche = false, W = 0, H = 0, dpr = 1;
+  let tour = 0, k = 0, dx = 0, dy = 0, forme = initial.forme || "carre", contour = initial.contour ?? true, touche = false, W = 0, H = 0, dpr = 1;
   const nw = img.naturalWidth, nh = img.naturalHeight;
   const cadre = () => Math.min(W, H) * 0.8;          // côté du cadre (px à l'écran)
   const kMin = () => cadre() / Math.max(nw, nh), kMax = () => (cadre() / Math.min(nw, nh)) * 5;
@@ -356,7 +356,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     g.fillStyle = "#fff"; g.fillRect(x, y, F, F);
     photo(g, W / 2 + dx, H / 2 + dy, k, 1);                          // le cadre : net
     ecrire(g, W / 2, y, F);
-    if (contour) { trace(g, x, y, F); g.lineWidth = 6; g.strokeStyle = "#fff"; g.stroke(); }   // aperçu du trait (3 px visibles, comme à l'affichage)
+    if (contour) { trace(g, x, y, F); g.lineWidth = 12; g.strokeStyle = "#fff"; g.stroke(); }   // aperçu du trait (3 px visibles, comme à l'affichage)
     g.restore();
     if (!contour) { trace(g, x, y, F); g.setLineDash([2, 7]); g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); }   // sans contour : simples points
   }
@@ -397,19 +397,27 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
   const btnTourner = outil("tourner", "Tourner", () => { tour = (tour + 1) % 4; dessiner(); });
 
   const fermer = () => { window.removeEventListener("hashchange", fermer); obs.disconnect(); URL.revokeObjectURL(source); racine.remove(); };
-  const valider = el("button", { type: "button", class: "envoyer stk-envoyer", "aria-label": "Envoyer", onclick: () => {
-    valider.disabled = true;
+  const produire = (suite) => {
     const F = cadre(), s = COTE / F, c = el("canvas", { width: COTE, height: COTE }), g = c.getContext("2d");
     g.fillStyle = "#fff"; g.fillRect(0, 0, COTE, COTE);
     photo(g, COTE / 2 + dx * s, COTE / 2 + dy * s, k * s, 1);
     ecrire(g, COTE / 2, 0, COTE);
-    c.toBlob((blob) => { fermer(); if (blob) fini({ blob, forme, contour }); }, "image/jpeg", QUALITE);
-  } });
+    c.toBlob((blob) => { fermer(); if (blob) suite({ blob, forme, contour }); }, "image/jpeg", QUALITE);
+  };
+  const valider = el("button", { type: "button", class: "envoyer stk-envoyer", "aria-label": "Envoyer", onclick: () => { valider.disabled = true; produire(fini); } });
+  // V0.19.16 : ranger dans un pack SANS envoyer ; tout se ferme ensuite.
+  const auPack = el("button", { type: "button", class: "stk-au-pack", onclick: () => feuillePacks((n) => produire(async (s) => {
+    try {
+      const id = await empreinte(s.blob), ancien = await base("readonly", (st) => st.get(id));
+      await noter(s, { mien: true, ...versPack(ancien, n) });
+      rafraichir(); toast(`Ajouté au pack « ${n} »`, "info");
+    } catch { toast("Stickers indisponibles sur cet appareil.", "erreur"); }
+  })) }, trait("pack"), el("span", { text: "Ajouter au pack" }));
   valider.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
 
   const racine = el("div", { class: "stk-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Créer un sticker" },
     el("div", { class: "stk-entete" }, outil("fermer", "Annuler", fermer), el("div", { class: "stk-outils" }, btnTexte, btnForme, btnContour, btnTourner)),
-    ligneTexte, el("div", { class: "stk-scene" }, toile), valider);
+    ligneTexte, el("div", { class: "stk-scene" }, toile), auPack, valider);
   const obs = new ResizeObserver(mesurer);
   window.addEventListener("hashchange", fermer);
   couche(fermer, () => racine.isConnected);   // V0.16

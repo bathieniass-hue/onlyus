@@ -1,7 +1,7 @@
 // Thème de discussion (V0.17) : taille et police des messages, réglées dans Profil > Thème de discussion.
 // Chaque réglage a son écran (Police, Taille) avec un aperçu fixe. Réglage PERSONNEL, gardé sur cet appareil (localStorage) : rien n'est envoyé au serveur, et il s'applique tout de suite,
 // même hors connexion. Les polices sont celles du téléphone (aucun téléchargement : l'application reste rapide et privée).
-import { el, avecEmojis } from "./ui.js";
+import { el } from "./ui.js";
 import { state } from "./state.js";
 import { elementMessage } from "./chat.js";
 import { aUnFond, choisirFond, retirerFond } from "./fond-discussion.js";
@@ -43,21 +43,20 @@ export function appliquer(valeurs = lire()) {
 
 appliquer();   // dès le chargement : les messages s'affichent directement à la bonne taille, sans clignotement
 
-// Aperçu : les VRAIS blocs de la discussion (elementMessage : heure, coches), avec un message d'exemple que l'on peut écrire.
-const DEFAUT = "Vers 19 h, je prends le pain.";
-let exemple = "";   // gardé pendant la session, d'un écran du thème à l'autre ; vide = texte par défaut
+// Aperçu : les VRAIS blocs de la discussion (elementMessage : heure, coches), avec 4 longs messages d'exemple.
 const quand = (h, min) => { const d = new Date(); d.setHours(h, min, 0, 0); return d.toISOString(); };
+export const EXEMPLES = [
+  "Coucou ! Tu rentres à quelle heure ce soir ? J'aimerais qu'on mange ensemble 💙",
+  "Je pense finir vers 19 h, je passe prendre le pain et quelque chose de sucré en chemin 😊",
+  "Parfait, je prépare le repas pendant ce temps. N'oublie pas ton chargeur au bureau !",
+  "Promis, je le range tout de suite dans mon sac. À tout à l'heure, j'ai hâte de te voir 🥰",
+];
 
 /** Aperçu fixe : carré aux coins arrondis, de taille constante (voir .apercu-bloc). */
 export function creerApercu() {
-  const base = { statut: "ok", supprime: false, media: null, reply_to: null };
-  const autre = elementMessage({ ...base, id: "apercu-1", sender_id: "apercu-autre", body: "Coucou ! Tu rentres à quelle heure ? 💙", created_at: quand(18, 42) });
-  const moi = elementMessage({ ...base, id: "apercu-2", sender_id: state.me.id, body: exemple || DEFAUT, lu: true, distribue: true, created_at: quand(18, 43) });
-  const texte = moi.querySelector(".bulle > p");
-  const champ = el("input", { type: "text", class: "apercu-champ", maxlength: "120", value: exemple, placeholder: "Écrire un message d'exemple",
-    "aria-label": "Message d'exemple", oninput: () => { exemple = champ.value; texte.replaceChildren(...avecEmojis(exemple || DEFAUT)); } });
-  return el("div", { class: "apercu-bloc" },
-    el("ul", { class: "msgs apercu-theme", "aria-label": "Aperçu des messages" }, autre, moi), champ);
+  const base = { statut: "ok", supprime: false, media: null, reply_to: null, lu: true, distribue: true };
+  const messages = EXEMPLES.map((body, i) => elementMessage({ ...base, id: `apercu-${i}`, body, sender_id: i % 2 ? state.me.id : "apercu-autre", created_at: quand(18, 42 + i) }));
+  return el("div", { class: "apercu-bloc" }, el("ul", { class: "msgs apercu-theme", "aria-label": "Aperçu des messages" }, ...messages));
 }
 
 /** Menu Profil > Thème de discussion : une entrée par réglage, qui ouvre son propre écran. */

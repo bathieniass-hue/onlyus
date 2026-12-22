@@ -840,6 +840,8 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .chat-fil { will-change: scroll-position; }
 /* saisie : même police et même taille que les messages */
 .champ-saisie textarea { font-size: calc(1.08rem * var(--msg-echelle, 1)); font-family: var(--msg-police, inherit); }
-/* stickers et GIF plus grands */
-.sticker-img { width: 180px; height: 180px; }
-.sticker-img.stk-gif { width: 220px; height: auto; }
+/* V0.19.12 : emojis plus grands dans la saisie (police emoji du téléphone agrandie, le champ reste un textarea) */
+@font-face { font-family: "OnlyUsEmoji"; size-adjust: 140%;
+  src: local("Noto Color Emoji"), local("NotoColorEmoji"), local("Apple Color Emoji"), local("AppleColorEmoji"), local("Samsung Color Emoji"), local("SamsungColorEmoji");
+  unicode-range: U+200D, U+2600-27BF, U+2B00-2BFF, U+FE0F, U+1F000-1FAFF; }
+.champ-saisie textarea { font-family: "OnlyUsEmoji", var(--msg-police, system-ui), sans-serif; }

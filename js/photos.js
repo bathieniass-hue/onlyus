@@ -133,12 +133,28 @@ export function urlPhoto(chemin) {
 
 export async function blobPhoto(chemin) { await urlPhoto(chemin); return blobs.get(chemin) || null; }
 
+// Image d'aperçu d'une vidéo : calculée une fois, gardée sur l'appareil (évite le cadre noir).
+const affiches = new Map();
+export function affiche(chemin) {
+  if (!affiches.has(chemin)) affiches.set(chemin, (async () => {
+    const garde = await local.lirePhoto(`${chemin}.affiche`);
+    if (garde) return garde.text();
+    const video = await blobPhoto(chemin);
+    const [image] = video ? await coupe.images(video, 1, 640) : [];
+    if (image) local.enregistrerPhoto(`${chemin}.affiche`, new Blob([image]));
+    else affiches.delete(chemin);
+    return image || null;
+  })().catch(() => { affiches.delete(chemin); return null; }));
+  return affiches.get(chemin);
+}
+
 /** La photo n'existe plus (message supprimé) : on retire la copie de cet appareil. */
 export function oublier(chemin) {
   if (!chemin) return;
   const u = connues.get(chemin); if (u) URL.revokeObjectURL(u);
   connues.delete(chemin); blobs.delete(chemin); promesses.delete(chemin);
   local.retirerPhoto(chemin);
+  affiches.delete(chemin); local.retirerPhoto(`${chemin}.affiche`);
 }
 
 export function toutOublier() {
@@ -458,12 +474,13 @@ export async function ouvrirVisionneuse(opts) {
     pied.hidden = !it.onRepondre;
     champ.value = ""; btnEnvoyer.disabled = true;
     const vid = estVideo(it.chemin);
-    lecteur.pause(); lecteur.removeAttribute("src"); lecteur.hidden = !vid; img.hidden = vid;
+    lecteur.pause(); lecteur.removeAttribute("src"); lecteur.removeAttribute("poster"); lecteur.hidden = !vid; img.hidden = vid;
     champ.placeholder = `Répondre à cette ${vid ? "vidéo" : "photo"}…`;
     const poser = (url) => {
       if (mien !== jeton) return;
       if (!url) { attente.hidden = false; attente.replaceChildren(el("p", { text: vid ? "Vidéo indisponible (conservée 7 jours)." : "Photo indisponible pour le moment." })); img.removeAttribute("src"); return; }
       (vid ? lecteur : img).src = url; attente.hidden = true;
+      if (vid) affiche(it.chemin).then((a) => { if (a && lecteur.getAttribute("src") === url) lecteur.poster = a; });
     };
     const connue = urlConnue(it.chemin);
     if (connue) poser(connue);

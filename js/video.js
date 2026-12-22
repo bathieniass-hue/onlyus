@@ -16,10 +16,9 @@ export function element(m, selection, ouvrir) {
   cadre.style.aspectRatio = String(w && h ? Math.min(1.6, Math.max(0.7, w / h)) : 1);
   const bouton = el("span", { class: "video-jouer", text: "▶" });
   cadre.append(bouton, el("span", { class: "video-duree", text: duree(videoDe(path).duree) }));
-  const miniature = (adresse) => cadre.prepend(el("video", { src: `${adresse}#t=0.1`, muted: true, playsinline: true, preload: "metadata" }));
-  const connue = photos.urlConnue(path);
-  if (connue) miniature(connue);
-  else local.lirePhoto(path).then(async (blob) => { if (blob) miniature(await photos.urlPhoto(path)); });
+  const miniature = () => photos.affiche(path).then((src) => { if (src && !cadre.querySelector("img")) cadre.prepend(el("img", { src, alt: "" })); });
+  if (photos.urlConnue(path)) miniature();
+  else local.lirePhoto(path).then((blob) => { if (blob) miniature(); });
   if (m.statut === "envoi") cadre.append(el("div", { class: "photo-etat" }, el("div", { class: "spinner", "aria-hidden": "true" })));
   else if (m.statut === "echec") cadre.append(el("div", { class: "photo-etat echec" }, el("span", { text: "↻ Réessayer" })));
   else {
@@ -30,7 +29,7 @@ export function element(m, selection, ouvrir) {
       const adresse = await photos.urlPhoto(path);
       charge = false; bouton.textContent = "▶";
       if (!adresse) return toast(navigator.onLine ? "Cette vidéo n'est plus disponible (conservée 7 jours)." : "Hors ligne : vidéo pas encore téléchargée.", "erreur");
-      if (!cadre.querySelector("video")) miniature(adresse);
+      miniature();
       ouvrir();
     });
   }

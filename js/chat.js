@@ -1141,10 +1141,10 @@ function majBandeauEpingles() {
   ui.epingles.hidden = l.length === 0;
   if (!l.length) return;
   const premier = l[0].m;
-  ui.epingles.replaceChildren(menu.icone("epingler", 16),
+  ui.epingles.replaceChildren(...[menu.icone("epingler", 16),
     el("span", { class: "bandeau-texte" }, ligneApercu(premier ? apercuDe(premier) : { texte: "Message épinglé" }, 70)),
     l.length > 1 ? el("span", { class: "bandeau-nb", text: `${l.length} épinglés` }) : null,
-    premier && premier.media ? miniature(premier, "miniature mini-bandeau") : null);
+    premier && premier.media ? miniature(premier, "miniature mini-bandeau") : null].filter(Boolean));
   ui.epingles.setAttribute("aria-label", `${l.length} message${l.length > 1 ? "s" : ""} épinglé${l.length > 1 ? "s" : ""} : afficher la liste`);
 }
 function ouvrirListeEpingles() {

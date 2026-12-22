@@ -43,7 +43,11 @@ export async function noter({ blob, forme, contour }, champs) {
 }
 
 // ---------- Fiche d'un sticker (envoyé, reçu : toucher ; dans le panneau : appui long) ----------
-let envoyerSticker = () => {}, rafraichir = () => {};
+// Plusieurs panneaux coexistent (discussion, visionneuse) : on vise ceux qui sont réellement affichés.
+const panneaux = [];
+const vivants = () => panneaux.filter((p) => p.element.isConnected);
+const envoyerSticker = (s) => vivants().at(-1)?.envoyer(s);
+const rafraichir = () => { for (const p of vivants()) if (!p.element.hidden) p.afficher(); };
 const PACK_DEFAUT = "Mes stickers";
 // V0.19.7 : un sticker peut être dans plusieurs packs (champ « packs »). Les anciens stickers (champ « pack » unique) sont lus tels quels.
 const packsDe = (s) => (s?.packs ? [...s.packs] : s?.pack ? [s.pack] : s?.mien ? [PACK_DEFAUT] : []);
@@ -90,9 +94,20 @@ const action = (icone, nom, faire) => el("button", { type: "button", class: "stk
 async function feuillePacks(ranger, deja = null, { favoris = false } = {}) {
   const noms = (await nomsDePacks()).filter((n) => !packsDe(deja).includes(n));
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); };
+  let multiple = false;
   const ligne = (texte, icone) => {
     const b = el("button", { type: "button", class: "stk-action stk-choix", "aria-pressed": "false" }, trait(icone), el("span", { text: texte }));
-    b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); majValider(); });
+    // Toucher : range tout de suite. Appui long : choix multiple, puis « Valider ».
+    let minuteur = 0, long = false;
+    const cocher = () => { b.setAttribute("aria-pressed", String(!actif(b))); majValider(); };
+    b.addEventListener("pointerdown", () => { long = false; minuteur = setTimeout(() => { long = true; multiple = true; cocher(); }, 450); });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(ev, () => clearTimeout(minuteur));
+    b.addEventListener("contextmenu", (e) => e.preventDefault());
+    b.addEventListener("click", () => {
+      if (long) { long = false; return; }
+      if (multiple) return cocher();
+      b.setAttribute("aria-pressed", "true"); finir(choix());
+    });
     return b;
   };
   const actif = (b) => Boolean(b) && b.getAttribute("aria-pressed") === "true";
@@ -200,7 +215,6 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
 // ---------- Panneau : sections qui défilent, barre en bas (comme les emojis) ----------
 // V0.19.7 : « Gérer » (bouton de l'en-tête) = sélection de plusieurs stickers : favori, ajouter au pack, supprimer.
 export function creerPanneau({ envoyer }) {
-  envoyerSticker = envoyer;
   let urls = [], sections = new Map(), tabs = new Map(), rang = 0, gestion = false, armeSuppr = 0, gifs = false;
   const choisis = new Set();
   const defile = el("div", { class: "emoji-defile stk-defile" });
@@ -310,12 +324,12 @@ export function creerPanneau({ envoyer }) {
     for (const id of [...choisis]) if (!liste.some((s) => s.id === id)) choisis.delete(id);
     const packs = new Map(), entrees = [];
     for (const s of liste) for (const n of packsDe(s)) entrees.push([n, s, dateDans(s, n)]);
-    for (const [n, s] of entrees.sort((a, b) => a[2] - b[2])) { if (!packs.has(n)) packs.set(n, []); packs.get(n).push(s); }
+    for (const [n, s] of entrees.sort((a, b) => b[2] - a[2])) { if (!packs.has(n)) packs.set(n, []); packs.get(n).push(s); }
     const groupes = [
       ["recents", "Récents", liste.filter((s) => s.utilise).sort((a, b) => b.utilise - a.utilise).slice(0, 24), trait("recents")],   // derniers ENVOYÉS
-      ["favoris", "Favoris", liste.filter((s) => s.favori).sort((a, b) => (a.favoriLe || 0) - (b.favoriLe || 0)), trait("favori")],   // le dernier ajouté est à la fin
+      ["favoris", "Favoris", liste.filter((s) => s.favori).sort((a, b) => (b.favoriLe || 0) - (a.favoriLe || 0)), trait("favori")],   // le dernier ajouté est en premier
       // L'icône d'un pack est son premier sticker.
-      ...[...packs].map(([n, l]) => { const u = URL.createObjectURL(l[0].blob); urls.push(u); return [`pack:${n}`, n, l, el("img", { src: u, alt: "" })]; }),
+      ...[...packs].map(([n, l]) => { const u = URL.createObjectURL(l.at(-1).blob); urls.push(u); return [`pack:${n}`, n, l, el("img", { src: u, alt: "" })]; }),
     ];
     if (gifs) groupes.splice(0, groupes.length, ["recents", "Mes GIF", liste.sort((a, b) => (b.utilise || 0) - (a.utilise || 0)), trait("recents")]);
     onglets.hidden = gifs; bFavori.hidden = bPack.hidden = gifs;
@@ -339,7 +353,7 @@ export function creerPanneau({ envoyer }) {
     activer("recents");
     defile.dispatchEvent(new Event("scroll"));
   }
-  rafraichir = () => { if (!element.hidden) afficher(); };
+  panneaux.push({ element, envoyer, afficher });
   const choisirType = (g) => { if (g !== gifs) { quitter(); gifs = g; defile.replaceChildren(); onglets.replaceChildren(); defile.scrollTop = 0; } };
   return { element, barre, afficher, basculer, quitter, choisirType };
 }

@@ -866,3 +866,13 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .emoji-poignee::before { content: ""; width: 36px; height: 4px; border-radius: 99px; background: #c5d6e5; }
 .emoji-entete { touch-action: none; }
 @media (prefers-reduced-motion: reduce) { .emoji-clavier { transition: none; } }
+
+/* V0.19.16 : sticker (pack sans envoi, trait plus épais) */
+.stk-au-pack { position: absolute; left: 16px; bottom: calc(22px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: #2a2a2a; color: #fff; font: 600 .9rem system-ui, sans-serif; }
+.stk-au-pack svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stk-editeur ~ .stk-fiche { z-index: 130; }
+.stk-contour { outline-width: 6px; outline-offset: -6px; }
+.stk-tuile.stk-contour { outline-width: 4px; outline-offset: -4px; }
+/* fond : boutons en haut à droite, curseur seul en bas */
+.fond-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fond-scene .fond-noir { position: absolute; left: 24px; right: 24px; bottom: calc(18px + env(safe-area-inset-bottom)); }

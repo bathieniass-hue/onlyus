@@ -111,7 +111,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   function quitterGestion() {
     if (!autocollants) return;
     autocollants.quitter();
-    gerer.textContent = "Gérer"; gerer.setAttribute("aria-pressed", "false");
+    entete.hidden = false;
   }
   function montrer(type) {   // "emojis", "stickers" ou "gif"
     const stk = type !== "emojis";
@@ -125,7 +125,6 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     gerer.setAttribute("aria-label", type === "gif" ? "Gérer les GIF" : "Gérer les stickers");
     if (stk) {
       autocollants.choisirType(type === "gif");
-      gerer.textContent = "Gérer"; gerer.setAttribute("aria-pressed", "false");
       quitterGestion();
       autocollants.afficher();
     }
@@ -135,10 +134,11 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     segStickers.addEventListener("click", () => montrer("stickers"));
     segGif.addEventListener("click", () => montrer("gif"));
     segEmojis.addEventListener("click", () => montrer("emojis"));
-    gerer.addEventListener("click", () => {
-      const actif = autocollants.basculer();
-      gerer.textContent = actif ? "Terminé" : "Gérer"; gerer.setAttribute("aria-pressed", String(actif));
-    });
+    // V0.19.14 : en gestion, les actions PRENNENT la place de l'en-tête (Emojis / Stickers / GIF) ; « × » à gauche pour fermer.
+    const croix = el("button", { type: "button", "aria-label": "Fermer la sélection", text: "✕", onclick: quitterGestion });
+    autocollants.barre.prepend(croix);
+    panneau.insertBefore(autocollants.barre, entete);
+    gerer.addEventListener("click", () => { entete.hidden = autocollants.basculer(); });
   }
 
   // Effacer : un appui = un caractère ; appui prolongé = répétition (comme le clavier).

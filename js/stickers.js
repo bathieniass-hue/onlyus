@@ -309,7 +309,7 @@ export function creerPanneau({ envoyer }) {
   }
   rafraichir = () => { if (!element.hidden) afficher(); };
   const choisirType = (g) => { if (g !== gifs) { quitter(); gifs = g; defile.replaceChildren(); onglets.replaceChildren(); defile.scrollTop = 0; } };
-  return { element, afficher, basculer, quitter, choisirType };
+  return { element, barre, afficher, basculer, quitter, choisirType };
 }
 
 // ---------- Création : la photo entière est visible, seul le cadre est net ----------

@@ -125,7 +125,7 @@ async function feuillePacks(ranger, deja = null, { favoris = false } = {}) {
 function range(s, { favori, noms }) {
   let c = { ...s };
   for (const n of noms) c = { ...c, ...versPack(c, n) };
-  return { ...(noms.length ? { packs: c.packs, packsLe: c.packsLe } : {}), ...(favori ? { favori: true } : {}) };
+  return { ...(noms.length ? { packs: c.packs, packsLe: c.packsLe } : {}), ...(favori ? { favori: true, favoriLe: s.favori ? s.favoriLe || 0 : Date.now() } : {}) };
 }
 
 function choisirGif() {
@@ -165,7 +165,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
 
   liste.append(
     action(garde?.favori ? "retirer" : "favori", garde?.favori ? "Retirer des favoris" : "Ajouter aux favoris",
-      () => terminer({ favori: !garde?.favori }, garde?.favori ? "Retiré des favoris" : "Ajouté aux favoris")),
+      () => terminer({ favori: !garde?.favori, favoriLe: Date.now() }, garde?.favori ? "Retiré des favoris" : "Ajouté aux favoris")),
     action("pack", "Ajouter au pack de stickers", choisirPack),
     // Retirer d'UN pack (seulement si le sticker reste rangé ailleurs : il ne devient jamais introuvable).
     ...(rangee && pack && garde && packsDe(garde).includes(pack) && (packsDe(garde).length > 1 || garde.favori)
@@ -173,7 +173,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
     action("modifier", "Modifier", () => { fermer(); ouvrirEditeur(blob, async (s) => {
       // Depuis le panneau, la version modifiée remplace l'ancienne ; depuis la discussion, elle s'ajoute.
       if (rangee) await base("readwrite", (st) => st.delete(id));
-      await garderEtEnvoyer(s, garde ? { favori: garde.favori, ...(packsDe(garde).length ? portes(garde) : {}) } : {});
+      await garderEtEnvoyer(s, garde ? { favori: garde.favori, favoriLe: garde.favoriLe, ...(packsDe(garde).length ? portes(garde) : {}) } : {});
     }, { forme, contour, entier: true }); }),
     action("creer", "Créez le vôtre", () => { fermer(); choisirImage(garderEtEnvoyer); }),
     ...(rangee ? [action("supprimer", "Supprimer", async () => { fermer(); await base("readwrite", (st) => st.delete(id)); rafraichir(); })] : []));
@@ -209,7 +209,7 @@ export function creerPanneau({ envoyer }) {
   const nb = el("span", { text: "" });
   const bFavori = outil("favori", "Favoris : ajouter ou retirer", () => lot(async (sel) => {
     const tousFavoris = sel.every((s) => s.favori);
-    await majPlusieurs(sel.map((s) => s.id), (s) => ({ ...s, favori: !tousFavoris }));
+    await majPlusieurs(sel.map((s) => s.id), (s) => ({ ...s, favori: !tousFavoris, favoriLe: s.favori ? s.favoriLe || 0 : Date.now() }));
     toast(tousFavoris ? "Retirés des favoris" : "Ajoutés aux favoris", "info");
   }));
   const bPack = outil("pack", "Ajouter au pack", () => { if (choisis.size) feuillePacks((c) => lot(async (sel) => {
@@ -275,11 +275,25 @@ export function creerPanneau({ envoyer }) {
       }
       if (long) return;
       envoyer({ blob: s.blob, forme: s.forme, contour: s.contour });
-      try { await marquerEnvoye(s.id); } catch { /* récents indisponibles : l'envoi reste valable */ }
+      try { await marquerEnvoye(s.id); rafraichir(); } catch { /* récents indisponibles : l'envoi reste valable */ }
     });
     return b;
   }
 
+  // V0.19.19 : les tuiles glissent vers leur nouvelle place, puis la nouvelle apparaît.
+  const cleDe = (t) => `${t.closest("section").dataset.cle}|${t.dataset.id}`;
+  const places = () => new Map([...defile.querySelectorAll(".stk-tuile[data-id]")].map((t) => [cleDe(t), { r: t.getBoundingClientRect(), premier: t === t.parentElement.querySelector(".stk-tuile[data-id]") }]));
+  function animer(avant) {
+    if (!avant.size || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const [cle, { r, premier }] of places()) {
+      const t = [...defile.querySelectorAll(".stk-tuile[data-id]")].find((x) => cleDe(x) === cle), v = avant.get(cle);
+      if (!v || (premier && !v.premier && cle.startsWith("recents|"))) {
+        t.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 220, delay: 280, easing: "ease-out", fill: "backwards" });
+      } else if (v.r.left !== r.left || v.r.top !== r.top) {
+        t.animate([{ transform: `translate(${v.r.left - r.left}px, ${v.r.top - r.top}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2, .8, .3, 1)" });
+      }
+    }
+  }
   async function afficher() {
     const mien = ++rang;
     let liste = [];
@@ -294,7 +308,7 @@ export function creerPanneau({ envoyer }) {
     for (const [n, s] of entrees.sort((a, b) => a[2] - b[2])) { if (!packs.has(n)) packs.set(n, []); packs.get(n).push(s); }
     const groupes = [
       ["recents", "Récents", liste.filter((s) => s.utilise).sort((a, b) => b.utilise - a.utilise).slice(0, 24), trait("recents")],   // derniers ENVOYÉS
-      ["favoris", "Favoris", liste.filter((s) => s.favori), trait("favori")],
+      ["favoris", "Favoris", liste.filter((s) => s.favori).sort((a, b) => (a.favoriLe || 0) - (b.favoriLe || 0)), trait("favori")],   // le dernier ajouté est à la fin
       // L'icône d'un pack est son premier sticker.
       ...[...packs].map(([n, l]) => { const u = URL.createObjectURL(l[0].blob); urls.push(u); return [`pack:${n}`, n, l, el("img", { src: u, alt: "" })]; }),
     ];
@@ -306,12 +320,16 @@ export function creerPanneau({ envoyer }) {
       if (cle === "recents") grille.append(el("button", { type: "button", class: "stk-tuile stk-creer", onclick: () => (gifs ? choisirGif() : choisirImage(garderEtEnvoyer)) },
         el("span", { text: "+" }), el("small", { text: gifs ? "Importer" : "Créer" })));
       grille.append(...contenu.map((s) => tuile(s, cle.startsWith("pack:") ? nom : null)));
-      sections.set(cle, el("section", {}, el("h3", { text: nom }), grille));
+      sections.set(cle, el("section", { "data-cle": cle }, el("h3", { text: nom }), grille));
       tabs.set(cle, el("button", { type: "button", "aria-label": nom, title: nom, onclick: () => { activer(cle); defile.scrollTop = sections.get(cle).offsetTop; } }, icone));
     }
+    await Promise.all([...sections.values()].flatMap((s) => [...s.querySelectorAll("img")]).map((i) => i.decode().catch(() => {})));   // pas de clignotement
+    if (mien !== rang) return;
+    const avant = places();
     defile.replaceChildren(...sections.values());
     onglets.replaceChildren(...tabs.values());
     defile.scrollTop = position;
+    animer(avant);
     activer("recents");
     defile.dispatchEvent(new Event("scroll"));
   }

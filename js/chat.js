@@ -440,6 +440,10 @@ function elementSticker(m) {
   const cadre = el("div", { class: `sticker-img stk-${stickerDe(m)}${stickers.contourDe(m.media.path) ? " stk-contour" : ""}` }, img);
   const gif = stickerDe(m) === "gif";
   if (gif && m.media.w && m.media.h) img.style.aspectRatio = `${m.media.w} / ${m.media.h}`;
+  if (!gif && m.media.w && m.media.h) {   // boîte maximale carrée ; l'autre côté suit les proportions
+    const k = 150 / Math.max(m.media.w, m.media.h);
+    cadre.style.width = `${Math.round(m.media.w * k)}px`; cadre.style.height = `${Math.round(m.media.h * k)}px`;
+  }
   cadre.addEventListener("click", async () => {
     if (choisis.size || m.statut === "echec" || Date.now() - derniereOuverture < 700) return;
     const blob = await photos.blobPhoto(m.media.path);
@@ -456,11 +460,11 @@ async function envoyerSticker({ blob, forme, contour }) {
   if (!state.me) return;
   const gif = forme === "gif";
   let w = 384, h = 384;
-  if (gif) {   // dimensions réelles : la place est réservée avant le chargement
+  {   // dimensions réelles : la place est réservée avant le chargement
     const image = await createImageBitmap(blob).catch(() => null);
     if (image) { w = image.width; h = image.height; image.close(); }
   }
-  const m = msgs.get(await preparerPhoto({ blob, w, h }, true, null, gif ? "" : stickers.suffixe(forme, contour), gif ? "gif" : "jpg"));
+  const m = msgs.get(await preparerPhoto({ blob, w, h }, true, null, gif ? "" : stickers.suffixe(forme, contour), gif ? "gif" : blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg"));
   m.body = gif ? stickers.CORPS_GIF : stickers.CORPS_STICKER;
   rendre({ versBas: true });
   notifier();

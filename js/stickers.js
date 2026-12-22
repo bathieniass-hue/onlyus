@@ -8,10 +8,10 @@ export const CORPS_STICKER = "Sticker";
 export const CORPS_GIF = "GIF";
 const GIF_MAX = 2 * 1024 * 1024;
 const COTE = 384, QUALITE = 0.7;
-export const formeDe = (chemin) => { if (/\.gif$/.test(chemin || "")) return "gif"; const r = /_s(c?)o?\.jpg$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
+export const formeDe = (chemin) => { if (/\.gif$/.test(chemin || "")) return "gif"; const r = /_s(c?)o?\.(?:jpg|png|webp)$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
 // V0.18.2 : le trait de contour n'est PAS dans l'image (« Modifier » peut donc l'enlever) : il est noté dans le nom du fichier
 // (« o » en plus) et dessiné par l'affichage, pour tous les appareils.
-export const contourDe = (chemin) => /_sc?o\.jpg$/.test(chemin || "");
+export const contourDe = (chemin) => /_sc?o\.(?:jpg|png|webp)$/.test(chemin || "");
 export const suffixe = (forme, contour) => (forme === "rond" ? "_sc" : "_s") + (contour ? "o" : "");
 
 // ---------- Bibliothèque (IndexedDB propre au compte, effacée à la déconnexion par local-db.js) ----------
@@ -86,38 +86,43 @@ function trait(nom) {
 }
 
 const action = (icone, nom, faire) => el("button", { type: "button", class: "stk-action", onclick: faire }, trait(icone), el("span", { text: nom }));
-/** Liste « packs existants + nouveau pack » (fiche d'un sticker et sélection groupée). */
-function listePacks(noms, ranger) {
-  const donner = (n) => { n = n.trim(); if (n) ranger(n); };
-  const nom = el("input", { type: "text", class: "stk-nom", maxlength: "24", placeholder: "Nom du nouveau pack" });
-  nom.addEventListener("keydown", (e) => { if (e.key === "Enter") donner(nom.value); });
-  return [...noms.map((n) => action("pack", n, () => donner(n))), nom, action("pack", "Créer ce pack", () => (nom.value.trim() ? donner(nom.value) : nom.focus()))];
-}
-/** Petite feuille « Ajouter au pack » pour plusieurs stickers sélectionnés. */
-async function feuillePacks(ranger) {
+/** Choix des favoris et des packs (existants, puis nouveau), validé par un bouton. deja = sticker déjà rangé (cases cochées). */
+async function feuillePacks(ranger, deja = null) {
   const noms = await nomsDePacks();
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); };
-  const liste = el("div", { class: "stk-menu" }, ...listePacks(noms, (n) => { fermer(); ranger(n); }));
+  const ligne = (nom, icone, coche) => {
+    const b = el("button", { type: "button", class: "stk-action stk-choix", "aria-pressed": String(coche) }, trait(icone), el("span", { text: nom }));
+    b.disabled = coche;
+    b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); });
+    return b;
+  };
+  const favori = ligne("Favoris", "favori", Boolean(deja?.favori));
+  const lignes = noms.map((n) => [n, ligne(n, "pack", packsDe(deja).includes(n))]);
+  const nom = el("input", { type: "text", class: "stk-nom", maxlength: "24", placeholder: "Créer un nouveau pack" });
+  const valider = el("button", { type: "button", class: "btn btn-principal stk-valider", text: "Valider", onclick: () => {
+    const actif = (b) => !b.disabled && b.getAttribute("aria-pressed") === "true";
+    const choix = { favori: actif(favori), noms: lignes.filter(([, b]) => actif(b)).map(([n]) => n) };
+    if (nom.value.trim()) choix.noms.push(nom.value.trim());
+    if (!choix.favori && !choix.noms.length) return toast("Choisissez Favoris ou un pack.", "info");
+    fermer(); ranger(choix);
+  } });
   const feuille = el("div", { class: "stk-feuille" },
     el("div", { class: "stk-tete stk-tete-simple" }, el("div", { class: "sp-poignee", "aria-hidden": "true" }),
-      el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }), el("strong", { text: "Ajouter au pack" })), liste);
+      el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }), el("strong", { text: "Ajouter au pack" })),
+    el("div", { class: "stk-menu" }, favori, ...lignes.map(([, b]) => b), nom), valider);
   const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Ajouter au pack" }, feuille);
   racine.addEventListener("click", (e) => { if (e.target === racine) fermer(); });
   couche(fermer, () => racine.isConnected);
   window.addEventListener("hashchange", fermer);
   document.body.append(racine);
 }
-
-// V0.19.9 : un GIF est gardé et envoyé TEL QUEL (aucune conversion, il reste animé). Rangé à part : forme « gif ».
-export async function garderGif(blob, champs = {}) {
-  if (blob.size > GIF_MAX) { toast("GIF trop lourd (2 Mo maximum).", "erreur"); return null; }
-  const debut = new TextDecoder().decode(await blob.slice(0, 4).arrayBuffer());
-  if (debut !== "GIF8") { toast("Ce fichier n'est pas un GIF.", "erreur"); return null; }
-  const gif = { blob: new Blob([blob], { type: "image/gif" }), forme: "gif", contour: false };
-  try { await noter(gif, champs); } catch { toast("GIF indisponibles sur cet appareil.", "erreur"); return null; }
-  rafraichir();
-  return gif;
+/** Champs à enregistrer pour un sticker après le choix. */
+function range(s, { favori, noms }) {
+  let c = { ...s };
+  for (const n of noms) c = { ...c, ...versPack(c, n) };
+  return { ...(noms.length ? { packs: c.packs, packsLe: c.packsLe } : {}), ...(favori ? { favori: true } : {}) };
 }
+
 function choisirGif() {
   const entree = el("input", { type: "file", accept: "image/gif" });
   entree.addEventListener("change", async () => {
@@ -151,9 +156,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); URL.revokeObjectURL(url); fermerFiche = null; };
   const terminer = async (champs, message) => { fermer(); await noter({ blob, forme, contour }, champs); rafraichir(); toast(message, "info"); };
 
-  async function choisirPack() {
-    liste.replaceChildren(...listePacks(await nomsDePacks(), (n) => terminer(versPack(garde, n), `Ajouté au pack « ${n} »`)));
-  }
+  const choisirPack = () => feuillePacks((c) => terminer(range(garde || {}, c), "Sticker rangé"), garde);
 
   liste.append(
     action(garde?.favori ? "retirer" : "favori", garde?.favori ? "Retirer des favoris" : "Ajouter aux favoris",
@@ -166,7 +169,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
       // Depuis le panneau, la version modifiée remplace l'ancienne ; depuis la discussion, elle s'ajoute.
       if (rangee) await base("readwrite", (st) => st.delete(id));
       await garderEtEnvoyer(s, garde ? { favori: garde.favori, ...(packsDe(garde).length ? portes(garde) : {}) } : {});
-    }, { forme, contour }); }),
+    }, { forme, contour, entier: true }); }),
     action("creer", "Créez le vôtre", () => { fermer(); choisirImage(garderEtEnvoyer); }),
     ...(rangee ? [action("supprimer", "Supprimer", async () => { fermer(); await base("readwrite", (st) => st.delete(id)); rafraichir(); })] : []));
 
@@ -204,9 +207,9 @@ export function creerPanneau({ envoyer }) {
     await majPlusieurs(sel.map((s) => s.id), (s) => ({ ...s, favori: !tousFavoris }));
     toast(tousFavoris ? "Retirés des favoris" : "Ajoutés aux favoris", "info");
   }));
-  const bPack = outil("pack", "Ajouter au pack", () => { if (choisis.size) feuillePacks((n) => lot(async (sel) => {
-    await majPlusieurs(sel.map((s) => s.id), (s) => ({ ...s, ...versPack(s, n) }));
-    toast(`Ajouté au pack « ${n} »`, "info");
+  const bPack = outil("pack", "Ajouter au pack", () => { if (choisis.size) feuillePacks((c) => lot(async (sel) => {
+    await majPlusieurs(sel.map((s) => s.id), (s) => ({ ...s, ...range(s, c) }));
+    toast("Stickers rangés", "info");
   })); });
   const bSuppr = outil("supprimer", "Supprimer", async () => {
     if (!choisis.size) return;
@@ -345,6 +348,13 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     g.strokeText(t, cx, y, large); g.fillText(t, cx, y, large);
   };
 
+  // Partie du cadre réellement couverte par l'image (et le texte).
+  function bornes(F, x, y, cx, cy, ks) {
+    const [l, h] = tour % 2 ? [nh * ks, nw * ks] : [nw * ks, nh * ks];
+    let x1 = Math.max(x, cx - l / 2), y1 = Math.max(y, cy - h / 2), x2 = Math.min(x + F, cx + l / 2), y2 = Math.min(y + F, cy + h / 2);
+    if (champ.value.trim()) { x1 = Math.min(x1, x + F * 0.04); x2 = Math.max(x2, x + F * 0.96); y1 = Math.min(y1, y + F * 0.8); y2 = Math.max(y2, y + F * 0.98); }
+    return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+  }
   function dessiner() {
     if (!W) return;
     k = Math.min(kMax(), Math.max(kMin(), k));
@@ -353,10 +363,13 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     g.fillStyle = "#111"; g.fillRect(0, 0, W, H);
     if (touche) photo(g, W / 2 + dx, H / 2 + dy, k, 0.35);          // le reste de la photo n'apparaît que pendant le toucher
     g.save(); trace(g, x, y, F); g.clip();
-    g.fillStyle = "#fff"; g.fillRect(x, y, F, F);
-    photo(g, W / 2 + dx, H / 2 + dy, k, 1);                          // le cadre : net
+        photo(g, W / 2 + dx, H / 2 + dy, k, 1);                          // le cadre : net
     ecrire(g, W / 2, y, F);
-    if (contour) { trace(g, x, y, F); g.lineWidth = 12; g.strokeStyle = "#fff"; g.stroke(); }   // aperçu du trait (3 px visibles, comme à l'affichage)
+    if (contour) {   // le trait suit l'image, pas le cadre vide
+      const b = bornes(F, x, y, W / 2 + dx, H / 2 + dy, k);
+      if (forme === "rond") trace(g, x, y, F); else { g.beginPath(); g.rect(b.x, b.y, b.w, b.h); }
+      g.lineWidth = 4; g.strokeStyle = "#fff"; g.stroke();
+    }
     g.restore();
     if (!contour) { trace(g, x, y, F); g.setLineDash([2, 7]); g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); }   // sans contour : simples points
   }
@@ -399,18 +412,23 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
   const fermer = () => { window.removeEventListener("hashchange", fermer); obs.disconnect(); URL.revokeObjectURL(source); racine.remove(); };
   const produire = (suite) => {
     const F = cadre(), s = COTE / F, c = el("canvas", { width: COTE, height: COTE }), g = c.getContext("2d");
-    g.fillStyle = "#fff"; g.fillRect(0, 0, COTE, COTE);
+    if (forme === "rond") { trace(g, 0, 0, COTE); g.clip(); }
     photo(g, COTE / 2 + dx * s, COTE / 2 + dy * s, k * s, 1);
     ecrire(g, COTE / 2, 0, COTE);
-    c.toBlob((blob) => { fermer(); if (blob) suite({ blob, forme, contour }); }, "image/jpeg", QUALITE);
+    // Carré : on retire le vide autour de l'image (le sticker garde ses proportions). WebP, ou PNG si le téléphone ne sait pas l'écrire.
+    const b = forme === "rond" ? { x: 0, y: 0, w: COTE, h: COTE } : bornes(COTE, 0, 0, COTE / 2 + dx * s, COTE / 2 + dy * s, k * s);
+    if (b.w < 8 || b.h < 8) { valider.disabled = false; return toast("L'image est hors du cadre.", "erreur"); }
+    const sortie = el("canvas", { width: Math.round(b.w), height: Math.round(b.h) });
+    sortie.getContext("2d").drawImage(c, -b.x, -b.y);
+    sortie.toBlob((blob) => { fermer(); if (blob) suite({ blob, forme, contour }); }, "image/webp", 0.85);
   };
-  const valider = el("button", { type: "button", class: "envoyer stk-envoyer", "aria-label": "Envoyer", onclick: () => { valider.disabled = true; produire(fini); } });
+  const valider = el("button", { type: "button", class: "envoyer stk-envoyer", "aria-label": "Envoyer", onclick: () => { if (valider.disabled) return; valider.disabled = true; produire(fini); } });
   // V0.19.16 : ranger dans un pack SANS envoyer ; tout se ferme ensuite.
-  const auPack = el("button", { type: "button", class: "stk-au-pack", onclick: () => feuillePacks((n) => produire(async (s) => {
+  const auPack = el("button", { type: "button", class: "stk-au-pack", onclick: () => feuillePacks((c) => produire(async (s) => {
     try {
       const id = await empreinte(s.blob), ancien = await base("readonly", (st) => st.get(id));
-      await noter(s, { mien: true, ...versPack(ancien, n) });
-      rafraichir(); toast(`Ajouté au pack « ${n} »`, "info");
+      await noter(s, { mien: true, ...range(ancien || {}, c) });
+      rafraichir(); toast("Sticker rangé", "info");
     } catch { toast("Stickers indisponibles sur cet appareil.", "erreur"); }
   })) }, trait("pack"), el("span", { text: "Ajouter au pack" }));
   valider.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';

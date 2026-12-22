@@ -852,3 +852,8 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 /* réponse : toujours un rectangle horizontal, bloc cité en retrait avec trait vert */
 .msg .bulle:not(.photo):not(.sticker):has(> .citation) { min-width: min(230px, 82%); }
 .msg .bulle:not(.photo):not(.sticker) > .citation { width: calc(100% + 14px); margin: -3px -7px 6px; padding: 7px 10px; border-left: 4px solid #22c55e; border-radius: 12px; }
+
+/* V0.19.14 : barre de gestion à la place de l'en-tête ; heure des stickers aussi foncée que les bulles */
+.emoji-clavier > .stk-gestion-barre { min-height: 40px; padding: 0 8px; }
+.emoji-clavier > .stk-gestion-barre span { padding-left: 6px; }
+.msg .bulle.sticker.libre > small { opacity: 1; }

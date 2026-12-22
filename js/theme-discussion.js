@@ -4,7 +4,7 @@
 import { el } from "./ui.js";
 import { state } from "./state.js";
 import { elementMessage } from "./chat.js";
-import { aUnFond, choisirFond, retirerFond } from "./fond-discussion.js";
+import { aUnFond, ouvrirFonds, retirerFond } from "./fond-discussion.js";
 
 const CLE = "onlyus.theme.discussion";
 export const TAILLE_MIN = 80, TAILLE_MAX = 140, TAILLE_DEFAUT = 100;   // en % de la taille normale
@@ -72,9 +72,9 @@ export function creerMenuTheme() {
     el("nav", { class: "carte entrees", "aria-label": "Réglages du thème" },
       entree("theme-police", "Police", POLICES.find((p) => p.id === v.police).nom),
       entree("theme-taille", "Taille des messages", `${v.taille} %`),
-      el("button", { type: "button", class: "entree", onclick: () => choisirFond(rafraichir) },
-        el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Ma photo (toucher pour changer)" : "Ajouter une photo" })), el("i", { text: "›" }))),
-    aUnFond() && el("button", { type: "button", class: "btn btn-secondaire", text: "Retirer le fond", onclick: async () => { await retirerFond(); rafraichir(); } }),
+      el("button", { type: "button", class: "entree", onclick: () => ouvrirFonds(rafraichir) },
+        el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Personnalisé (toucher pour changer)" : "Photos et couleurs" })), el("i", { text: "›" }))),
+
     el("p", { class: "discret", text: "Ces réglages ne changent que l'affichage sur cet appareil : votre moitié garde les siens." }),
     reinit);
   return page;

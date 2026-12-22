@@ -19,9 +19,13 @@ function poser(blob) {
 
 export const aUnFond = () => Boolean(adresse);
 export async function appliquerFond() { poser(await local.lireMeta(CLE)); }   // à chaque ouverture du compte
-export async function retirerFond() { await local.ecrireMeta(CLE, null); poser(null); }
+export async function retirerFond() { await local.ecrireMeta(CLE, null); await local.ecrireMeta("fond-choix", null); poser(null); }
 
 const champ = typeof document === "undefined" ? null : el("input", { type: "file", accept: "image/*", hidden: true });
+const HISTORIQUE = "fonds", CHOIX = "fond-choix", MAX_FONDS = 10;
+const COULEURS = ["#0b141a", "#111b3d", "#14432f", "#5b1a2e", "#3b1d5e", "#0e5a6b", "#1d4ed8", "#7c2d12"];
+const DRAGEES = ["#ffd6e0", "#ffe5c2", "#fff3b8", "#d8f5d0", "#cdeffd", "#d9dcff", "#efd9ff", "#f4ece1"];
+const enJpeg = (c) => new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
 
 /** Ouvre la galerie puis l'écran de cadrage. apres() est appelé quand le fond a été enregistré. */
 export function choisirFond(apres) {
@@ -30,10 +34,79 @@ export function choisirFond(apres) {
   champ.onchange = async () => {
     const fichier = champ.files[0];
     if (!fichier) return;
-    try { editer(await reduire(fichier), apres); }
+    try { const image = await reduire(fichier); editer(image, apres, { source: await enJpeg(image) }); }
     catch { toast("Cette image ne peut pas être lue.", "erreur"); }
   };
   champ.click();
+}
+
+/** Garde le fond (actif + liste des récents avec son cadrage, pour pouvoir le réajuster). */
+async function enregistrer(blob, fiche) {
+  if (!blob || (await local.ecrireMeta(CLE, blob)) === null) return false;
+  const liste = (await local.lireMeta(HISTORIQUE)) || [];
+  const rang = liste.findIndex((f) => f.id === fiche.id);
+  if (rang >= 0) liste[rang] = fiche; else liste.push(fiche);
+  await local.ecrireMeta(HISTORIQUE, liste.slice(-MAX_FONDS));
+  await local.ecrireMeta(CHOIX, fiche.id);
+  poser(blob);
+  return true;
+}
+
+async function choisirCouleur(couleur) {
+  if (!couleur) { await retirerFond(); await local.ecrireMeta(CHOIX, null); return true; }
+  const c = el("canvas", { width: 8, height: 8 }), g = c.getContext("2d");
+  g.fillStyle = couleur; g.fillRect(0, 0, 8, 8);
+  const blob = await enJpeg(c);
+  if (!blob || (await local.ecrireMeta(CLE, blob)) === null) return false;
+  await local.ecrireMeta(CHOIX, couleur); poser(blob);
+  return true;
+}
+
+/** Écran « Fond » : récents + galerie, couleurs, dragées. */
+export async function ouvrirFonds(apres) {
+  const corps = el("div", { class: "fonds-corps" });
+  let adresses = [];
+  const liberer = () => { adresses.forEach(URL.revokeObjectURL); adresses = []; };
+  const fermer = () => { ecran.remove(); liberer(); removeEventListener("hashchange", fermer); apres(); };   // le menu Thème se met à jour à la fermeture
+  // Mini écran avec des bulles vides.
+  const vignette = (nom, choisi, clic, fond) => {
+    const b = el("button", { type: "button", class: "fonds-ecran", "aria-label": nom, "aria-pressed": String(choisi), onclick: clic },
+      ...[1, 2, 3, 4].map((n) => el("span", { class: n % 2 ? "bulle-vide" : "bulle-vide moi-vide", "aria-hidden": "true" })));
+    if (fond) b.style.background = fond;
+    return b;
+  };
+  const rangee = (titre, ...tuiles) => el("section", {}, el("h3", { text: titre }), el("div", { class: "fonds-rangee" }, ...tuiles));
+  async function afficher() {
+    const actif = await local.lireMeta(CLE);
+    let liste = (await local.lireMeta(HISTORIQUE)) || [];
+    let choix = await local.lireMeta(CHOIX);
+    if (actif && !choix && !liste.length) {   // fond choisi avant cette version : on le garde dans les récents
+      liste = [{ id: "ancien", source: actif, apercu: actif }]; choix = "ancien";
+      await local.ecrireMeta(HISTORIQUE, liste); await local.ecrireMeta(CHOIX, choix);
+    }
+    liberer();
+    const recents = liste.map((f, i) => {
+      const u = URL.createObjectURL(f.apercu); adresses.push(u);
+      return vignette(`Ma photo ${i + 1} : ajuster`, f.id === choix, async () => {
+        try { editer(await reduire(f.source), rafraichir, f); } catch { toast("Cette image ne peut pas être lue.", "erreur"); }
+      }, `url("${u}") center / cover`);
+    });
+    const plus = el("button", { type: "button", class: "fonds-ecran fonds-plus", "aria-label": "Choisir une photo dans la galerie", onclick: () => choisirFond(rafraichir) });
+    plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg><b>+</b>';
+    const couleur = (c) => vignette(c ? `Couleur ${c}` : "Par défaut", c ? choix === c : !actif, async () => {
+      if (await choisirCouleur(c)) rafraichir(); else toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur");
+    }, c || "#fff");
+    const defilements = [...corps.querySelectorAll(".fonds-rangee")].map((r) => r.scrollLeft);
+    corps.replaceChildren(rangee("Récents", ...recents, plus), rangee("Couleurs", couleur(null), ...COULEURS.map(couleur)), rangee("Dragées", ...DRAGEES.map(couleur)));
+    corps.querySelectorAll(".fonds-rangee").forEach((r, i) => { r.scrollLeft = defilements[i] || 0; });
+  }
+  const rafraichir = () => afficher();
+  const ecran = el("div", { class: "fonds-ecran-page", role: "dialog", "aria-modal": "true", "aria-label": "Fond de discussion" },
+    el("header", { class: "fond-tete" }, boutonRetour("Retour", () => fermer()), el("strong", { text: "Fond" }), el("span")), corps);
+  document.body.append(ecran);
+  couche(fermer, () => ecran.isConnected);
+  addEventListener("hashchange", fermer);
+  await afficher();
 }
 
 // Les très grandes photos rendraient le zoom saccadé : 2400 px au plus.
@@ -47,8 +120,8 @@ async function reduire(fichier) {
   return c;
 }
 
-function editer(image, apres) {
-  let quarts = 0, zoom = 1, x = 0, y = 0, noir = 0;
+function editer(image, apres, fiche) {
+  let { quarts = 0, zoom = 1, x = 0, y = 0, noir = 0 } = fiche;
   const toile = el("canvas", { "aria-label": "Photo : glisser pour déplacer, pincer pour zoomer" });
 
   // La toile EST le résultat : ce qu'on voit est exactement ce qui est enregistré.
@@ -99,14 +172,15 @@ function editer(image, apres) {
   const valider = el("button", { type: "button", class: "btn btn-principal", text: "✓ Valider", onclick: () => {
     valider.disabled = true;
     toile.toBlob(async (blob) => {
-      if (!blob || (await local.ecrireMeta(CLE, blob)) === null) {
+      const garde = blob && await enregistrer(blob, { id: fiche.id || String(Date.now()), source: fiche.source, apercu: blob, quarts, zoom, x, y, noir });
+      if (!garde) {
         valider.disabled = false;
         return toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur");
       }
-      poser(blob); fermer(); apres();
+      fermer(); apres();
     }, "image/jpeg", 0.85);
   } });
-  const curseur = el("input", { type: "range", min: "0", max: "100", value: "0", "aria-label": "Assombrir le fond",
+  const curseur = el("input", { type: "range", min: "0", max: "100", value: String(Math.round(noir * 100)), "aria-label": "Assombrir le fond",
     oninput: () => { noir = curseur.value / 100; dessiner(); } });
   // V0.19.16 : « Pivoter » et « Valider » en haut à droite ; en bas, seulement le curseur posé sur la photo.
   const pivoter = el("button", { type: "button", class: "btn btn-secondaire", text: "⟳", "aria-label": "Pivoter", onclick: () => { quarts = (quarts + 1) % 4; x = y = 0; dessiner(); } });

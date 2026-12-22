@@ -25,7 +25,7 @@ export async function analyser(blob) {
   cles.sort((a, b) => a - b);
   const duree = await entree.computeDuration();
   const brut = (d, f) => paquets.reduce((n, [t, o]) => (t >= d && t < f ? n + o : n), 0);
-  const poids = (d, f) => COMPRESSE ? Math.min(brut(d, f), DEBIT * (f - d)) : brut(d, f);   // poids prévu à l'envoi
+  const poids = (d, f) => COMPRESSE && brut(d, f) > BUDGET ? Math.min(brut(d, f), DEBIT * (f - d)) : brut(d, f);   // poids prévu à l'envoi
   const cleAvant = (t) => cles.filter((c) => c <= t + 0.01).pop() ?? 0;
   /** Fin la plus lointaine qui tient dans la limite en partant de « d ». */
   const finMax = (d) => {
@@ -42,7 +42,7 @@ export async function analyser(blob) {
 export async function exporter(p) {
   const { info, debut, fin, rot, mov, muet } = p;
   const brut = info.brut(debut, fin);
-  if (COMPRESSE && brut > DEBIT * (fin - debut)) {
+  if (COMPRESSE && brut > BUDGET) {   // seulement si l'extrait dépasse la limite
     try {
       const cible = new MB.BufferTarget();
       const format = { fastStart: "in-memory" };

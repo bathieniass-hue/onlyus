@@ -4,9 +4,6 @@ import * as MB from "./vendor/mediabunny.min.mjs";
 
 export const MAX_VIDEO = 16 * 1024 * 1024;
 const BUDGET = MAX_VIDEO * 0.98;   // marge pour l'en-tête du fichier
-// Compression : côté long 1280 px, image à 1,5 Mbit/s (son d'origine conservé).
-const COTE = 1280, IMAGE_BPS = 1_500_000, DEBIT = (IMAGE_BPS + 160_000) / 8;
-const COMPRESSE = typeof VideoEncoder !== "undefined";
 export const temps = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /** Lit seulement l'index du fichier : durée, images clés, poids seconde par seconde. */
@@ -24,53 +21,24 @@ export async function analyser(blob) {
   paquets.sort((a, b) => a[0] - b[0]);
   cles.sort((a, b) => a - b);
   const duree = await entree.computeDuration();
-  const brut = (d, f) => paquets.reduce((n, [t, o]) => (t >= d && t < f ? n + o : n), 0);
-  const poids = (d, f) => COMPRESSE && brut(d, f) > BUDGET ? Math.min(brut(d, f), DEBIT * (f - d)) : brut(d, f);   // poids prévu à l'envoi
+  const poids = (d, f) => paquets.reduce((n, [t, o]) => (t >= d && t < f ? n + o : n), 0);
   const cleAvant = (t) => cles.filter((c) => c <= t + 0.01).pop() ?? 0;
   /** Fin la plus lointaine qui tient dans la limite en partant de « d ». */
   const finMax = (d) => {
     let n = 0;
-    for (const [t, o] of paquets) { if (t < d) continue; n += o; if (n > BUDGET) return COMPRESSE ? Math.min(duree, Math.max(t, d + BUDGET * 0.92 / DEBIT)) : t; }
+    for (const [t, o] of paquets) { if (t < d) continue; n += o; if (n > BUDGET) return t; }
     return duree;
   };
   /** Début le plus proche (image clé) qui tient dans la limite en finissant à « f ». */
   const debutMin = (f) => cles.find((c) => c < f && poids(c, f) <= BUDGET) ?? cleAvant(f);
-  return { entree, image, son, duree, brut, poids, cleAvant, finMax, debutMin };
+  return { entree, image, son, duree, poids, cleAvant, finMax, debutMin };
 }
 
-/** Fichier à envoyer : réencodé si cela l'allège, sinon (ou si le téléphone ne sait pas) découpé sans perte. */
-export async function exporter(p, suivi) {
+/** Fichier à envoyer : découpe sans réencodage (rapide, sans perte). */
+export async function exporter(p) {
   const { info, debut, fin, rot, mov, muet } = p;
-  const brut = info.brut(debut, fin);
-  let raison = COMPRESSE ? "" : "ce téléphone ne sait pas compresser";
-  if (COMPRESSE && brut > BUDGET) {
-    try {
-      // Débit ajusté à la durée ; si l'encodeur dépasse quand même la limite, un second essai plus bas.
-      let bps = Math.min(IMAGE_BPS, Math.max(200_000, BUDGET * 0.9 * 8 / (fin - debut) - 160_000));
-      for (let essai = 0; essai < 2; essai++) {
-        const cible = new MB.BufferTarget();
-        const format = { fastStart: "in-memory" };
-        const sortie = new MB.Output({ format: mov ? new MB.MovOutputFormat(format) : new MB.Mp4OutputFormat(format), target: cible });
-        const large = (p.w >= p.h) !== (rot % 180 !== 0);   // côté long après rotation
-        const taille = Math.max(p.w, p.h) > COTE ? { [large ? "width" : "height"]: COTE } : {};
-        const conv = await MB.Conversion.init({ input: info.entree, output: sortie, trim: { start: debut, end: fin },
-          video: { ...taille, codec: "avc", bitrate: Math.round(bps), rotate: rot, forceTranscode: true },
-          audio: muet ? { discard: true } : {} });
-        const perdu = conv.discardedTracks.find((d) => d.reason !== "discarded_by_user");
-        if (!conv.isValid || perdu) { raison = perdu?.reason || "format non pris en charge"; break; }
-        conv.onProgress = suivi;
-        await conv.execute();
-        const poids = cible.buffer.byteLength;
-        if (poids <= MAX_VIDEO) return new Blob([cible.buffer], { type: mov ? "video/quicktime" : "video/mp4" });
-        raison = "résultat encore trop lourd";
-        bps *= (BUDGET * 0.85) / poids;
-      }
-    } catch (e) { console.warn("Compression impossible.", e); raison = e.message || e.name; }
-  }
-  const intacte = !rot && !muet && debut === 0 && fin >= info.duree;
-  const res = intacte ? p.blob : await couper(info, debut, fin, rot, mov, muet);
-  if (res.size > MAX_VIDEO) throw new Error(`Vidéo trop lourde, raccourcissez-la (${raison || "limite 16 Mo"}).`);
-  return res;
+  const intacte = !rot && !muet && debut === 0 && fin >= info.duree && p.blob.size <= MAX_VIDEO;
+  return intacte ? p.blob : couper(info, debut, fin, rot, mov, muet);
 }
 
 async function couper(info, debut, fin, rotation, mov, muet) {

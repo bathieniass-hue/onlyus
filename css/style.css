@@ -857,3 +857,12 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .emoji-clavier > .stk-gestion-barre { min-height: 40px; padding: 0 8px; }
 .emoji-clavier > .stk-gestion-barre span { padding-left: 6px; }
 .msg .bulle.sticker.libre > small { opacity: 1; }
+
+/* V0.19.15 : panneau qui se glisse (agrandir / fermer), avec animation */
+.emoji-clavier { transition: height .25s cubic-bezier(.2, .8, .3, 1), padding .25s; }
+.emoji-clavier.en-glisse { transition: none; }
+.emoji-clavier.ferme-glisse { padding-bottom: 0; }
+.emoji-poignee { width: 100%; height: 20px; margin: 0; border-radius: 0; background: none; display: grid; place-items: center; touch-action: none; cursor: grab; }
+.emoji-poignee::before { content: ""; width: 36px; height: 4px; border-radius: 99px; background: #c5d6e5; }
+.emoji-entete { touch-action: none; }
+@media (prefers-reduced-motion: reduce) { .emoji-clavier { transition: none; } }

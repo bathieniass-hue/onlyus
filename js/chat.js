@@ -16,6 +16,7 @@ import * as reglages from "./reglages.js";
 import * as menu from "./message-menu.js";
 import { creerBarre, activerGlissement } from "./selection.js";
 import * as photos from "./photos.js";
+import * as video from "./video.js";
 import { duo } from "./mascottes.js";
 
 const choisis = new Set();   // V0.10 : ids des messages sélectionnés (mémoire seulement)
@@ -201,7 +202,8 @@ export function init(racine) {
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
-  ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion, galerie: grillePhotos,
+  setTimeout(() => video.nettoyer(), 8000);   // vidéos de plus de 7 jours
+  ui.pieces = creerPieces(ui.saisie, { surVideo: envoyerVideo, surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion, galerie: grillePhotos,
     ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant, true); else photos.ouvrirVisionneuse({ chemin }); } });   // V0.11 : photos dans la discussion
   ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
@@ -360,6 +362,7 @@ function estEpingle(id) {
 // sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
   if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker", sticker: true };
+  if (m.media && videoDe(m)) return { icone: "photo", texte: "Vidéo" };
   if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };
   return { icone: null, texte: m.body };
 }
@@ -388,7 +391,7 @@ function elementCitation(m) {
     "aria-label": indispo ? "Message d'origine supprimé" : `Aller au message d'origine de ${titre}` },
     el("span", { class: "citation-corps" }, titre ? el("strong", { text: titre }) : null,
       avecMedia && a.sticker ? miniature(p, "citation-sticker") : ligneApercu(a, 120)),
-    avecMedia && !a.sticker ? miniature(p) : null);
+    avecMedia && !a.sticker && !videoDe(p) ? miniature(p) : null);
   b.addEventListener("click", (e) => { e.stopPropagation(); allerAuMessage(m.reply_to); });
   return b;
 }
@@ -430,7 +433,8 @@ function elementPhoto(m) {
   return cadre;
 }
 const stickerDe = (m) => (!m.supprime && m.media && stickers.formeDe(m.media.path)) || null;
-const legendeDe = (m) => (m.media && !stickerDe(m) && m.body !== photos.LEGENDE_DEFAUT ? m.body : "");
+const videoDe = (m) => (!m.supprime && m.media && video.videoDe(m.media.path)) || null;
+const legendeDe = (m) => (m.media && !stickerDe(m) && !videoDe(m) && m.body !== photos.LEGENDE_DEFAUT ? m.body : "");
 
 // V0.14 : un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
 function elementSticker(m) {
@@ -505,7 +509,7 @@ function ouvrirBloc(groupe) {
 // avant : fonction à appeler d'abord quand on répond, renvoie ou supprime (ferme la galerie ou l'écran « Photos » ouvert dessous).
 function messagesPhotos() {
   return [...msgs.values()]
-    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
+    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !video.videoDe(m.media?.path || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 }
 const cheminDe = (m) => (m.media && m.media.path) || m.media_path;
@@ -567,7 +571,7 @@ export function elementMessage(premier, groupe = [premier]) {
   // L'heure et les coches sont toujours sur leur propre ligne, sous le message.
   const sticker = !bloc && stickerDe(m);
   const contenu = sticker ? [elementSticker(m), pied] : m.media
-    ? [bloc ? elementAlbum(groupe) : elementPhoto(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende" }, ...avecEmojis(legende)), pied) : pied]
+    ? [bloc ? elementAlbum(groupe) : videoDe(m) ? video.element(m, () => choisis.size > 0 || Date.now() - derniereOuverture < 700) : elementPhoto(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende" }, ...avecEmojis(legende)), pied) : pied]
     : [el("p", {}, ...avecEmojis(m.body)), pied];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id, "data-ids": groupe.map((x) => x.id).join(" ") },
     el("div", { class: sticker ? `bulle sticker${m.reply_to ? "" : " libre"}` : `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
@@ -1040,7 +1044,7 @@ function majApercuReponse() {
   ui.apercuTitre.textContent = `Répondre à ${auteurDe(m.sender_id)}`;
   const a = apercuDe(m);
   ui.apercuTexte.replaceChildren(a.sticker ? miniature(m, "citation-sticker") : ligneApercu(a, 100));
-  ui.apercuMini.replaceChildren(...(m.media && !a.sticker ? [miniature(m)] : []));
+  ui.apercuMini.replaceChildren(...(m.media && !a.sticker && !videoDe(m) ? [miniature(m)] : []));
 }
 
 // Retrouver le message d'origine (dans l'écran, sur l'appareil, ou sur le serveur) puis le mettre en évidence.
@@ -1498,6 +1502,17 @@ async function envoyerPhotos(fichiers) {
   for (const id of ids) await transmettre(id);
 }
 
+async function envoyerVideo(fichier) {
+  if (!state.me) return;
+  const v = await video.preparer(fichier);
+  if (!v) return;
+  const m = msgs.get(await preparerPhoto(v, true, null, `_v${v.secondes}`, v.ext));
+  m.body = "Vidéo";
+  rendre({ versBas: true });
+  notifier();
+  await transmettre(m.id);
+}
+
 async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker = "", ext = "jpg") {
   const id = crypto.randomUUID();
   const chemin = `${state.me.id}/${id}${album ? `_a${album}` : ""}${sticker}.${ext}`;   // « _a… » : identifiant du bloc (aucune colonne ajoutée)   // dossier = mon identifiant : seul moi peux y déposer (politique du serveur)
@@ -1570,7 +1585,7 @@ async function transmettre(id) {
   const actuel = msgs.get(id);
   if (!actuel) return;
   // V0.13 : si le serveur refuse le nom de fichier d'un bloc, la photo repart seule sous le nom habituel.
-  if (error && !reseau && error.code !== "23505" && actuel.fichier && (albumDe(actuel) || stickerDe(actuel)) && stickerDe(actuel) !== "gif") {
+  if (error && !reseau && error.code !== "23505" && actuel.fichier && (albumDe(actuel) || stickerDe(actuel)) && stickerDe(actuel) !== "gif" && !videoDe(actuel)) {
     const ancien = actuel.media.path;
     actuel.media = { ...actuel.media, path: `${state.me.id}/${id}.jpg`, envoye: false };
     photos.retenir(actuel.media.path, actuel.fichier);

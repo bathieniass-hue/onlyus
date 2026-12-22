@@ -61,7 +61,7 @@ const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/>
 const ICONE_PHOTO = svg("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5-8 8");
 const ICONE_FICHIER = svg("M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h6");
 
-export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], galerie = null } = {}) {
+export function creerPieces(champ, { surPhotos = () => {}, surVideo = () => {}, recentes = () => [], galerie = null } = {}) {
   const bouton = el("button", { type: "button", class: "btn-emoji", "aria-label": "Joindre un fichier", "aria-expanded": "false" });
   bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.500 12.3 19a5 5 0 0 1-7-7l8.200-8a3.300 3.300 0 0 1 4.700 4.700L10 16.600a1.700 1.700 0 0 1-2.400-2.400L15 7"/></svg>';
   const envoi = el("div", { class: "piece-envoi", hidden: true });
@@ -174,6 +174,15 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     pastille.innerHTML = ICONE_PHOTO;
     grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Photo", onclick: () => { fermer(); choisirPhotos(); } },
       pastille, el("span", { class: "pj-nom", text: "Photo" })));
+  }
+  {   // V0.19.23 : vidéo, envoyée dans la discussion
+    const entree = el("input", { type: "file", accept: "video/mp4,video/quicktime", hidden: true });
+    entree.addEventListener("change", () => { const f = entree.files[0]; entree.value = ""; if (f) surVideo(f); });
+    const pastille = el("span", { class: "pj-icone" });
+    pastille.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12v12H3zM15 10l6-3v10l-6-3"/></svg>';
+    panneau.append(entree);
+    grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Vidéo", onclick: () => { fermer(); entree.click(); } },
+      pastille, el("span", { class: "pj-nom", text: "Vidéo" })));
   }
   option(ICONE_FICHIER, "Fichier", ".pdf,.docx,.xlsx,.pptx,.txt");
 

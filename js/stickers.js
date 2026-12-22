@@ -267,6 +267,7 @@ export function creerPanneau({ envoyer }) {
       }
       if (long) return;
       envoyer({ blob: s.blob, forme: s.forme, contour: s.contour });
+      element.dispatchEvent(new CustomEvent("sticker-envoye"));   // le panneau se referme en glissant
       try { await marquerEnvoye(s.id); } catch { /* récents indisponibles : l'envoi reste valable */ }
     });
     return b;

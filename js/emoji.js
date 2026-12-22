@@ -107,6 +107,50 @@ export function creerSelecteur(champ, { autocollants } = {}) {
 
   const panneau = el("div", { class: "emoji-clavier", hidden: true }, el("div", { class: "emoji-poignee", "aria-hidden": "true" }), entete, defile, onglets);
   const sections = new Map(), tabs = new Map();
+  // V0.19.15 : le petit trait (et l'en-tête) se glissent : vers le haut = panneau agrandi, vers le bas = taille normale puis fermeture.
+  const poignee = panneau.querySelector(".emoji-poignee");
+  let glisse = null, minuteurGlisse = 0;
+  const hauteurNormale = () => lireHauteur() + (parseFloat(getComputedStyle(panneau).paddingBottom) || 0);
+  const hauteurGrande = () => Math.max(hauteurNormale(), Math.round(panneau.parentElement.clientHeight * 0.75));
+  function fermerEnGlissant() {
+    if (!ouvert) return;
+    panneau.style.height = panneau.offsetHeight + "px";
+    panneau.offsetHeight;   // fixe le point de départ de l'animation
+    panneau.classList.add("ferme-glisse");
+    panneau.style.height = "0px";
+    clearTimeout(minuteurGlisse);
+    minuteurGlisse = setTimeout(() => fermer(), 260);
+  }
+  function remettreTaille() {
+    clearTimeout(minuteurGlisse);
+    glisse = null;
+    panneau.classList.remove("ferme-glisse", "en-glisse");
+    panneau.style.height = "";
+  }
+  panneau.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest(".emoji-poignee, .emoji-entete") || e.target.closest("button")) return;
+    glisse = { y: e.clientY, h: panneau.offsetHeight };
+    panneau.setPointerCapture(e.pointerId);
+  });
+  panneau.addEventListener("pointermove", (e) => {
+    if (!glisse) return;
+    panneau.classList.add("en-glisse");
+    panneau.style.height = Math.max(0, Math.min(hauteurGrande(), glisse.h + glisse.y - e.clientY)) + "px";
+  });
+  const lacher = (e) => {
+    if (!glisse) return;
+    const { y, h } = glisse, dy = y - e.clientY;   // positif = vers le haut
+    glisse = null;
+    panneau.classList.remove("en-glisse");
+    if (Math.abs(dy) < 40) { panneau.style.height = h > hauteurNormale() + 20 ? hauteurGrande() + "px" : ""; return; }
+    if (dy > 0) panneau.style.height = hauteurGrande() + "px";
+    else if (h > hauteurNormale() + 20 && panneau.offsetHeight > hauteurNormale() * 0.6) panneau.style.height = hauteurNormale() + "px";
+    else fermerEnGlissant();
+  };
+  panneau.addEventListener("pointerup", lacher);
+  panneau.addEventListener("pointercancel", lacher);
+  autocollants?.element.addEventListener("sticker-envoye", fermerEnGlissant);
+
   // « Gérer » : sélection de plusieurs stickers (supprimer, favoris, pack). On en sort en quittant l'onglet ou en fermant le panneau.
   function quitterGestion() {
     if (!autocollants) return;
@@ -229,6 +273,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   function ouvrir() {
     construire();
     majRecents();
+    remettreTaille();
     ouvert = true;
     majBouton();
     // V0.16.1 : fermeture COMPLÈTE de la saisie : le clavier se masque et le curseur disparaît (plus de champ actif).
@@ -256,6 +301,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     majBouton();
     const retirer = () => {
       quitterGestion();
+      remettreTaille();
       panneau.classList.remove("reserve");
       panneau.hidden = true;
       document.body.classList.remove("emojis-ouverts");
@@ -264,6 +310,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
       // Le panneau se vide aussitôt (jamais affiché avec le clavier) mais GARDE sa place jusqu'à l'arrivée du clavier :
       // la barre de saisie reste où elle est, puis tout se libère dans la même image.
       figerSaisie();
+      remettreTaille();
       panneau.classList.add("reserve");
       if (clavier) { champ.blur(); champ.focus(); }   // l'appui sur le bouton est un geste : le clavier s'ouvre
       apresOuvertureClavier(() => { if (!ouvert) retirer(); libererSaisie(); });

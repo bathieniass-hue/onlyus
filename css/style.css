@@ -876,3 +876,14 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 /* fond : boutons en haut à droite, curseur seul en bas */
 .fond-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .fond-scene .fond-noir { position: absolute; left: 24px; right: 24px; bottom: calc(18px + env(safe-area-inset-bottom)); }
+
+/* V0.19.17 : stickers transparents, proportions gardées, trait fin */
+.stk-contour { outline-width: 2px; outline-offset: -2px; }
+.stk-tuile.stk-contour { outline: 0; }
+.stk-tuile img { width: auto; height: auto; max-width: 100%; max-height: 100%; margin: auto; }
+.stk-tuile.stk-contour img { outline: 1.5px solid #fff; outline-offset: -1.5px; }
+.stk-apercu { width: auto; height: auto; max-width: 150px; max-height: 150px; }
+.stk-choix[aria-pressed="true"] { background: var(--c100); }
+.stk-choix[aria-pressed="true"]::after { content: "✓"; margin-left: auto; color: var(--c700); font-weight: 700; }
+.stk-choix:disabled { opacity: .6; }
+.stk-valider { margin: 8px 24px calc(12px + env(safe-area-inset-bottom)); flex: none; }

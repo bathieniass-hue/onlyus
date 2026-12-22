@@ -909,3 +909,9 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .fonds-plus { align-items: center; background: #eef4f9; color: #24506e; }
 .fonds-plus svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .fonds-plus b { font-size: 2rem; line-height: 1; }
+
+/* V0.19.21 : « Ajouter au pack » en petite fenêtre ; Annuler / Enregistrer en simples mots */
+.stk-fiche .stk-page { height: auto; max-height: 75%; border-radius: 20px 20px 0 0; padding-top: 0; }
+.stk-mot { border: 0; background: none; padding: 10px 6px; font: 600 .95rem system-ui, sans-serif; color: var(--c700, #0369a1); }
+.stk-mot.discret-mot { color: inherit; opacity: .6; font-weight: 500; }
+.stk-saisie-boutons { gap: 18px; }

@@ -24,7 +24,10 @@ export async function retirerFond() { await local.ecrireMeta(CLE, null); await l
 const champ = typeof document === "undefined" ? null : el("input", { type: "file", accept: "image/*", hidden: true });
 const HISTORIQUE = "fonds", CHOIX = "fond-choix", MAX_FONDS = 10;
 const COULEURS = ["#0b141a", "#111b3d", "#14432f", "#5b1a2e", "#3b1d5e", "#0e5a6b", "#1d4ed8", "#7c2d12"];
-const DRAGEES = ["#ffd6e0", "#ffe5c2", "#fff3b8", "#d8f5d0", "#cdeffd", "#d9dcff", "#efd9ff", "#f4ece1"];
+const PASTELS = ["#ffd6e0", "#ffe5c2", "#fff3b8", "#d8f5d0", "#cdeffd", "#d9dcff", "#efd9ff", "#f4ece1"];
+// Dégradés : deux couleurs, puis une seule couleur qui s'éclaircit.
+const DEGRADES = [["#ff7e5f", "#feb47b"], ["#6a11cb", "#2575fc"], ["#ec4899", "#8b5cf6"], ["#0f766e", "#84cc16"], ["#0f2027", "#2c5364"],
+  ["#1d4ed8", "#dbeafe"], ["#be123c", "#ffe4e6"], ["#15803d", "#dcfce7"], ["#6d28d9", "#ede9fe"]];
 const enJpeg = (c) => new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
 
 /** Ouvre la galerie puis l'écran de cadrage. apres() est appelé quand le fond a été enregistré. */
@@ -43,6 +46,7 @@ export function choisirFond(apres) {
 /** Garde le fond (actif + liste des récents avec son cadrage, pour pouvoir le réajuster). */
 async function enregistrer(blob, fiche) {
   if (!blob || (await local.ecrireMeta(CLE, blob)) === null) return false;
+  if (fiche.teinte) { await local.ecrireMeta(CHOIX, fiche.id); poser(blob); return true; }   // les couleurs ne vont pas dans les récents
   const liste = (await local.lireMeta(HISTORIQUE)) || [];
   const rang = liste.findIndex((f) => f.id === fiche.id);
   if (rang >= 0) liste[rang] = fiche; else liste.push(fiche);
@@ -52,14 +56,13 @@ async function enregistrer(blob, fiche) {
   return true;
 }
 
-async function choisirCouleur(couleur) {
-  if (!couleur) { await retirerFond(); await local.ecrireMeta(CHOIX, null); return true; }
-  const c = el("canvas", { width: 8, height: 8 }), g = c.getContext("2d");
-  g.fillStyle = couleur; g.fillRect(0, 0, 8, 8);
-  const blob = await enJpeg(c);
-  if (!blob || (await local.ecrireMeta(CLE, blob)) === null) return false;
-  await local.ecrireMeta(CHOIX, couleur); poser(blob);
-  return true;
+// Une couleur ou un dégradé devient une image, réglée dans le même écran qu'une photo avant d'être validée.
+function choisirTeinte([haut, bas = haut], cle, apres) {
+  const c = el("canvas", { width: 1080, height: 2340 }), g = c.getContext("2d");
+  const d = g.createLinearGradient(0, 0, c.width * 0.35, c.height);
+  d.addColorStop(0, haut); d.addColorStop(1, bas);
+  g.fillStyle = d; g.fillRect(0, 0, c.width, c.height);
+  editer(c, apres, { id: cle, teinte: true });
 }
 
 /** Écran « Fond » : récents + galerie, couleurs, dragées. */
@@ -93,11 +96,14 @@ export async function ouvrirFonds(apres) {
     });
     const plus = el("button", { type: "button", class: "fonds-ecran fonds-plus", "aria-label": "Choisir une photo dans la galerie", onclick: () => choisirFond(rafraichir) });
     plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg><b>+</b>';
-    const couleur = (c) => vignette(c ? `Couleur ${c}` : "Par défaut", c ? choix === c : !actif, async () => {
-      if (await choisirCouleur(c)) rafraichir(); else toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur");
-    }, c || "#fff");
+    const teinte = (t) => {
+      const cle = t.join(">");
+      return vignette(t.length > 1 ? `Dégradé ${cle}` : `Couleur ${cle}`, choix === cle, () => choisirTeinte(t, cle, rafraichir),
+        t.length > 1 ? `linear-gradient(170deg, ${t[0]}, ${t[1]})` : t[0]);
+    };
+    const parDefaut = vignette("Par défaut", !actif, async () => { await retirerFond(); rafraichir(); }, "#fff");
     const defilements = [...corps.querySelectorAll(".fonds-rangee")].map((r) => r.scrollLeft);
-    corps.replaceChildren(rangee("Récents", ...recents, plus), rangee("Couleurs", couleur(null), ...COULEURS.map(couleur)), rangee("Dragées", ...DRAGEES.map(couleur)));
+    corps.replaceChildren(rangee("Récents", ...recents, plus), rangee("Couleurs", parDefaut, ...[...COULEURS, ...PASTELS].map((c) => teinte([c]))), rangee("Dégradés", ...DEGRADES.map(teinte)));
     corps.querySelectorAll(".fonds-rangee").forEach((r, i) => { r.scrollLeft = defilements[i] || 0; });
   }
   const rafraichir = () => afficher();
@@ -172,7 +178,7 @@ function editer(image, apres, fiche) {
   const valider = el("button", { type: "button", class: "btn btn-principal", text: "✓ Valider", onclick: () => {
     valider.disabled = true;
     toile.toBlob(async (blob) => {
-      const garde = blob && await enregistrer(blob, { id: fiche.id || String(Date.now()), source: fiche.source, apercu: blob, quarts, zoom, x, y, noir });
+      const garde = blob && await enregistrer(blob, { id: fiche.id || String(Date.now()), teinte: fiche.teinte, source: fiche.source, apercu: blob, quarts, zoom, x, y, noir });
       if (!garde) {
         valider.disabled = false;
         return toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur");

@@ -186,12 +186,13 @@ export function ouvrirApercu(fichiers) {
     const btnModifier = el("button", { type: "button", class: "ap-bouton", "aria-label": "Recadrer, tourner" }, icone("modifier", 24));
     const btnRotation = el("button", { type: "button", class: "ap-bouton", "aria-label": "Tourner la vidéo", hidden: true }, icone("tourner", 24));
     const film = el("video", { class: "ap-image ap-video", playsinline: true, preload: "auto", hidden: true });
-    const zoneCoupe = el("div");
+    const zoneCoupe = el("div", { class: "ap-coupe" });
+    const jouer = el("span", { class: "video-jouer", text: "▶", hidden: true });
     const btnTexte = el("button", { type: "button", class: "ap-bouton", "aria-label": "Ajouter un texte" }, icone("texte", 24));
     const titre = el("strong", { class: "ap-titre", text: "" });
     const emojis = creerSelecteur(legende);   // V0.19 : même sélecteur d'emojis que la discussion (sans stickers)
-    const scene = el("div", { class: "ap-scene" }, image, film, chargement);
-    const pied = el("div", { class: "ap-pied" }, zoneCoupe, bande, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, legende), btnEnvoyer));
+    const scene = el("div", { class: "ap-scene" }, image, film, jouer, zoneCoupe, chargement);
+    const pied = el("div", { class: "ap-pied" }, bande, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, legende), btnEnvoyer));
     const racine = el("div", { class: "apercu-photo", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu avant l'envoi" },
       el("div", { class: "ap-barre" }, btnFermer, titre, btnTexte, btnModifier, btnRotation, btnRetirer), scene, pied, emojis.panneau);
 
@@ -221,8 +222,7 @@ export function ouvrirApercu(fichiers) {
         const res = [];
         for (const p of liste) {
           if (!p.video) { res.push({ blob: p.blob, w: p.w, h: p.h, legende: p.legende.trim() }); continue; }
-          const intacte = !p.rot && p.debut === 0 && p.fin >= p.info.duree && p.blob.size <= coupe.MAX_VIDEO;
-          const blob = intacte ? p.blob : await coupe.couper(p.info, p.debut, p.fin, p.rot, p.mov);
+          const blob = await coupe.exporter(p);
           if (blob.size > coupe.MAX_VIDEO) throw new Error("Extrait encore trop lourd : raccourcissez-le.");
           const q = p.rot % 180 !== 0;
           res.push({ blob, w: q ? p.h : p.w, h: q ? p.w : p.h, legende: p.legende.trim(), ext: p.mov ? "mov" : "mp4", secondes: Math.round(p.fin - p.debut) });
@@ -241,9 +241,10 @@ export function ouvrirApercu(fichiers) {
       btnModifier.hidden = btnTexte.hidden = Boolean(p.video); btnRotation.hidden = !p.video;
       zoneCoupe.replaceChildren();
       if (p.video) {
-        film.src = p.url; film.currentTime = p.debut; tourner();
-        zoneCoupe.append(coupe.barre(p, (t) => { film.pause(); film.currentTime = t; }));
+        film.src = p.url; film.currentTime = p.debut; film.muted = Boolean(p.muet); tourner();
+        zoneCoupe.append(coupe.barre(p, (t) => { film.pause(); film.currentTime = t; }, () => { film.muted = Boolean(p.muet); }));
       } else image.src = p.url;
+      jouer.hidden = !p.video;
       legende.setAttribute("aria-label", p.video ? "Légende de la vidéo" : "Légende de la photo");
       legende.value = p.legende;
       titre.textContent = liste.length > 1 ? `${courant + 1} / ${liste.length}` : "";
@@ -280,6 +281,8 @@ export function ouvrirApercu(fichiers) {
       film.play().catch(() => {});
     });
     film.addEventListener("timeupdate", () => { const p = liste[courant]; if (p?.video && !film.paused && film.currentTime >= p.fin) film.currentTime = p.debut; });
+    film.addEventListener("play", () => { jouer.hidden = true; });
+    film.addEventListener("pause", () => { jouer.hidden = !liste[courant]?.video; });
     btnTexte.addEventListener("click", () => modifier("texte"));
     // Défilement entre les photos choisies (comme la visionneuse) : la voisine suit le doigt. Vers la gauche = suivante.
     const voisine = el("img", { class: "ap-image ap-voisine", alt: "", draggable: "false", hidden: true });

@@ -828,3 +828,18 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .msgs .bulle:not(.photo):not(.sticker) > small { float: right; clear: none; margin: 10px -4px -3px 10px; }
 /* stickers : bloc de l'heure rapproché */
 .msg .bulle.sticker.libre > small { position: relative; margin-top: -4px; }
+
+/* V0.19.11 : discussion réduite identique à l'ouverte (même photo, même cadrage, pas de bande blanche) */
+.chat { isolation: isolate; }
+.chat.compact { background: transparent; }
+.chat.compact::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 100vw; max-width: 720px; height: var(--h-fond, 100lvh); z-index: -1; pointer-events: none;
+  background: #fff var(--fond-chat, none) center top / cover no-repeat; }
+.chat.compact .chat-fil { background-image: none; }
+/* défilement : la photo et la liste sont dessinées sur des calques séparés */
+.chat:not(.compact)::before { transform: translateZ(0); }
+.chat-fil { will-change: scroll-position; }
+/* saisie : même police et même taille que les messages */
+.champ-saisie textarea { font-size: calc(1.08rem * var(--msg-echelle, 1)); font-family: var(--msg-police, inherit); }
+/* stickers et GIF plus grands */
+.sticker-img { width: 180px; height: 180px; }
+.sticker-img.stk-gif { width: 220px; height: auto; }

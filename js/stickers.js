@@ -110,8 +110,8 @@ async function feuillePacks(ranger, deja = null, { favoris = false } = {}) {
   const basculerSaisie = (ouverte) => { saisie.hidden = !ouverte; nouveau.hidden = ouverte; nom.value = ""; majValider(); if (ouverte) nom.focus(); };
   const nouveau = action("creer", "Nouveau pack", () => basculerSaisie(true));
   const saisie = el("div", { class: "stk-saisie-pack", hidden: true }, nom, el("div", { class: "stk-saisie-boutons" },
-    el("button", { type: "button", class: "btn btn-secondaire", text: "Annuler", onclick: () => basculerSaisie(false) }),
-    el("button", { type: "button", class: "btn btn-principal", text: "Enregistrer", onclick: enregistrer })));
+    el("button", { type: "button", class: "stk-mot discret-mot", text: "Annuler", onclick: () => basculerSaisie(false) }),
+    el("button", { type: "button", class: "stk-mot", text: "Enregistrer", onclick: enregistrer })));
   nom.addEventListener("keydown", (e) => { if (e.key === "Enter") enregistrer(); });
   const page = el("div", { class: "stk-feuille stk-page" },
     el("div", { class: "stk-page-tete" }, el("button", { type: "button", class: "stk-page-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }), el("strong", { text: "Ajouter au pack" })),
@@ -275,7 +275,7 @@ export function creerPanneau({ envoyer }) {
       }
       if (long) return;
       envoyer({ blob: s.blob, forme: s.forme, contour: s.contour });
-      try { await marquerEnvoye(s.id); rafraichir(); } catch { /* récents indisponibles : l'envoi reste valable */ }
+      try { await marquerEnvoye(s.id); replacer(); } catch { /* récents indisponibles : l'envoi reste valable */ }
     });
     return b;
   }
@@ -288,12 +288,17 @@ export function creerPanneau({ envoyer }) {
     for (const [cle, { r, premier }] of places()) {
       const t = [...defile.querySelectorAll(".stk-tuile[data-id]")].find((x) => cleDe(x) === cle), v = avant.get(cle);
       if (!v || (premier && !v.premier && cle.startsWith("recents|"))) {
-        t.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 220, delay: 280, easing: "ease-out", fill: "backwards" });
+        t.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 140, delay: 130, easing: "ease-out", fill: "backwards" });
       } else if (v.r.left !== r.left || v.r.top !== r.top) {
-        t.animate([{ transform: `translate(${v.r.left - r.left}px, ${v.r.top - r.top}px)` }, { transform: "none" }], { duration: 300, easing: "cubic-bezier(.2, .8, .3, 1)" });
+        t.animate([{ transform: `translate(${v.r.left - r.left}px, ${v.r.top - r.top}px)` }, { transform: "none" }], { duration: 160, easing: "cubic-bezier(.2, .8, .3, 1)" });
       }
     }
   }
+  // Envois rapides : on ne reconstruit pas la grille sous le doigt (sinon le toucher suivant serait perdu).
+  let doigt = false, attente = 0;
+  const replacer = () => { clearTimeout(attente); attente = setTimeout(() => (doigt ? replacer() : rafraichir()), 350); };
+  defile.addEventListener("pointerdown", () => { doigt = true; });
+  for (const n of ["pointerup", "pointercancel"]) defile.addEventListener(n, () => { doigt = false; });
   async function afficher() {
     const mien = ++rang;
     let liste = [];
@@ -325,6 +330,7 @@ export function creerPanneau({ envoyer }) {
     }
     await Promise.all([...sections.values()].flatMap((s) => [...s.querySelectorAll("img")]).map((i) => i.decode().catch(() => {})));   // pas de clignotement
     if (mien !== rang) return;
+    if (doigt && defile.querySelector(".stk-tuile")) return replacer();
     const avant = places();
     defile.replaceChildren(...sections.values());
     onglets.replaceChildren(...tabs.values());

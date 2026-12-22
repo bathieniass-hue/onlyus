@@ -36,7 +36,7 @@ export function ouvrirSelecteur({ recentes = () => [], galerie = null } = {}) {
 
     // ---------- Entrées du système ----------
     const entree = (capture) => {
-      const i = el("input", { type: "file", accept: "image/*", capture, multiple: !capture, hidden: true });
+      const i = el("input", { type: "file", accept: capture ? "image/*" : "image/*,video/mp4,video/quicktime", capture, multiple: !capture, hidden: true });
       i.addEventListener("change", () => { const fs = [...i.files]; i.value = ""; ajouter(fs.map((f) => ({ fichier: f }))); });
       return i;
     };
@@ -124,8 +124,8 @@ export function ouvrirSelecteur({ recentes = () => [], galerie = null } = {}) {
       btnEnvoyer.textContent = n ? `Suivant (${n})` : "Suivant";
       plateau.hidden = !n;
       plateau.replaceChildren(...choix.map((c) => {
-        const b = el("button", { type: "button", class: "sp-mini", "aria-label": "Retirer cette photo", onclick: () => retirer(c.cle) },
-          el("img", { alt: "", src: c.url }), el("span", { class: "sp-x" }, icone("fermer", 14)));
+        const b = el("button", { type: "button", class: "sp-mini", "aria-label": "Retirer", onclick: () => retirer(c.cle) },
+          c.fichier.type.startsWith("video/") ? el("video", { src: `${c.url}#t=0.1`, muted: true, playsinline: true, preload: "metadata" }) : el("img", { alt: "", src: c.url }), el("span", { class: "sp-x" }, icone("fermer", 14)));
         return b;
       }));
     }
@@ -138,7 +138,7 @@ export function ouvrirSelecteur({ recentes = () => [], galerie = null } = {}) {
     }
     function ajouter(liste) {
       for (const { fichier, chemin } of liste) {
-        if (choix.length >= photos.MAX_PHOTOS) { toast(`${photos.MAX_PHOTOS} photos maximum à la fois.`, "info"); break; }
+        if (choix.length >= photos.MAX_PHOTOS) { toast(`${photos.MAX_PHOTOS} photos ou vidéos maximum à la fois.`, "info"); break; }
         choix.push({ cle: crypto.randomUUID(), fichier, chemin, url: URL.createObjectURL(fichier) });
       }
       maj();

@@ -10,6 +10,7 @@ import { el, toast } from "./ui.js";
 import { couche } from "./navigation.js";
 import * as local from "./local-db.js";
 import { creerSelecteur } from "./emoji.js";
+import * as coupe from "./coupe.js";
 import { editerPhoto } from "./editeur-photo.js";
 
 export const BUCKET = "chat-photos";
@@ -24,6 +25,7 @@ const TRACES = {
   fermer: "M6 6l12 12M18 6 6 18",
   modifier: "M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14",
   retour: "M15 5l-7 7 7 7",
+  tourner: "M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4",
   envoyer: "M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z",
   supprimer: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
   partager: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
@@ -67,6 +69,24 @@ export async function preparer(fichier) {
   } catch {
     throw new Error("Photo illisible ou format non pris en charge.");
   } finally { URL.revokeObjectURL(source); }
+}
+
+export const estVideo = (x) => /^video\/|\.(mp4|mov)$/i.test(x || "");
+export const enFichier = (blob, nom = `onlyus-${Date.now()}`) => {
+  const ext = blob.type === "video/quicktime" ? "mov" : estVideo(blob.type) ? "mp4" : "jpg";
+  return new File([blob], `${nom}.${ext}`, { type: blob.type || "image/jpeg" });
+};
+
+async function preparerVideo(fichier) {
+  const mov = fichier.type === "video/quicktime" || /\.mov$/i.test(fichier.name);
+  const blob = new Blob([fichier], { type: mov ? "video/quicktime" : "video/mp4" });
+  const url = URL.createObjectURL(blob);
+  try {
+    const m = await new Promise((ok, non) => { const v = document.createElement("video"); v.preload = "metadata"; v.onloadedmetadata = () => ok({ w: v.videoWidth || 720, h: v.videoHeight || 1280 }); v.onerror = non; v.src = url; });
+    const info = await coupe.analyser(blob);
+    const film = await coupe.images(blob, 8);
+    return { video: true, mov, blob, url, ...m, info, film, vue: film[0] || "", debut: 0, fin: info.finMax(0), rot: 0 };
+  } catch { URL.revokeObjectURL(url); throw new Error("Cette vidéo ne peut pas être lue sur ce téléphone."); }
 }
 
 // ---------- Photos reçues / envoyées : cache mémoire + appareil ----------
@@ -164,15 +184,24 @@ export function ouvrirApercu(fichiers) {
     const btnFermer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Annuler" }, icone("fermer", 26));
     const btnRetirer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Retirer cette photo", hidden: true }, icone("supprimer", 24));
     const btnModifier = el("button", { type: "button", class: "ap-bouton", "aria-label": "Recadrer, tourner" }, icone("modifier", 24));
+    const btnRotation = el("button", { type: "button", class: "ap-bouton", "aria-label": "Tourner la vidéo", hidden: true }, icone("tourner", 24));
+    const film = el("video", { class: "ap-image ap-video", playsinline: true, preload: "auto", hidden: true });
+    const zoneCoupe = el("div");
     const btnTexte = el("button", { type: "button", class: "ap-bouton", "aria-label": "Ajouter un texte" }, icone("texte", 24));
     const titre = el("strong", { class: "ap-titre", text: "" });
     const emojis = creerSelecteur(legende);   // V0.19 : même sélecteur d'emojis que la discussion (sans stickers)
-    const scene = el("div", { class: "ap-scene" }, image, chargement);
-    const pied = el("div", { class: "ap-pied" }, bande, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, legende), btnEnvoyer));
+    const scene = el("div", { class: "ap-scene" }, image, film, chargement);
+    const pied = el("div", { class: "ap-pied" }, zoneCoupe, bande, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, legende), btnEnvoyer));
     const racine = el("div", { class: "apercu-photo", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu avant l'envoi" },
-      el("div", { class: "ap-barre" }, btnFermer, titre, btnTexte, btnModifier, btnRetirer), scene, pied, emojis.panneau);
+      el("div", { class: "ap-barre" }, btnFermer, titre, btnTexte, btnModifier, btnRotation, btnRetirer), scene, pied, emojis.panneau);
 
-    const nettoyer = () => { for (const p of liste) URL.revokeObjectURL(p.url); };
+    const tourner = () => {
+      const p = liste[courant]; if (!p?.video) return;
+      const q = p.rot % 180 !== 0;
+      film.style.width = q ? `${scene.clientHeight}px` : ""; film.style.height = q ? `${scene.clientWidth}px` : "";
+      film.style.inset = q ? "auto" : ""; film.style.transform = `rotate(${p.rot}deg)`;
+    };
+    const nettoyer = () => { film.pause(); for (const p of liste) URL.revokeObjectURL(p.url); };
     const terminer = (res) => {
       if (ferme) return;
       ferme = true;
@@ -186,8 +215,20 @@ export function ouvrirApercu(fichiers) {
     const annuler = () => terminer(null);
     const envoyer = () => {
       if (!pret || !liste.length) return;
-      legende.blur();
-      terminer(liste.map((p) => ({ blob: p.blob, w: p.w, h: p.h, legende: p.legende.trim() })));
+      legende.blur(); film.pause();
+      pret = false; btnEnvoyer.disabled = true; chargement.hidden = false;
+      (async () => {
+        const res = [];
+        for (const p of liste) {
+          if (!p.video) { res.push({ blob: p.blob, w: p.w, h: p.h, legende: p.legende.trim() }); continue; }
+          const intacte = !p.rot && p.debut === 0 && p.fin >= p.info.duree && p.blob.size <= coupe.MAX_VIDEO;
+          const blob = intacte ? p.blob : await coupe.couper(p.info, p.debut, p.fin, p.rot, p.mov);
+          if (blob.size > coupe.MAX_VIDEO) throw new Error("Extrait encore trop lourd : raccourcissez-le.");
+          const q = p.rot % 180 !== 0;
+          res.push({ blob, w: q ? p.h : p.w, h: q ? p.w : p.h, legende: p.legende.trim(), ext: p.mov ? "mov" : "mp4", secondes: Math.round(p.fin - p.debut) });
+        }
+        terminer(res);
+      })().catch((e) => { toast(e.message || "Découpe impossible.", "erreur"); pret = true; btnEnvoyer.disabled = false; chargement.hidden = true; });
     };
     const touche = (e) => { if (e.key === "Escape") { e.stopPropagation(); annuler(); } };
 
@@ -195,14 +236,23 @@ export function ouvrirApercu(fichiers) {
       const p = liste[courant];
       if (!p) return;
       chargement.hidden = true;
-      image.src = p.url;
+      film.pause();
+      image.hidden = Boolean(p.video); film.hidden = !p.video;
+      btnModifier.hidden = btnTexte.hidden = Boolean(p.video); btnRotation.hidden = !p.video;
+      zoneCoupe.replaceChildren();
+      if (p.video) {
+        film.src = p.url; film.currentTime = p.debut; tourner();
+        zoneCoupe.append(coupe.barre(p, (t) => { film.pause(); film.currentTime = t; }));
+      } else image.src = p.url;
+      legende.setAttribute("aria-label", p.video ? "Légende de la vidéo" : "Légende de la photo");
       legende.value = p.legende;
       titre.textContent = liste.length > 1 ? `${courant + 1} / ${liste.length}` : "";
       btnRetirer.hidden = liste.length < 2;
       bande.hidden = liste.length < 2;
       bande.replaceChildren(...liste.map((q, i) => {
         const b = el("button", { type: "button", class: `ap-mini${i === courant ? " actif" : ""}`, "aria-label": `Photo ${i + 1}`, onclick: () => { courant = i; afficher(); } });
-        const im = el("img", { alt: "", src: q.url }); b.append(im);
+        b.append(el("img", { alt: "", src: q.video ? q.vue : q.url }));
+        if (q.video) b.classList.add("est-video");
         return b;
       }));
     }
@@ -222,6 +272,14 @@ export function ouvrirApercu(fichiers) {
       afficher();
     };
     btnModifier.addEventListener("click", () => modifier("recadrer"));
+    btnRotation.addEventListener("click", () => { const p = liste[courant]; if (p?.video) { p.rot = (p.rot + 90) % 360; tourner(); } });
+    film.addEventListener("click", (e) => {
+      e.stopPropagation(); const p = liste[courant];
+      if (!film.paused) return film.pause();
+      if (film.currentTime < p.debut || film.currentTime >= p.fin - 0.1) film.currentTime = p.debut;
+      film.play().catch(() => {});
+    });
+    film.addEventListener("timeupdate", () => { const p = liste[courant]; if (p?.video && !film.paused && film.currentTime >= p.fin) film.currentTime = p.debut; });
     btnTexte.addEventListener("click", () => modifier("texte"));
     // Défilement entre les photos choisies (comme la visionneuse) : la voisine suit le doigt. Vers la gauche = suivante.
     const voisine = el("img", { class: "ap-image ap-voisine", alt: "", draggable: "false", hidden: true });
@@ -244,7 +302,7 @@ export function ouvrirApercu(fichiers) {
       if (e.cancelable) e.preventDefault();
       const cote = dx < 0 ? 1 : -1, p = liste[courant + cote];
       g.dx = dx; g.cote = cote; voisine.hidden = !p;
-      if (p) voisine.src = p.url;
+      if (p) voisine.src = p.video ? p.vue : p.url;
       placer(p ? dx : dx * 0.3, cote, false);
     }, { passive: false });
     const lacher = () => {
@@ -278,7 +336,7 @@ export function ouvrirApercu(fichiers) {
       for (const f of fichiers) {
         if (ferme) return;
         try {
-          const p = await preparer(f);
+          const p = f.type.startsWith("video/") || estVideo(f.name) ? await preparerVideo(f) : await preparer(f);
           if (ferme) { URL.revokeObjectURL(p.url); return; }
           liste.push({ ...p, legende: "" });
           afficher();
@@ -306,7 +364,7 @@ export function ouvrirAlbum(liste, auteur = "") {
   const corps = el("div", { class: "album-liste" }, ...liste.map((p) => {
     const img = el("img", { alt: "Photo", draggable: "false" });
     if (p.w && p.h) img.style.aspectRatio = `${p.w} / ${p.h}`;
-    urlPhoto(p.chemin).then((u) => { if (u) img.src = u; });
+    (p.vignette ? p.vignette() : urlPhoto(p.chemin)).then((u) => { if (u) img.src = u; });
     const b = el("button", { type: "button", "aria-label": "Ouvrir la photo" }, img);
     b.addEventListener("click", p.ouvrir);
     return b;
@@ -349,7 +407,9 @@ export async function ouvrirVisionneuse(opts) {
   const cibleGeste = (dx) => i + ((dx < 0) === gaucheSuivante ? 1 : -1);
   fermerVisionneuse();
 
-  const image = el("img", { class: "vis-image", alt: "Photo", draggable: "false" });
+  const img = el("img", { class: "vis-image", alt: "Photo", draggable: "false" });
+  const lecteur = el("video", { class: "vis-image", controls: true, playsinline: true, hidden: true });
+  const image = el("div", { class: "vis-cadre" }, img, lecteur);
   const attente = el("div", { class: "ap-chargement" });
   const auteurTxt = el("strong"), quandTxt = el("small");
   const btnRetour = el("button", { type: "button", class: "ap-bouton", "aria-label": "Fermer" }, icone("retour", 26));
@@ -394,17 +454,20 @@ export async function ouvrirVisionneuse(opts) {
     btnPlus.hidden = !it.onSupprimer; menuPlus.hidden = true;
     pied.hidden = !it.onRepondre;
     champ.value = ""; btnEnvoyer.disabled = true;
+    const vid = estVideo(it.chemin);
+    lecteur.pause(); lecteur.removeAttribute("src"); lecteur.hidden = !vid; img.hidden = vid;
+    champ.placeholder = `Répondre à cette ${vid ? "vidéo" : "photo"}…`;
     const poser = (url) => {
       if (mien !== jeton) return;
-      if (!url) { attente.hidden = false; attente.replaceChildren(el("p", { text: "Photo indisponible pour le moment." })); image.removeAttribute("src"); return; }
-      image.src = url; attente.hidden = true;
+      if (!url) { attente.hidden = false; attente.replaceChildren(el("p", { text: vid ? "Vidéo indisponible (conservée 7 jours)." : "Photo indisponible pour le moment." })); img.removeAttribute("src"); return; }
+      (vid ? lecteur : img).src = url; attente.hidden = true;
     };
     const connue = urlConnue(it.chemin);
     if (connue) poser(connue);
-    else { image.removeAttribute("src"); attente.hidden = false; attendre(); Promise.resolve(urlPhoto(it.chemin)).then(poser).catch(() => poser(null)); }
+    else { img.removeAttribute("src"); attente.hidden = false; attendre(); Promise.resolve(urlPhoto(it.chemin)).then(poser).catch(() => poser(null)); }
     // Le partage exige un geste direct : le fichier est préparé d'avance. Les photos voisines sont chargées d'avance aussi.
     fichier = null;
-    blobPhoto(it.chemin).then((b) => { if (b && mien === jeton) fichier = new File([b], `onlyus-${Date.now()}.jpg`, { type: "image/jpeg" }); }).catch(() => {});
+    blobPhoto(it.chemin).then((b) => { if (b && mien === jeton) fichier = enFichier(b); }).catch(() => {});
     for (const k of [i - 1, i + 1]) if (liste[k]) Promise.resolve(urlPhoto(liste[k].chemin)).catch(() => {});
   }
 
@@ -422,6 +485,7 @@ export async function ouvrirVisionneuse(opts) {
   const poserVoisine = (cible) => {
     if (voisineDe === cible) return;
     voisineDe = cible;
+    if (estVideo(liste[cible].chemin)) { voisine.removeAttribute("src"); return; }
     const u = urlConnue(liste[cible].chemin);
     if (u) { voisine.src = u; return; }
     voisine.removeAttribute("src");
@@ -459,7 +523,7 @@ export async function ouvrirVisionneuse(opts) {
   let g = null, aGlisse = false;
   scene.addEventListener("touchstart", (e) => {
     aGlisse = false;
-    if (e.touches.length !== 1 || enAnimation || (window.visualViewport && window.visualViewport.scale > 1.01)) { g = null; return; }   // pincement / zoom : on ne touche à rien
+    if ((e.target === lecteur && e.touches[0].clientY > lecteur.getBoundingClientRect().bottom - 70) || e.touches.length !== 1 || enAnimation || (window.visualViewport && window.visualViewport.scale > 1.01)) { g = null; return; }   // pincement / zoom : on ne touche à rien
     const t = e.touches[0];
     g = { x: t.clientX, y: t.clientY, axe: null, dx: 0, dy: 0, px: t.clientX, py: t.clientY, pt: performance.now(), vx: 0, vy: 0 };
   }, { passive: true });
@@ -506,7 +570,8 @@ export async function ouvrirVisionneuse(opts) {
   scene.addEventListener("touchend", finGeste);
   scene.addEventListener("touchcancel", () => { if (g?.axe) rebond(); g = null; });
   // Un simple toucher masque / réaffiche les commandes (un balayage ne compte pas).
-  scene.addEventListener("click", () => {
+  scene.addEventListener("click", (e) => {
+    if (e.target === lecteur) return;
     if (aGlisse) { aGlisse = false; return; }
     if (racine.classList.toggle("epure")) champ.blur();
   });

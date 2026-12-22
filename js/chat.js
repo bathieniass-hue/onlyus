@@ -17,6 +17,7 @@ import * as menu from "./message-menu.js";
 import { creerBarre, activerGlissement } from "./selection.js";
 import * as photos from "./photos.js";
 import * as video from "./video.js";
+import { images } from "./coupe.js";
 import { duo } from "./mascottes.js";
 
 const choisis = new Set();   // V0.10 : ids des messages sélectionnés (mémoire seulement)
@@ -203,7 +204,7 @@ export function init(racine) {
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
   ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
   setTimeout(() => video.nettoyer(), 8000);   // vidéos de plus de 7 jours
-  ui.pieces = creerPieces(ui.saisie, { surVideo: envoyerVideo, surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion, galerie: grillePhotos,
+  ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion, galerie: grillePhotos,
     ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant, true); else photos.ouvrirVisionneuse({ chemin }); } });   // V0.11 : photos dans la discussion
   ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
@@ -362,7 +363,7 @@ function estEpingle(id) {
 // sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
   if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker", sticker: true };
-  if (m.media && videoDe(m)) return { icone: "photo", texte: "Vidéo" };
+  if (m.media && videoDe(m)) return { icone: "photo", texte: legendeDe(m) || "Vidéo" };
   if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };
   return { icone: null, texte: m.body };
 }
@@ -391,7 +392,7 @@ function elementCitation(m) {
     "aria-label": indispo ? "Message d'origine supprimé" : `Aller au message d'origine de ${titre}` },
     el("span", { class: "citation-corps" }, titre ? el("strong", { text: titre }) : null,
       avecMedia && a.sticker ? miniature(p, "citation-sticker") : ligneApercu(a, 120)),
-    avecMedia && !a.sticker && !videoDe(p) ? miniature(p) : null);
+    avecMedia && !a.sticker ? miniature(p) : null);
   b.addEventListener("click", (e) => { e.stopPropagation(); allerAuMessage(m.reply_to); });
   return b;
 }
@@ -434,7 +435,7 @@ function elementPhoto(m) {
 }
 const stickerDe = (m) => (!m.supprime && m.media && stickers.formeDe(m.media.path)) || null;
 const videoDe = (m) => (!m.supprime && m.media && video.videoDe(m.media.path)) || null;
-const legendeDe = (m) => (m.media && !stickerDe(m) && !videoDe(m) && m.body !== photos.LEGENDE_DEFAUT ? m.body : "");
+const legendeDe = (m) => (m.media && !stickerDe(m) && m.body !== photos.LEGENDE_DEFAUT && !(videoDe(m) && m.body === "Vidéo") ? m.body : "");
 
 // V0.14 : un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
 function elementSticker(m) {
@@ -477,7 +478,7 @@ async function envoyerSticker({ blob, forme, contour }) {
 
 
 // ---------- V0.13 : blocs de photos ----------
-const albumDe = (m) => (!m.supprime && m.media && /_a([0-9a-f]{8})\.jpg$/.exec(m.media.path)?.[1]) || null;
+const albumDe = (m) => (!m.supprime && m.media && /_a([0-9a-f]{8})(?:_v\d+)?\.(?:jpg|mp4|mov)$/.exec(m.media.path)?.[1]) || null;
 const idsDe = (li) => (li.dataset.ids || li.dataset.id).split(" ");
 
 // 2 : deux moitiés ; 3 : une moitié + l'autre coupée en deux ; 4 : quatre cases ; 5 et plus : la 4e (en bas à droite) bleutée avec « +N ».
@@ -485,7 +486,7 @@ function elementAlbum(groupe) {
   const n = groupe.length;
   const grille = el("div", { class: `album album-${Math.min(n, 4)}` });
   groupe.slice(0, 4).forEach((m, i) => {
-    const c = elementPhoto(m);
+    const c = elementDe(m);
     if (n >= 5 && i === 3) {
       const plus = el("div", { class: "album-plus", role: "button", tabindex: "0", "aria-label": `Voir les ${n} photos`, text: `+${n - 3}` });
       const ouvrir = (e) => { e.stopPropagation(); ouvrirBloc(groupe); };
@@ -498,9 +499,11 @@ function elementAlbum(groupe) {
   return grille;
 }
 
+const elementDe = (m) => (videoDe(m) ? video.element(m, () => choisis.size > 0 || Date.now() - derniereOuverture < 700, () => ouvrirPhoto(m)) : elementPhoto(m));
+
 function ouvrirBloc(groupe) {
   if (Date.now() - derniereOuverture < 700) return;
-  photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, w: m.media.w, h: m.media.h, ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
+  photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, w: m.media.w, h: m.media.h, vignette: () => vignette(m.media.path), ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
 }
 
 // V0.16.9 : UNE seule visionneuse (photos.js) pour toutes les entrées : discussion, bloc « +N », galerie « Photos » du haut,
@@ -509,7 +512,7 @@ function ouvrirBloc(groupe) {
 // avant : fonction à appeler d'abord quand on répond, renvoie ou supprime (ferme la galerie ou l'écran « Photos » ouvert dessous).
 function messagesPhotos() {
   return [...msgs.values()]
-    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !video.videoDe(m.media?.path || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
+    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 }
 const cheminDe = (m) => (m.media && m.media.path) || m.media_path;
@@ -530,7 +533,7 @@ function descripteurPhoto(m, avant) {
       avant?.(); photos.fermerAlbum();
       const blob = await photos.blobPhoto(chemin);
       if (!blob) return toast("Photo indisponible pour le moment.", "info");
-      envoyerPhotos([new File([blob], "photo.jpg", { type: "image/jpeg" })]);
+      envoyerPhotos([photos.enFichier(blob)]);
     },
   };
 }
@@ -571,7 +574,7 @@ export function elementMessage(premier, groupe = [premier]) {
   // L'heure et les coches sont toujours sur leur propre ligne, sous le message.
   const sticker = !bloc && stickerDe(m);
   const contenu = sticker ? [elementSticker(m), pied] : m.media
-    ? [bloc ? elementAlbum(groupe) : videoDe(m) ? video.element(m, () => choisis.size > 0 || Date.now() - derniereOuverture < 700) : elementPhoto(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende" }, ...avecEmojis(legende)), pied) : pied]
+    ? [bloc ? elementAlbum(groupe) : elementDe(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende" }, ...avecEmojis(legende)), pied) : pied]
     : [el("p", {}, ...avecEmojis(m.body)), pied];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id, "data-ids": groupe.map((x) => x.id).join(" ") },
     el("div", { class: sticker ? `bulle sticker${m.reply_to ? "" : " libre"}` : `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
@@ -1044,7 +1047,7 @@ function majApercuReponse() {
   ui.apercuTitre.textContent = `Répondre à ${auteurDe(m.sender_id)}`;
   const a = apercuDe(m);
   ui.apercuTexte.replaceChildren(a.sticker ? miniature(m, "citation-sticker") : ligneApercu(a, 100));
-  ui.apercuMini.replaceChildren(...(m.media && !a.sticker && !videoDe(m) ? [miniature(m)] : []));
+  ui.apercuMini.replaceChildren(...(m.media && !a.sticker ? [miniature(m)] : []));
 }
 
 // Retrouver le message d'origine (dans l'écran, sur l'appareil, ou sur le serveur) puis le mettre en évidence.
@@ -1335,6 +1338,12 @@ function vignette(chemin) {
 }
 async function creerVignette(chemin) {
   try {
+    if (photos.estVideo(chemin)) {   // vidéo : jamais téléchargée juste pour sa vignette
+      const locale = await local.lirePhoto(chemin);
+      const url = locale ? (await images(locale))[0] : null;
+      if (url) vignettes.set(chemin, url);
+      return url;
+    }
     const blob = await photos.blobPhoto(chemin);
     if (!blob) return null;
     const bmp = await createImageBitmap(blob, { resizeWidth: 320, resizeQuality: "medium" });
@@ -1380,7 +1389,7 @@ function grillePhotos(corps, fermer) {
   function basculer(chemin, forcer = false) {
     if (forcer || !choisies.has(chemin)) choisies.add(chemin); else choisies.delete(chemin);
     if (choisies.has(chemin) && !fichiers.has(chemin)) {
-      photos.blobPhoto(chemin).then((b) => { if (b) fichiers.set(chemin, new File([b], `onlyus-${fichiers.size + 1}-${Date.now()}.jpg`, { type: "image/jpeg" })); }).catch(() => {});
+      photos.blobPhoto(chemin).then((b) => { if (b) fichiers.set(chemin, photos.enFichier(b, `onlyus-${fichiers.size + 1}-${Date.now()}`)); }).catch(() => {});
     }
     maj();
   }
@@ -1396,6 +1405,7 @@ function grillePhotos(corps, fermer) {
     const img = el("img", { alt: "", draggable: "false", decoding: "async" });
     const t = el("button", { type: "button", class: "vg-tuile", "aria-label": "Voir la photo" }, img, el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
     t.dataset.chemin = chemin;
+    if (photos.estVideo(chemin)) t.classList.add("est-video");
     vue.observe(t);
     let minuteur = 0, x0 = 0, y0 = 0;
     const lacher = () => { clearTimeout(minuteur); minuteur = 0; };
@@ -1434,7 +1444,7 @@ function grillePhotos(corps, fermer) {
     const chems = ordre();
     if (!chems.length) return;
     const blobs = await Promise.all(chems.map((c) => photos.blobPhoto(c)));
-    const liste = blobs.map((b, k) => b && new File([b], `photo-${k + 1}.jpg`, { type: "image/jpeg" })).filter(Boolean);
+    const liste = blobs.map((b, k) => b && photos.enFichier(b, `onlyus-${k + 1}`)).filter(Boolean);
     if (!liste.length) return toast("Photos indisponibles pour le moment.", "info");
     fermer();
     envoyerPhotos(liste);   // aperçu : légendes possibles avant l'envoi
@@ -1496,21 +1506,10 @@ async function envoyerPhotos(fichiers) {
   // V0.13 : plusieurs photos avec une seule légende (ou aucune) = un seul bloc. Deux légendes ou plus = messages séparés.
   const album = liste.length > 1 && liste.filter((p) => p.legende).length <= 1 ? crypto.randomUUID().slice(0, 8) : null;
   const ids = [];
-  for (const [i, p] of liste.entries()) ids.push(await preparerPhoto(p, i === 0, album));
+  for (const [i, p] of liste.entries()) ids.push(await preparerPhoto(p, i === 0, album, p.secondes === undefined ? "" : `_v${p.secondes}`, p.ext));
   rendre({ versBas: true });
   notifier();
   for (const id of ids) await transmettre(id);
-}
-
-async function envoyerVideo(fichier) {
-  if (!state.me) return;
-  const v = await video.preparer(fichier);
-  if (!v) return;
-  const m = msgs.get(await preparerPhoto(v, true, null, `_v${v.secondes}`, v.ext));
-  m.body = "Vidéo";
-  rendre({ versBas: true });
-  notifier();
-  await transmettre(m.id);
 }
 
 async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker = "", ext = "jpg") {
@@ -1520,7 +1519,7 @@ async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker =
   const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
   if (premiere) reponseA = null;
   photos.retenir(chemin, blob);
-  msgs.set(id, { id, sender_id: state.me.id, body: legende || photos.LEGENDE_DEFAUT, created_at: new Date().toISOString(), statut: "envoi",
+  msgs.set(id, { id, sender_id: state.me.id, body: legende || (sticker.startsWith("_v") ? "Vidéo" : photos.LEGENDE_DEFAUT), created_at: new Date().toISOString(), statut: "envoi",
     reply_to, media: { path: chemin, w, h }, fichier: blob });   // fichier : gardé en mémoire tant que l'envoi n'est pas confirmé
   return id;
 }

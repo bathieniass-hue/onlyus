@@ -895,3 +895,17 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .stk-page-fermer { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.2rem; }
 .stk-saisie-pack[hidden], .stk-page .stk-action[hidden] { display: none; }
 .stk-saisie-boutons { display: flex; justify-content: flex-end; gap: 10px; padding: 4px 24px 10px; }
+
+/* V0.19.20 : écran « Fond » */
+.fonds-ecran-page { position: fixed; inset: 0; z-index: 110; display: flex; flex-direction: column; background: #fff; color: #10212b; }
+.fonds-ecran-page .fond-tete > span { width: 40px; }
+.fonds-corps { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: env(safe-area-inset-bottom); }
+.fonds-corps h3 { margin: 14px 16px 8px; font-size: .95rem; }
+.fonds-rangee { display: flex; gap: 10px; overflow-x: auto; padding: 3px 16px 8px; scrollbar-width: none; }
+.fonds-ecran { flex: none; width: 92px; height: 172px; padding: 14px 8px; display: flex; flex-direction: column; justify-content: center; gap: 8px; border: 1px solid #d5e0ea; border-radius: 14px; }
+.fonds-ecran[aria-pressed="true"] { outline: 3px solid var(--c500, #0ea5e9); outline-offset: 0; }
+.bulle-vide { width: 70%; height: 14px; border-radius: 8px; background: rgba(255,255,255,.95); box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.moi-vide { align-self: flex-end; background: var(--c200, #bae6fd); }
+.fonds-plus { align-items: center; background: #eef4f9; color: #24506e; }
+.fonds-plus svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fonds-plus b { font-size: 2rem; line-height: 1; }

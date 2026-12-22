@@ -222,7 +222,9 @@ export function ouvrirApercu(fichiers) {
         const res = [];
         for (const p of liste) {
           if (!p.video) { res.push({ blob: p.blob, w: p.w, h: p.h, legende: p.legende.trim() }); continue; }
-          const blob = await coupe.exporter(p);
+          const etat = chargement.querySelector("p");
+          etat.textContent = "Préparation…";
+          const blob = await coupe.exporter(p, (x) => { etat.textContent = `Compression ${Math.round(x * 100)} %…`; });
           if (blob.size > coupe.MAX_VIDEO) throw new Error("Extrait encore trop lourd : raccourcissez-le.");
           const q = p.rot % 180 !== 0;
           res.push({ blob, w: q ? p.h : p.w, h: q ? p.w : p.h, legende: p.legende.trim(), ext: p.mov ? "mov" : "mp4", secondes: Math.round(p.fin - p.debut) });

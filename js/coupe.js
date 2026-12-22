@@ -39,28 +39,38 @@ export async function analyser(blob) {
 }
 
 /** Fichier à envoyer : réencodé si cela l'allège, sinon (ou si le téléphone ne sait pas) découpé sans perte. */
-export async function exporter(p) {
+export async function exporter(p, suivi) {
   const { info, debut, fin, rot, mov, muet } = p;
   const brut = info.brut(debut, fin);
-  if (COMPRESSE && brut > BUDGET) {   // seulement si l'extrait dépasse la limite
+  let raison = COMPRESSE ? "" : "ce téléphone ne sait pas compresser";
+  if (COMPRESSE && brut > BUDGET) {
     try {
-      const cible = new MB.BufferTarget();
-      const format = { fastStart: "in-memory" };
-      const sortie = new MB.Output({ format: mov ? new MB.MovOutputFormat(format) : new MB.Mp4OutputFormat(format), target: cible });
-      const large = (p.w >= p.h) !== (rot % 180 !== 0);   // côté long après rotation
-      const taille = Math.max(p.w, p.h) > COTE ? { [large ? "width" : "height"]: COTE } : {};
-      const conv = await MB.Conversion.init({ input: info.entree, output: sortie, trim: { start: debut, end: fin },
-        video: { ...taille, codec: "avc", bitrate: IMAGE_BPS, rotate: rot, forceTranscode: true },
-        audio: muet ? { discard: true } : {} });
-      const perdu = conv.discardedTracks.some((d) => d.reason !== "discarded_by_user");
-      if (conv.isValid && !perdu) {
+      // Débit ajusté à la durée ; si l'encodeur dépasse quand même la limite, un second essai plus bas.
+      let bps = Math.min(IMAGE_BPS, Math.max(200_000, BUDGET * 0.9 * 8 / (fin - debut) - 160_000));
+      for (let essai = 0; essai < 2; essai++) {
+        const cible = new MB.BufferTarget();
+        const format = { fastStart: "in-memory" };
+        const sortie = new MB.Output({ format: mov ? new MB.MovOutputFormat(format) : new MB.Mp4OutputFormat(format), target: cible });
+        const large = (p.w >= p.h) !== (rot % 180 !== 0);   // côté long après rotation
+        const taille = Math.max(p.w, p.h) > COTE ? { [large ? "width" : "height"]: COTE } : {};
+        const conv = await MB.Conversion.init({ input: info.entree, output: sortie, trim: { start: debut, end: fin },
+          video: { ...taille, codec: "avc", bitrate: Math.round(bps), rotate: rot, forceTranscode: true },
+          audio: muet ? { discard: true } : {} });
+        const perdu = conv.discardedTracks.find((d) => d.reason !== "discarded_by_user");
+        if (!conv.isValid || perdu) { raison = perdu?.reason || "format non pris en charge"; break; }
+        conv.onProgress = suivi;
         await conv.execute();
-        if (cible.buffer.byteLength < brut) return new Blob([cible.buffer], { type: mov ? "video/quicktime" : "video/mp4" });
+        const poids = cible.buffer.byteLength;
+        if (poids <= MAX_VIDEO) return new Blob([cible.buffer], { type: mov ? "video/quicktime" : "video/mp4" });
+        raison = "résultat encore trop lourd";
+        bps *= (BUDGET * 0.85) / poids;
       }
-    } catch (e) { console.warn("Compression impossible, découpe sans perte.", e); }
+    } catch (e) { console.warn("Compression impossible.", e); raison = e.message || e.name; }
   }
   const intacte = !rot && !muet && debut === 0 && fin >= info.duree;
-  return intacte ? p.blob : couper(info, debut, fin, rot, mov, muet);
+  const res = intacte ? p.blob : await couper(info, debut, fin, rot, mov, muet);
+  if (res.size > MAX_VIDEO) throw new Error(`Vidéo trop lourde, raccourcissez-la (${raison || "limite 16 Mo"}).`);
+  return res;
 }
 
 async function couper(info, debut, fin, rotation, mov, muet) {

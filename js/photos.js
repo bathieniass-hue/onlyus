@@ -194,7 +194,7 @@ export function ouvrirApercu(fichiers) {
     const image = el("img", { class: "ap-image", alt: "" });
     const chargement = el("div", { class: "ap-chargement" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("p", { text: "Préparation…" }));
     const bande = el("div", { class: "ap-bande", hidden: true });
-    const legende = el("input", { type: "text", class: "ap-legende", placeholder: "Légende", maxlength: "1000",
+    const legende = el("textarea", { rows: "1", class: "ap-legende", placeholder: "Légende", maxlength: "1000",
       enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Légende de la photo" });
     const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer", disabled: true }, icone("envoyer", 22, true));
     const btnFermer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Annuler" }, icone("fermer", 26));
@@ -291,8 +291,10 @@ export function ouvrirApercu(fichiers) {
     btnModifier.addEventListener("click", () => modifier("recadrer"));
     btnRotation.addEventListener("click", () => { const p = liste[courant]; if (p?.video) { p.rot = (p.rot + 90) % 360; tourner(); } });
     film.addEventListener("click", (e) => {
+      if (!film.paused) { e.stopPropagation(); film.pause(); }
+    });
+    jouer.addEventListener("click", (e) => {
       e.stopPropagation(); const p = liste[courant];
-      if (!film.paused) return film.pause();
       if (film.currentTime < p.debut || film.currentTime >= p.fin - 0.1) film.currentTime = p.debut;
       film.play().catch(() => {});
     });
@@ -305,8 +307,9 @@ export function ouvrirApercu(fichiers) {
     scene.append(voisine);
     let g = null, bouge = false;
     const placer = (dx, cote, anime) => {
-      image.style.transition = voisine.style.transition = anime ? "transform .18s ease-out" : "none";
-      image.style.transform = `translateX(${dx}px)`;
+      const p = liste[courant], actif = p?.video ? film : image;
+      actif.style.transition = voisine.style.transition = anime ? "transform .18s ease-out" : "none";
+      actif.style.transform = `translateX(${dx}px)${p?.video ? ` rotate(${p.rot}deg)` : ""}`;
       voisine.style.transform = `translateX(${dx + cote * scene.clientWidth}px)`;
     };
     scene.addEventListener("touchstart", (e) => { bouge = false; g = e.touches.length === 1 && liste.length > 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0 } : null; }, { passive: true });
@@ -331,7 +334,8 @@ export function ouvrirApercu(fichiers) {
       placer(va ? -s.cote * scene.clientWidth : 0, s.cote, true);
       setTimeout(() => {
         if (va) { courant += s.cote; afficher(); }
-        image.style.transition = image.style.transform = ""; voisine.hidden = true;
+        image.style.transition = image.style.transform = film.style.transition = ""; voisine.hidden = true;
+        tourner();
       }, 190);
     };
     scene.addEventListener("touchend", lacher);
@@ -441,8 +445,9 @@ export async function ouvrirVisionneuse(opts) {
   const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnSupprimer);
   const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // V0.16.20 : la photo voisine suit le doigt, collée à la photo affichée
   const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
-  const legendeEl = el("p", { class: "vis-legende" });
-  const champ = el("input", { type: "text", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
+  const legendeTxt = el("span"), voirPlus = el("button", { type: "button", text: "Voir plus" });
+  const legendeEl = el("div", { class: "vis-legende" }, legendeTxt, voirPlus);
+  const champ = el("textarea", { rows: "1", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
     enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
   const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
   // V0.19 : le même bloc que la discussion : emojis + stickers (réponse par un sticker = onRepondre({ sticker })).
@@ -464,11 +469,20 @@ export async function ouvrirVisionneuse(opts) {
   let fichier = null, jeton = 0, enAnimation = false;
   const attendre = () => attente.replaceChildren(el("div", { class: "spinner", "aria-hidden": "true" }));
 
+  const caler = () => {
+    const masque = racine.classList.contains("epure");
+    lecteur.controls = !masque;
+    lecteur.style.height = `calc(100% - ${masque ? 0 : pied.offsetHeight + legendeEl.offsetHeight}px)`;
+  };
+  voirPlus.addEventListener("click", () => { legendeEl.classList.add("ouverte"); voirPlus.hidden = true; caler(); });
+
   function afficher() {
     const it = liste[i], mien = ++jeton;
     auteurTxt.textContent = it.auteur || "";
     quandTxt.textContent = [it.quand, liste.length > 1 ? `${i + 1} / ${liste.length}` : ""].filter(Boolean).join(" · ");
-    legendeEl.textContent = it.legende || ""; legendeEl.hidden = !it.legende;
+    legendeTxt.textContent = it.legende || ""; legendeEl.hidden = !it.legende;
+    legendeEl.classList.remove("ouverte");
+    requestAnimationFrame(() => { voirPlus.hidden = legendeTxt.scrollHeight <= legendeTxt.clientHeight + 1; caler(); });
     btnRenvoyer.hidden = !it.onRenvoyer;
     btnPlus.hidden = !it.onSupprimer; menuPlus.hidden = true;
     pied.hidden = !it.onRepondre;
@@ -591,9 +605,10 @@ export async function ouvrirVisionneuse(opts) {
   scene.addEventListener("touchcancel", () => { if (g?.axe) rebond(); g = null; });
   // Un simple toucher masque / réaffiche les commandes (un balayage ne compte pas).
   scene.addEventListener("click", (e) => {
-    if (e.target === lecteur) return;
+    if (e.target === lecteur && e.clientY > lecteur.getBoundingClientRect().bottom - 70) return;   // barre de lecture
     if (aGlisse) { aGlisse = false; return; }
     if (racine.classList.toggle("epure")) champ.blur();
+    caler();
   });
 
   const touche = (e) => {

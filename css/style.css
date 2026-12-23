@@ -970,3 +970,10 @@ textarea.ap-legende { resize: none; overflow: hidden; line-height: 22px; padding
 .vis-legende button[hidden] { display: none; }
 /* Mes messages écrits qui se suivent : un peu plus rapprochés. */
 .msg.moi:has(> .bulle:not(.photo):not(.sticker)) + .msg.moi:has(> .bulle:not(.photo):not(.sticker)) { padding-top: 0; }
+
+/* V0.19.32 */
+textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max-height: 134px; overflow-y: auto; }
+.ap-champ { align-items: flex-end; }
+.champ-saisie textarea.plein { margin-bottom: 10px; }
+.vis-legende:not([hidden]) + .ap-pied { background: rgba(0, 0, 0, .45); }
+.visionneuse .vis-legende:has(+ .ap-pied[hidden]) { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }

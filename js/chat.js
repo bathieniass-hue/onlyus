@@ -87,6 +87,18 @@ const notifier = () => ecouteurs.change.forEach((f) => f());
 const ms = (m) => Date.parse(m.created_at);
 const rangs = new Map(); // id -> heure d'écriture : la place d'un message envoyé d'ici ne bouge plus à la confirmation
 const rang = (m) => rangs.get(m.id) ?? ms(m);
+// Seuls les messages qui viennent d'arriver s'animent ; un réaffichage reprend l'animation où elle en était.
+const apparus = new Map(); // id -> heure de première apparition
+function animerNouveaux() {
+  const premier = !apparus.size, maintenant = Date.now();
+  for (const li of ui.liste.querySelectorAll("li.msg[data-id]")) {
+    const id = li.dataset.id, m = msgs.get(id);
+    if (!apparus.has(id)) apparus.set(id, !premier && m && maintenant - ms(m) < 60_000 ? maintenant : 0);
+    const age = maintenant - apparus.get(id);
+    if (age < 900) { li.classList.add("neuf"); li.style.setProperty("--age", `-${age}ms`); }
+  }
+}
+
 const triees = () => {
   for (const m of msgs.values()) if (m.statut !== "ok" && !rangs.has(m.id)) rangs.set(m.id, ms(m));
   return [...msgs.values()].sort((a, b) => rang(a) - rang(b) || (a.id < b.id ? -1 : 1));
@@ -246,6 +258,10 @@ export function init(racine) {
     repondre: (li) => demarrerReponse(li.dataset.id),
   });
   ui.liste.addEventListener("pointerdown", () => { avalerClic = false; }, true);
+  ui.liste.addEventListener("click", (e) => {
+    e.target.closest(".emo, .bulle.sticker img")?.animate(matchMedia("(prefers-reduced-motion: reduce)").matches ? []
+      : [{ scale: 1 }, { scale: 1.35, rotate: "-8deg" }, { scale: .95, rotate: "6deg" }, { scale: 1, rotate: "0deg" }], { duration: 500 });
+  });
   ui.liste.addEventListener("click", (e) => {
     const li = e.target.closest("li.msg");
     if (avalerClic) { avalerClic = false; e.stopPropagation(); return; }
@@ -616,6 +632,7 @@ function rendre({ versBas = false, conserverPosition = false } = {}) {
     frag.append(elementMessage(m, groupe));
   }
   ui.liste.replaceChildren(frag);
+  animerNouveaux();
   ui.vide.hidden = liste.length > 0;
   ui.plus.hidden = !plusAnciens || liste.length === 0;
   majEntete();

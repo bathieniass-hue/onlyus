@@ -14,7 +14,7 @@
 // V0.10.5 : « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.19.36";
+const VERSION = "onlyus-v0.19.37";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
@@ -24,6 +24,8 @@ const COQUILLE = [
   "manifest.json",
   "config.js",
   "css/style.css",
+  "css/intro.css", "css/intro-lecteur.css",
+  "js/intro/lecteur.js", "js/intro/lettre.js", "js/intro/ecran-1.js", "js/intro/ecran-2.js", "js/intro/ecran-3.js", "js/intro/ecran-4.js", "js/intro/ecran-5.js", "js/intro/ecran-6.js",
   "js/main.js",
   "js/supabase.js",
   "js/ui.js",
@@ -126,8 +128,8 @@ self.addEventListener("fetch", (e) => {
   if (url.hostname.endsWith(".supabase.co") || url.hostname.endsWith(".supabase.in")) return;
 
   if (url.pathname.endsWith("/reparer.html")) return;   // page de secours : toujours depuis le réseau
-  // Introduction en cours de création et ses pages de test : toujours depuis le réseau
-  if (url.origin === self.location.origin && /\/(test-[^/]*\.html|js\/intro\/[^/]+|css\/(test-)?intro\.css)$/.test(url.pathname)) return;
+  // Pages de test de l'introduction : toujours depuis le réseau
+  if (url.origin === self.location.origin && /\/(test-[^/]*\.html|js\/intro\/test-[^/]+|css\/test-intro\.css)$/.test(url.pathname)) return;
 
   const memeOrigine = url.origin === self.location.origin;
   const cdn = url.hostname === "cdn.jsdelivr.net";

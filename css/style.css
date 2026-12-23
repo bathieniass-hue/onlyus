@@ -851,7 +851,7 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .msgs .bulle p { line-height: 1.45; }
 /* réponse : toujours un rectangle horizontal, bloc cité en retrait avec trait vert */
 .msg .bulle:not(.photo):not(.sticker):has(> .citation) { min-width: min(230px, 82%); }
-.msg .bulle:not(.photo):not(.sticker) > .citation { width: calc(100% + 14px); margin: -3px -7px 6px; padding: 7px 10px; border-left: 4px solid #22c55e; border-radius: 12px; }
+.msg .bulle:not(.photo):not(.sticker) > .citation { width: calc(100% + 14px); margin: -3px -7px 6px; padding: 7px 10px; border-left: 4px solid #0a4a8f; border-radius: 12px; }
 
 /* V0.19.14 : barre de gestion à la place de l'en-tête ; heure des stickers aussi foncée que les bulles */
 .emoji-clavier > .stk-gestion-barre { min-height: 40px; padding: 0 8px; }
@@ -950,3 +950,23 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .sp-mini video { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; pointer-events: none; }
 .est-video { position: relative; }
 .est-video::before { content: "▶"; position: absolute; left: 5px; bottom: 3px; z-index: 1; color: #fff; font-size: .75rem; text-shadow: 0 0 3px #000; pointer-events: none; }
+
+/* V0.19.31 : photos et vidéos sur toute la largeur, commandes posées dessus, sans bande. */
+.apercu-photo .ap-scene, .visionneuse .ap-scene { position: absolute; inset: 0; }
+.apercu-photo .ap-barre, .visionneuse .ap-barre { position: relative; z-index: 3; margin-bottom: auto; }
+.apercu-photo .ap-pied, .visionneuse .ap-pied, .visionneuse .vis-legende { position: relative; z-index: 3; }
+.apercu-photo .ap-pied, .vis-reponse { background: none; }
+.ap-barre .ap-bouton { background: rgba(0, 0, 0, .65); }
+.ap-barre .vis-titre, .ap-barre .ap-titre { text-shadow: 0 1px 3px #000; }
+.ap-coupe { top: calc(env(safe-area-inset-top) + 58px); }
+.epure .ap-coupe, .epure .video-jouer { opacity: 0; pointer-events: none; }
+.apercu-photo .video-jouer { pointer-events: auto; cursor: pointer; }
+textarea.ap-legende { resize: none; overflow: hidden; line-height: 22px; padding-block: 12px; font-family: inherit; }
+.visionneuse .vis-legende { padding: 10px 16px; background: rgba(0, 0, 0, .45); }
+.vis-legende[hidden] { display: none; }
+.vis-legende span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vis-legende.ouverte span { display: block; max-height: 45vh; overflow-y: auto; }
+.vis-legende button { border: 0; padding: 4px 0 0; background: none; color: #fff; font: inherit; font-weight: 700; }
+.vis-legende button[hidden] { display: none; }
+/* Mes messages écrits qui se suivent : un peu plus rapprochés. */
+.msg.moi:has(> .bulle:not(.photo):not(.sticker)) + .msg.moi:has(> .bulle:not(.photo):not(.sticker)) { padding-top: 0; }

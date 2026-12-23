@@ -1,0 +1,7 @@
+/* OnlyUs : bouton « Passer » de l'introduction */
+.intro-passer {
+  position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: 14px; z-index: 501;
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px;
+  background: rgba(255, 253, 253, .75); color: #24466b; font: 600 15px system-ui, sans-serif;
+}
+.intro-passer[hidden] { display: none; }

@@ -981,3 +981,18 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 /* V0.19.33 : texte de réponse / légende centré, y compris quand le champ est à sa taille maximale. */
 .ap-champ textarea.ap-legende { padding: 0 4px; margin-block: 12px; min-height: 22px; max-height: 110px; }
 .pj-clavier, .pj-clavier * { touch-action: none; }
+
+/* V0.19.34 : animations. */
+.msgs .bulle .emo { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+  .msg.neuf { animation: apparait .25s var(--age, 0s) ease-out backwards; }
+  .msg.neuf .emo, .msg.neuf .bulle.sticker img { animation: pop .7s var(--age, 0s) cubic-bezier(.2, .9, .3, 1.5) backwards; }
+  .ecran { animation: glisse .22s ease-out; }
+  .visionneuse, .apercu-photo { animation: ouvre .2s ease-out; }
+  .feuille-action, .pj-item { animation: apparait .22s ease-out backwards; }
+  .pj-clavier:not(.reserve) { animation: emoji-monte .18s ease-out; }
+}
+@keyframes apparait { from { opacity: 0; translate: 0 14px; } }
+@keyframes pop { 0% { scale: .2; } 70% { scale: 1.2; } }
+@keyframes glisse { from { opacity: 0; translate: 24px 0; } }
+@keyframes ouvre { from { opacity: 0; scale: .9; } }

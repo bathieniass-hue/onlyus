@@ -5,3 +5,12 @@
   background: rgba(255, 253, 253, .75); color: #24466b; font: 600 15px system-ui, sans-serif;
 }
 .intro-passer[hidden] { display: none; }
+
+/* Petit message « toucher pour continuer » */
+.intro-indice {
+  position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); margin: 0;
+  text-align: center; opacity: 0; pointer-events: none;
+  font: italic 15px Georgia, serif; color: #24466b;
+}
+/* Éclats partant du doigt */
+.intro-eclat { position: fixed; z-index: 502; pointer-events: none; }

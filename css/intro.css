@@ -1,0 +1,78 @@
+/* OnlyUs : introduction. Tout est préfixé « intro- » : aucun effet sur l'application. */
+.intro-ecran {
+  --intro-ciel: #bfe6fb; --intro-ciel-clair: #e6f6fe; --intro-rose: #f6d3da; --intro-petale: #eaa9b8;
+  --intro-blanc: #fffdfd; --intro-encre: #24466b;
+  position: fixed; inset: 0; z-index: 500; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--intro-blanc);
+  user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.intro-ecran * { box-sizing: border-box; }
+
+/* 1. Le fond apparaît */
+.intro-fond {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(90% 55% at 50% 46%, var(--intro-blanc) 0%, rgba(255, 253, 253, 0) 70%),
+    linear-gradient(180deg, var(--intro-ciel) 0%, var(--intro-ciel-clair) 48%, var(--intro-rose) 100%);
+  animation: intro-apparait 1.4s ease-out both;
+}
+
+/* 2. Particules de lumière */
+.intro-lueur {
+  position: absolute; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 255, 255, .85) 30%, rgba(255, 255, 255, 0) 70%);
+  animation: intro-flotte ease-in-out infinite;
+}
+
+/* 3. Pétales */
+.intro-petale {
+  position: absolute; top: -8%; opacity: 0;
+  border-radius: 90% 12% 80% 45%;
+  background: linear-gradient(135deg, #fbe1e6 0%, var(--intro-petale) 100%);
+  animation: intro-chute linear both;
+}
+
+/* 4. La phrase */
+.intro-phrase {
+  position: relative; margin: 0; padding: 0 28px; max-width: 30rem; text-align: center;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Noto Serif", Georgia, serif;
+  font-style: italic; font-weight: 400; line-height: 1.6;
+  font-size: clamp(1.45rem, 7vw, 2.1rem); color: var(--intro-encre);
+}
+.intro-ligne { display: block; opacity: 0; animation: intro-ligne 1.8s cubic-bezier(.22, .61, .36, 1) both; }
+
+/* 5. Transition : une lumière douce grandit et recouvre l'écran */
+.intro-voile {
+  position: absolute; left: 50%; top: 50%; width: 40vmax; height: 40vmax; margin: -20vmax 0 0 -20vmax;
+  border-radius: 50%; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle, var(--intro-blanc) 0%, var(--intro-blanc) 45%, rgba(255, 253, 253, 0) 70%);
+  animation: intro-voile 1.3s 6.2s ease-in both;
+}
+
+/* Horloge de l'écran (durée totale) : en pause tant que la page est cachée, comme le reste */
+.intro-horloge { position: absolute; width: 0; height: 0; animation: intro-horloge 7.5s linear both; }
+
+@keyframes intro-apparait { from { opacity: 0; } to { opacity: 1; } }
+@keyframes intro-ligne { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes intro-flotte {
+  0% { opacity: 0; transform: translate3d(0, 0, 0); }
+  50% { opacity: .9; }
+  100% { opacity: 0; transform: translate3d(10px, -46px, 0); }
+}
+@keyframes intro-chute {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
+  12%, 80% { opacity: .8; }
+  50% { transform: translate3d(34px, 55vh, 0) rotate(140deg) rotateY(60deg); }
+  100% { opacity: 0; transform: translate3d(-12px, 112vh, 0) rotate(290deg); }
+}
+@keyframes intro-voile { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: scale(4); } }
+@keyframes intro-horloge { to { visibility: hidden; } }
+
+/* Animations réduites (réglage du téléphone) : fondus seulement */
+@media (prefers-reduced-motion: reduce) {
+  .intro-lueur, .intro-petale { display: none; }
+  .intro-ligne { animation-name: intro-apparait; }
+  .intro-voile { animation-name: intro-apparait; }
+}

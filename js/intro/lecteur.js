@@ -23,6 +23,78 @@ function doitJouer() {
   return MODE === "test" || !dejaVue() || new URLSearchParams(location.search).has("intro");
 }
 
+const calme = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Petit élément animé qui part du doigt, retiré à la fin
+function eclat(x, y, styles, images, options) {
+  const n = document.createElement("div");
+  n.className = "intro-eclat";
+  Object.assign(n.style, { left: x + "px", top: y + "px" }, styles);
+  document.body.append(n);
+  n.animate(images, { fill: "both", ...options }).onfinish = () => n.remove();
+}
+
+// Toucher : une onde rose, quelques pétales et une courte vibration (pas de vibration sur iPhone)
+function toucher(x, y) {
+  navigator.vibrate?.(25);
+  eclat(x, y, { width: "70px", height: "70px", margin: "-35px", borderRadius: "50%", border: "2px solid #eaa9b8", boxShadow: "0 0 18px #fff" },
+    [{ opacity: 1, transform: "scale(.2)" }, { opacity: 0, transform: "scale(1.6)" }], { duration: 650, easing: "ease-out" });
+  if (!calme()) jaillir(x, y, 6, 70, 750);
+}
+
+function jaillir(x, y, nombre, portee, duree) {
+  for (let i = 0; i < nombre; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const loin = portee * (.4 + Math.random() * .6);
+    const taille = 8 + Math.random() * 10;
+    eclat(x, y, { width: taille + "px", height: taille * 1.15 + "px", borderRadius: "90% 12% 80% 45%",
+      background: i % 3 ? "linear-gradient(135deg, #fbe1e6, #e98fa6)" : "linear-gradient(135deg, #fff, #8fd0f5)" },
+      [{ opacity: 1, transform: "translate(0, 0) scale(.4)" },
+       { opacity: 0, transform: `translate(${Math.cos(angle) * loin}px, ${Math.sin(angle) * loin}px) rotate(${angle * 120}deg) scale(1.2)` }],
+      { duration: duree * (.7 + Math.random() * .3), easing: "cubic-bezier(.15, .7, .3, 1)" });
+  }
+}
+
+// Le grand final, à partir du bouton « Commencer »
+function grandFinal(x, y) {
+  navigator.vibrate?.([40, 60, 80]);
+  if (calme()) return;
+  const portee = Math.hypot(innerWidth, innerHeight) * .75;
+  jaillir(x, y, 90, portee, 2400);
+  for (const delay of [0, 220, 440]) {
+    eclat(x, y, { width: "100px", height: "100px", margin: "-50px", borderRadius: "50%",
+      background: "radial-gradient(circle, rgba(255,255,255,0) 45%, rgba(244,160,184,.8) 62%, rgba(255,255,255,0) 72%)" },
+      [{ opacity: 1, transform: "scale(.2)" }, { opacity: 0, transform: "scale(14)" }], { delay, duration: 1500, easing: "ease-out" });
+  }
+}
+
+// Écrans 1 à 5 : le texte s'affiche, puis « toucher pour continuer », puis on attend le doigt
+function attendreToucher(ecran) {
+  // Le voile automatique de l'écran est retiré ; son délai indique la fin de la lecture du texte
+  const voile = ecran.querySelector(".intro-voile");
+  const delai = voile ? parseFloat(getComputedStyle(voile).animationDelay) * 1000 - 800 : 6000;
+  voile?.remove();
+
+  const indice = document.createElement("p");
+  indice.className = "intro-indice";
+  indice.textContent = "toucher pour continuer";
+  ecran.append(indice);
+  let pret = false;
+  indice.animate([{ opacity: 0 }, { opacity: 1 }], { delay: delai, duration: 700, fill: "both" })
+    .finished.then(() => { pret = true; });
+
+  return new Promise((resoudre) => ecran.addEventListener("click", function suite() {
+    if (!pret) return;
+    ecran.removeEventListener("click", suite);
+    indice.remove();
+    const fondu = document.createElement("div");
+    fondu.className = "intro-voile";
+    fondu.style.animationDelay = "0s";
+    fondu.addEventListener("animationend", () => resoudre(), { once: true });
+    ecran.append(fondu);
+  }));
+}
+
 async function lancer() {
   const dessous = [document.getElementById("contenu"), document.getElementById("nav")].filter(Boolean);
   dessous.forEach((n) => { n.inert = true; });
@@ -40,11 +112,19 @@ async function lancer() {
       const suivant = jouer();
       courant?.retirer();
       courant = suivant;
-      passer.hidden = jouer === jouerEcran6;   // la lettre a son propre bouton « Entrer »
-      if (await Promise.race([courant.fini, passe])) break;
+      const ecran = [...document.querySelectorAll(".intro-ecran")].pop();
+      const dernier = jouer === jouerEcran6;
+      passer.hidden = dernier;   // la lettre a son propre bouton « Commencer »
+      ecran.addEventListener("click", (e) => {
+        if (e.target.closest("button")) {
+          const r = e.target.getBoundingClientRect();
+          grandFinal(r.left + r.width / 2, r.top + r.height / 2);
+        } else toucher(e.clientX, e.clientY);
+      });
+      const attente = dernier ? courant.fini : attendreToucher(ecran);
+      if (await Promise.race([attente, passe])) break;
     }
-    memoriser();
-    if (!location.hash || location.hash.startsWith("#/accueil")) location.hash = "#/discussion/conversation";
+    memoriser();   // l'application, dessous, s'est ouverte comme d'habitude
   } catch (e) {
     console.error("Introduction interrompue", e);   // l'application reste accessible
   } finally {

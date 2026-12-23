@@ -1,5 +1,5 @@
 // OnlyUs : introduction, écran 6 « La lettre ». Indépendant du reste de l'application.
-// jouerEcran6(parent) affiche l'écran et renvoie { fini, retirer } : « fini » se résout quand on touche « Entrer ».
+// jouerEcran6(parent) affiche l'écran et renvoie { fini, retirer } : « fini » se résout quand on touche « Commencer ».
 import { LETTRE } from "./lettre.js";
 
 function creer(classe, styles = {}, tag = "div") {
@@ -67,7 +67,7 @@ export function jouerEcran6(parent = document.body) {
     borderRadius: "24px", background: "#24466b", color: "#fff", font: "inherit",
   }, "button");
   entrer.type = "button";
-  entrer.textContent = "Entrer";
+  entrer.textContent = "Commencer";
   reveler(entrer, 0);
 
   // Toucher la lettre affiche tout le texte d'un coup

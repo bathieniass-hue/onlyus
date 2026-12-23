@@ -977,3 +977,7 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 .champ-saisie textarea.plein { margin-bottom: 10px; }
 .vis-legende:not([hidden]) + .ap-pied { background: rgba(0, 0, 0, .45); }
 .visionneuse .vis-legende:has(+ .ap-pied[hidden]) { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+
+/* V0.19.33 : texte de réponse / légende centré, y compris quand le champ est à sa taille maximale. */
+.ap-champ textarea.ap-legende { padding: 0 4px; margin-block: 12px; min-height: 22px; max-height: 110px; }
+.pj-clavier, .pj-clavier * { touch-action: none; }

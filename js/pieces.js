@@ -107,6 +107,23 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     retirer();
     if (clavier) champ.focus();
   };
+  // Glisser le panneau vers le bas le ferme (poignée ou n'importe où) ; un simple toucher reste un clic.
+  let tire = null;
+  panneau.addEventListener("pointerdown", (e) => { tire = { y: e.clientY, dy: 0 }; });
+  panneau.addEventListener("pointermove", (e) => {
+    if (!tire) return;
+    tire.dy = Math.max(0, e.clientY - tire.y);
+    if (tire.dy < 8) return;
+    panneau.setPointerCapture(e.pointerId);
+    panneau.style.transform = `translateY(${tire.dy}px)`;
+  });
+  const relacher = () => {
+    const t = tire; tire = null; panneau.style.transform = "";
+    if (t && t.dy > 60) fermer();
+  };
+  panneau.addEventListener("pointerup", relacher);
+  panneau.addEventListener("pointercancel", relacher);
+
   let courant = null;   // un seul fichier à la fois
 
   const annuler = () => {

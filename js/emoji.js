@@ -128,19 +128,27 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     panneau.style.height = "";
   }
   panneau.addEventListener("pointerdown", (e) => {
-    if (!e.target.closest(".emoji-poignee, .emoji-entete") || e.target.closest("button")) return;
-    glisse = { y: e.clientY, h: panneau.offsetHeight };
-    panneau.setPointerCapture(e.pointerId);
+    if (!e.target.closest(".emoji-poignee, .emoji-entete")) return;
+    glisse = { y: e.clientY, h: panneau.offsetHeight, actif: false };
   });
   panneau.addEventListener("pointermove", (e) => {
     if (!glisse) return;
+    if (!glisse.actif) {   // un simple toucher reste un clic : on ne tire qu'après 8 px
+      if (Math.abs(e.clientY - glisse.y) < 8) return;
+      glisse.actif = true;
+      panneau.setPointerCapture(e.pointerId);
+    }
     panneau.classList.add("en-glisse");
     panneau.style.height = Math.max(0, Math.min(hauteurGrande(), glisse.h + glisse.y - e.clientY)) + "px";
   });
   const lacher = (e) => {
     if (!glisse) return;
-    const { y, h } = glisse, dy = y - e.clientY;   // positif = vers le haut
+    const { y, h, actif } = glisse, dy = y - e.clientY;   // positif = vers le haut
     glisse = null;
+    if (!actif) return;
+    const avaler = (c) => c.stopPropagation();   // le glissement ne doit pas activer le bouton sous le doigt
+    panneau.addEventListener("click", avaler, true);
+    setTimeout(() => panneau.removeEventListener("click", avaler, true), 50);
     panneau.classList.remove("en-glisse");
     if (Math.abs(dy) < 40) { panneau.style.height = h > hauteurNormale() + 20 ? hauteurGrande() + "px" : ""; return; }
     if (dy > 0) panneau.style.height = hauteurGrande() + "px";

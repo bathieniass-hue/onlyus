@@ -447,7 +447,7 @@ export async function ouvrirVisionneuse(opts) {
   const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
   const legendeTxt = el("span"), voirPlus = el("button", { type: "button", text: "Voir plus" });
   const legendeEl = el("div", { class: "vis-legende" }, legendeTxt, voirPlus);
-  const champ = el("textarea", { rows: "1", class: "ap-legende", placeholder: "Répondre à cette photo…", maxlength: "1000",
+  const champ = el("textarea", { rows: "1", class: "ap-legende", placeholder: "Répondre", maxlength: "1000",
     enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
   const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
   // V0.19 : le même bloc que la discussion : emojis + stickers (réponse par un sticker = onRepondre({ sticker })).
@@ -489,7 +489,6 @@ export async function ouvrirVisionneuse(opts) {
     champ.value = ""; btnEnvoyer.disabled = true;
     const vid = estVideo(it.chemin);
     lecteur.pause(); lecteur.removeAttribute("src"); lecteur.removeAttribute("poster"); lecteur.hidden = !vid; img.hidden = vid;
-    champ.placeholder = `Répondre à cette ${vid ? "vidéo" : "photo"}…`;
     const poser = (url) => {
       if (mien !== jeton) return;
       if (!url) { attente.hidden = false; attente.replaceChildren(el("p", { text: vid ? "Vidéo indisponible (conservée 7 jours)." : "Photo indisponible pour le moment." })); img.removeAttribute("src"); return; }

@@ -85,7 +85,12 @@ function majConnexion(etat) { if (etat === connecte) return; connecte = etat; ec
 const notifier = () => ecouteurs.change.forEach((f) => f());
 
 const ms = (m) => Date.parse(m.created_at);
-const triees = () => [...msgs.values()].sort((a, b) => ms(a) - ms(b) || (a.id < b.id ? -1 : 1));
+const rangs = new Map(); // id -> heure d'écriture : la place d'un message envoyé d'ici ne bouge plus à la confirmation
+const rang = (m) => rangs.get(m.id) ?? ms(m);
+const triees = () => {
+  for (const m of msgs.values()) if (m.statut !== "ok" && !rangs.has(m.id)) rangs.set(m.id, ms(m));
+  return [...msgs.values()].sort((a, b) => rang(a) - rang(b) || (a.id < b.id ? -1 : 1));
+};
 export function dernierMessage() {
   const l = triees().filter((m) => !masques.has(m.id));   // V0.10.4 : un message supprimé pour tous reste visible (« Message supprimé »)
   return l.length ? l[l.length - 1] : null;
@@ -262,6 +267,7 @@ export function init(racine) {
   const ajuster = () => {
     ui.saisie.style.height = "auto";
     ui.saisie.style.height = Math.min(ui.saisie.scrollHeight, 140) + "px";
+    ui.saisie.classList.toggle("plein", ui.saisie.scrollHeight > 140);
     ui.form.classList.toggle("avec-texte", ui.saisie.value.trim() !== "");   // comme WhatsApp : l'appareil photo laisse la place au texte
   };
   ui.saisie.addEventListener("input", ajuster);

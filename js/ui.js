@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.31";
+export const VERSION = "0.19.32";
 export const $ = (sel) => document.querySelector(sel);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
 export function boutonRetour(libelle, surClic, classe = "") {

@@ -251,6 +251,20 @@ export function init(racine) {
       ui.entete = el("div", { class: "chat-entete" }, fleche, ui.avatar, el("div", { class: "chat-id" }, ui.nom, el("small", {}, ui.point, ui.statut)), troisPoints),
       ui.epingles, ui.fil, ui.pieces.zone, ui.form, ui.emojis.panneau, ui.pieces.panneau)
   );
+  // Bouton « revenir en bas » : saut près de la fin, puis court glissement (rapide même de très haut)
+  const versBas = el("button", { type: "button", class: "vers-bas", "aria-label": "Aller au dernier message", hidden: true });
+  versBas.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  ui.fil.after(el("div", { class: "vers-bas-ancre" }, versBas));
+  ui.fil.addEventListener("scroll", () => { versBas.hidden = ui.fil.scrollHeight - ui.fil.scrollTop - ui.fil.clientHeight < 300; }, { passive: true });
+  versBas.addEventListener("pointerdown", (e) => e.preventDefault());   // le clavier reste ouvert
+  versBas.addEventListener("click", () => {
+    const fin = ui.fil.scrollHeight - ui.fil.clientHeight;
+    const doux = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ui.fil.style.overflowY = "hidden";   // arrête l'élan du doigt (iPhone)
+    if (fin - ui.fil.scrollTop > 500) ui.fil.scrollTop = fin - 500;
+    ui.fil.style.overflowY = "";
+    ui.fil.scrollTo({ top: ui.fil.scrollHeight, behavior: doux ? "smooth" : "auto" });
+  });
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
   menu.activerAppuiLong(ui.liste, (li) => idsDe(li).forEach(selectionner));
   activerGlissement(ui.liste, {

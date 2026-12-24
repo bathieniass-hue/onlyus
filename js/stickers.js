@@ -158,6 +158,10 @@ function choisirImage(fini) {
   entree.addEventListener("change", () => { const f = entree.files?.[0]; if (f) ouvrirEditeur(f, fini); });
   entree.click();
 }
+// Sticker à montrer dans le panneau au prochain affichage (après un ajout aux favoris ou à un pack)
+let viser = null;
+const sectionDe = (c, avant = []) => { const n = c.noms.find((x) => !avant.includes(x)) || c.noms[0]; return n ? `pack:${n}` : "favoris"; };
+
 async function garderEtEnvoyer(s, champs = {}) {
   await noter(s, { mien: true, utilise: Date.now(), ...champs });
   envoyerSticker(s);
@@ -176,11 +180,17 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); URL.revokeObjectURL(url); fermerFiche = null; };
   const terminer = async (champs, message) => { fermer(); await noter({ blob, forme, contour }, champs); rafraichir(); toast(message, "info"); };
 
-  const choisirPack = () => feuillePacks((c) => terminer(range(garde || {}, c), "Sticker rangé"), garde);
+  const choisirPack = () => feuillePacks((c) => {
+    viser = { id, cle: sectionDe(c, garde ? packsDe(garde) : []) };
+    terminer(range(garde || {}, c), "Sticker rangé");
+  }, garde);
 
   liste.append(
     action(garde?.favori ? "retirer" : "favori", garde?.favori ? "Retirer des favoris" : "Ajouter aux favoris",
-      () => terminer({ favori: !garde?.favori, favoriLe: Date.now() }, garde?.favori ? "Retiré des favoris" : "Ajouté aux favoris")),
+      () => {
+      if (!garde?.favori) viser = { id, cle: "favoris" };
+      terminer({ favori: !garde?.favori, favoriLe: Date.now() }, garde?.favori ? "Retiré des favoris" : "Ajouté aux favoris");
+    }),
     action("pack", "Ajouter au pack de stickers", choisirPack),
     // Retirer d'UN pack (seulement si le sticker reste rangé ailleurs : il ne devient jamais introuvable).
     ...(rangee && pack && garde && packsDe(garde).includes(pack) && (packsDe(garde).length > 1 || garde.favori)
@@ -326,7 +336,7 @@ export function creerPanneau({ envoyer }) {
     for (const s of liste) for (const n of packsDe(s)) entrees.push([n, s, dateDans(s, n)]);
     for (const [n, s] of entrees.sort((a, b) => b[2] - a[2])) { if (!packs.has(n)) packs.set(n, []); packs.get(n).push(s); }
     const groupes = [
-      ["recents", "Récents", liste.filter((s) => s.utilise).sort((a, b) => b.utilise - a.utilise).slice(0, 24), trait("recents")],   // derniers ENVOYÉS
+      ["recents", "Récents", liste.filter((s) => s.utilise).sort((a, b) => b.utilise - a.utilise).slice(0, 15), trait("recents")],   // derniers ENVOYÉS
       ["favoris", "Favoris", liste.filter((s) => s.favori).sort((a, b) => (b.favoriLe || 0) - (a.favoriLe || 0)), trait("favori")],   // le dernier ajouté est en premier
       // L'icône d'un pack est son premier sticker.
       ...[...packs].map(([n, l]) => { const u = URL.createObjectURL(l.at(-1).blob); urls.push(u); return [`pack:${n}`, n, l, el("img", { src: u, alt: "" })]; }),
@@ -351,6 +361,11 @@ export function creerPanneau({ envoyer }) {
     defile.scrollTop = position;
     animer(avant);
     activer("recents");
+    const cible = viser && sections.get(viser.cle)?.querySelector(`.stk-tuile[data-id="${viser.id}"]`);
+    if (cible && defile.clientHeight) {   // seulement si le panneau est affiché
+      defile.scrollTop += cible.getBoundingClientRect().top - defile.getBoundingClientRect().top - 40;
+      viser = null;
+    }
     defile.dispatchEvent(new Event("scroll"));
   }
   panneaux.push({ element, envoyer, afficher });
@@ -419,7 +434,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     const r = toile.getBoundingClientRect(); if (!r.width || !r.height) return;
     dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
     toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr);
-    if (!k) k = initial.entier ? kMin() : cadre() / Math.min(nw, nh);   // au départ : la photo remplit le cadre
+    if (!k) k = kMin();   // au départ : la photo entière est visible dans le cadre
     dessiner();
   }
   champ.addEventListener("input", dessiner);
@@ -470,6 +485,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     try {
       const id = await empreinte(s.blob), ancien = await base("readonly", (st) => st.get(id));
       await noter(s, { mien: true, ...range(ancien || {}, c) });
+      viser = { id, cle: sectionDe(c, ancien ? packsDe(ancien) : []) };
       rafraichir(); toast("Sticker rangé", "info");
     } catch { toast("Stickers indisponibles sur cet appareil.", "erreur"); }
   }), null, { favoris: true }) }, trait("pack"), el("span", { text: "Ajouter au pack" }));

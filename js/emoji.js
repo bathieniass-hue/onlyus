@@ -10,7 +10,7 @@ const liste = (s) => s.split(" ");
 
 // Icônes en trait (même style que les autres icônes de la barre de saisie).
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-const ICONE_AUTOCOLLANT = svg("M21 12a9 9 0 1 0-9 9c0-5 4-9 9-9zM9 10h.01M15 10h.01M8.5 14c1 1.2 2 1.8 3 1.8");
+const ICONE_AUTOCOLLANT = svg("M7 3h10a4 4 0 0 1 4 4v6l-8 8H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM21 13h-4a4 4 0 0 0-4 4v4M8.5 9h.01M15.5 9h.01M8 12.5c1 1.3 2.3 1.9 4 1.9");
 const ICONE_CLAVIER = svg("M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 9.5h.01M11 9.5h.01M15 9.5h.01M7 13.5h.01M17 13.5h.01M10 14.5h4");
 const ICONE_RECHERCHE = svg("M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 20 20");
 const ICONE_VISAGE = svg("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8.5 14c1 1.5 2.2 2.2 3.5 2.2s2.5-.7 3.5-2.2M9 9.5h.01M15 9.5h.01");

@@ -358,11 +358,8 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 .sel-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
 .sel-btn[hidden] { display: none; }
 .sel-btn svg { fill: currentColor; }
-.msg.selection { background: rgba(14, 165, 233, .22); }   /* bande pleine largeur, sans contour ni espace entre deux lignes */
+.msg.selection::after { content: ""; position: absolute; inset: 0; z-index: 5; background: rgba(14, 165, 233, .28); pointer-events: none; }   /* bande posée PAR-DESSUS tout message */
 /* Le bloc écrit (la bulle) est sélectionné avec la bande : même teinte posée par-dessus son fond */
-.msg.selection .bulle { background-image: linear-gradient(rgba(14, 165, 233, .22), rgba(14, 165, 233, .22)); }
-.msg.selection.autre .bulle { background-image: none; background-color: #fff; border-color: var(--c400); }
-.msg.selection.moi .bulle { background-image: linear-gradient(rgba(14, 165, 233, .22), rgba(14, 165, 233, .22)), linear-gradient(160deg, var(--c200), var(--c300)); }
 @media (forced-colors: active) { .msg.selection { outline: 2px solid Highlight; outline-offset: -2px; } }
 .feuille-texte { white-space: pre-line; }
 .msg { position: relative; touch-action: pan-y; }
@@ -464,7 +461,6 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .photo-etat .spinner { width: 34px; height: 34px; border-color: rgba(255, 255, 255, .4); border-top-color: #fff; }
 .photo-etat.echec { background: rgba(185, 28, 28, .6); }
 .msg.echec .bulle.photo { background: #fee2e2; }
-.msg.selection .bulle.photo .photo-cadre { opacity: .92; }
 
 /* Aperçu avant l'envoi + visionneuse : plein écran, sur la zone réellement visible (clavier compris) */
 .apercu-photo, .visionneuse { position: absolute; inset: 0; z-index: 70; display: flex; flex-direction: column; background: #000; color: #fff; }
@@ -589,7 +585,6 @@ body.en-selection .toast { top: auto; bottom: 150px; }
 .bulle.sticker.libre > small { margin: 4px 0 0; padding: 5px 10px; border-radius: 12px; background: #fff; border: 1px solid var(--bordure); box-shadow: 0 1px 2px rgba(12, 74, 110, .08); }
 .moi .bulle.sticker.libre > small { background: linear-gradient(160deg, var(--c200), var(--c300)); border-color: transparent; color: var(--c900); }   /* même couleur que mes messages */
 .msg.echec .bulle.sticker.libre > small { background: #fee2e2; color: var(--erreur); }
-.msg.selection .bulle.sticker.libre { background: rgba(14, 165, 233, .22); border-radius: 20px; }
 .stk-vue { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .stk-vue[hidden], .emoji-defile[hidden], .emoji-onglets[hidden] { display: none; }
 .stk-grille { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 10px 8px; }
@@ -999,3 +994,9 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 
 /* V0.19.35 : ouverture. */
 #duo-chargement img { width: min(92vw, 400px); height: auto; }
+
+/* V0.19.40 */
+.ap-champ textarea.ap-legende { border-radius: 0; }   /* les lettres n'étaient plus rognées par l'arrondi */
+.bulle.photo .pied-photo > small { float: right; clear: none; margin: 8px -2px -1px 10px; }   /* heure à côté d'une légende courte */
+.album-liste button { position: relative; }
+.album-liste .video-jouer { pointer-events: none; }

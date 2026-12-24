@@ -1074,7 +1074,8 @@ body[data-vue="accueil"] .topbar { background: #0b6fe0; backdrop-filter: none; }
 .ac-quand { font-size: .8rem; color: var(--gris); }
 .ac-carte .avatar { position: static; width: 68px; height: 68px; font-size: 1.7rem; color: #fff; background: linear-gradient(160deg, #2b8cf5, #0a4fc4); box-shadow: 0 3px 10px rgba(10, 76, 171, .3); }
 .ac-carte .ligne > div:last-child { min-width: 0; overflow-wrap: anywhere; }
-.ac-carte .apercu { margin: 0; font-weight: 600; }
+.ac-carte { min-width: 0; }
+.ac-carte .apercu { margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-raccourcis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .ac-raccourci { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px; border: 1px solid #fff; border-radius: 22px; background: rgba(255,255,255,.65); font: 700 .76rem system-ui, sans-serif; color: #052a7a; cursor: pointer; }
 .ac-raccourci .ac-ico { width: 54px; height: 54px; padding: 13px; border-radius: 18px; color: #fff; background: linear-gradient(160deg, #ff6f86, #ee1f55); }

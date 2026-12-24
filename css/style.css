@@ -814,7 +814,7 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 /* V0.19.10 : fond FIXE derrière toute la discussion (clavier, panneau, épinglé : la photo ne bouge pas) */
 .chat:not(.compact) { isolation: isolate; overflow: clip; }
 .chat:not(.compact)::before { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: var(--h-fond, 100lvh); z-index: -1; pointer-events: none;
-  background: var(--fond-chat, none) center top / cover no-repeat; }
+  background-image: var(--fond-chat, none); background-position: center top; background-size: cover; background-repeat: no-repeat; }
 .chat-entete { background: #fff; }
 /* heure à droite du texte, un peu plus bas ; passe à la ligne si la place manque */
 .msgs .bulle:not(.photo):not(.sticker) > small { float: right; clear: none; margin: 10px -4px -3px 10px; }
@@ -825,7 +825,7 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .chat { isolation: isolate; }
 .chat.compact { background: transparent; }
 .chat.compact::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 100vw; max-width: 720px; height: var(--h-fond, 100lvh); z-index: -1; pointer-events: none;
-  background: #fff var(--fond-chat, none) center top / cover no-repeat; }
+  background-color: #fff; background-image: var(--fond-chat, none); background-position: center top; background-size: cover; background-repeat: no-repeat; }
 .chat.compact .chat-fil { background-image: none; }
 /* défilement : la photo et la liste sont dessinées sur des calques séparés */
 .chat:not(.compact)::before { transform: translateZ(0); }
@@ -1030,3 +1030,12 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 .stk-coupe .cp-infos { display: none; }
 .stk-coupe-video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
 .stk-coupe p { margin: 0; text-align: center; }
+
+/* V0.19.44 : aperçu des fonds */
+.fond-scene .fond-image, .fond-ombre { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fond-scene .fond-image { object-fit: cover; object-position: center top; }
+.fond-ombre { background: #000; pointer-events: none; }
+.fond-blanc { background: #fff; }
+.fonds-corps section { content-visibility: auto; contain-intrinsic-size: auto 215px; }
+.fonds-plus b { font-size: .8rem; }
+.fond-forme { height: 44px; font-size: 16px; }

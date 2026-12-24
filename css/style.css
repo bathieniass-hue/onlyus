@@ -1039,3 +1039,7 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 .fonds-corps section { content-visibility: auto; contain-intrinsic-size: auto 215px; }
 .fonds-plus b { font-size: .8rem; }
 .fond-forme { height: 44px; font-size: 16px; }
+
+/* V0.19.45 : diaporama */
+.fond-duree { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; background: #fff; color: #10212b; font-size: .85rem; }
+.fond-duree input { flex: 1; min-width: 0; }

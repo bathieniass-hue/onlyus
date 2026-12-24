@@ -340,7 +340,7 @@ function route() {
   if (conversationOuverte()) $("#pastille-chat").hidden = true;
   VUES[vueCourante].show(sous);
   document.body.dataset.vue = vueCourante;
-  couleurBarre(vueCourante === "accueil" || (vueCourante === "profil" && !sous) || (vueCourante === "discussion" && sous !== "conversation") ? "#0b6fe0" : "#e0f2fe");   // barre du téléphone fondue avec l'écran
+  couleurBarre(vueCourante === "accueil" || (vueCourante === "profil" && !sous) || vueCourante === "discussion" ? "#0b6fe0" : "#e0f2fe");   // barre du téléphone fondue avec l'écran
   presence.evaluer();
   photoNotif();
 }

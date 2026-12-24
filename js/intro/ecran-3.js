@@ -4,9 +4,8 @@
 
 // La phrase arrive en trois souffles (départ en millisecondes)
 const SOUFFLES = [
-  { lignes: ["Peu à peu, ta présence"], depart: 800 },
-  { lignes: ["est devenue ce petit bonheur"], depart: 2300 },
-  { lignes: ["qui rend mes journées", "plus belles…"], depart: 3900 },
+  { lignes: ["Je ne cherche plus", "d’autres personnes,"], depart: 800 },
+  { lignes: ["tu me suffis déjà amplement 🩷"], depart: 2900 },
 ];
 // Pétales : position (%), taille (px), départ (ms), durée (ms), dérive (px)
 const PETALES = [[12, 14, 0, 9500, 40], [82, 12, 900, 10000, -36], [66, 9, 2800, 9000, 24], [28, 10, 3900, 8800, -20]];

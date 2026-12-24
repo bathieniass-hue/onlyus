@@ -7,9 +7,9 @@ import { jouerEcran5 } from "./ecran-5.js";
 import { jouerEcran6 } from "./ecran-6.js";
 
 // RÉGLAGE : "test" = à chaque ouverture ; "production" = première ouverture seulement ; "off" = désactivée.
-// En production, ouvrir l'adresse avec ?intro=1 la rejoue.
-const MODE = "test";
-const CLE = "onlyus-intro-vue";
+// Ouvrir l'adresse avec ?intro=1 la joue dans tous les cas (aperçu).
+const MODE = "off";
+const CLE = "onlyus-intro-finale";   // nouvelle clé : les anciens essais ne comptent pas
 const ECRANS = [jouerEcran1, jouerEcran2, jouerEcran3, jouerEcran4, jouerEcran5, jouerEcran6];
 
 function dejaVue() { try { return localStorage.getItem(CLE) === "1"; } catch { return false; } }
@@ -19,8 +19,8 @@ function doitJouer() {
   // Jamais par-dessus un lien de connexion (mot de passe oublié) ni une ouverture directe sur la discussion (notification)
   if (/access_token|type=recovery|error_description|[?&]code=/.test(location.hash + location.search)) return false;
   if (location.hash.startsWith("#/discussion")) return false;
-  if (MODE === "off") return false;
-  return MODE === "test" || !dejaVue() || new URLSearchParams(location.search).has("intro");
+  if (new URLSearchParams(location.search).has("intro")) return true;
+  return MODE === "test" || (MODE === "production" && !dejaVue());
 }
 
 const calme = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -73,10 +73,45 @@ function grandFinal(x, y) {
   if (calme()) return;
   const portee = Math.hypot(innerWidth, innerHeight) * .75;
   jaillir(x, y, 90, portee, 2400);
+  for (let i = 0; i < 30; i++) {
+    const angle = (i / 30) * Math.PI * 2, loin = portee * (.3 + (i % 5) * .12);
+    const n = document.createElement("div");
+    n.className = "intro-eclat"; n.textContent = ["❤️", "💕", "💞", "💗", "✨"][i % 5];
+    Object.assign(n.style, { left: x + "px", top: y + "px", fontSize: 20 + (i % 3) * 10 + "px" });
+    document.body.append(n);
+    n.animate([{ opacity: 1, transform: "scale(.3)" }, { opacity: 0, transform: `translate(${Math.cos(angle) * loin}px, ${Math.sin(angle) * loin}px) scale(1.3)` }],
+      { duration: 2200, fill: "both", easing: "cubic-bezier(.15, .7, .3, 1)" }).onfinish = () => n.remove();
+  }
   for (const delay of [0, 220, 440]) {
     eclat(x, y, { width: "100px", height: "100px", margin: "-50px", borderRadius: "50%",
       background: "radial-gradient(circle, rgba(255,255,255,0) 45%, rgba(244,160,184,.8) 62%, rgba(255,255,255,0) 72%)" },
       [{ opacity: 1, transform: "scale(.2)" }, { opacity: 0, transform: "scale(14)" }], { delay, duration: 1500, easing: "ease-out" });
+  }
+}
+
+// Une ambiance d'emojis différente par écran : [emojis, mouvement]
+const AMBIANCES = [
+  [["💞", "💕"], "monte"], [["💗", "✨"], "scintille"], [["🩷", "🌸"], "tombe"],
+  [["💫", "✨", "👑"], "tourne"], [["💞", "💖"], "bat"], [["❤️", "💕", "✨"], "monte"],
+];
+function ambiance(ecran, [emojis, mouvement]) {
+  if (calme()) return;
+  const W = innerWidth, H = innerHeight;
+  for (let i = 0; i < 14; i++) {
+    const n = document.createElement("span");
+    n.textContent = emojis[i % emojis.length];
+    // Positions sur les bords et en haut/bas, pour laisser le texte lisible
+    const x = (i * 29 + 7) % 92, y = i % 2 ? 4 + (i * 5) % 24 : 70 + (i * 3) % 22;
+    Object.assign(n.style, { position: "absolute", left: x + "%", top: y + "%", fontSize: 14 + (i % 4) * 6 + "px", pointerEvents: "none", opacity: "0" });
+    ecran.children[0].after(n);
+    const images = {
+      monte: [{ opacity: 0, transform: `translateY(${H * .2}px)` }, { opacity: .9 }, { opacity: 0, transform: `translateY(${-H * .3}px) rotate(20deg)` }],
+      tombe: [{ opacity: 0, transform: `translateY(${-H * .2}px)` }, { opacity: .9 }, { opacity: 0, transform: `translate(${W * .1}px, ${H * .25}px) rotate(120deg)` }],
+      scintille: [{ opacity: 0, transform: "scale(.3)" }, { opacity: 1, transform: "scale(1.2)" }, { opacity: 0, transform: "scale(.3)" }],
+      tourne: [{ opacity: 0, transform: "rotate(0deg) translateX(30px) rotate(0deg)" }, { opacity: 1 }, { opacity: 0, transform: "rotate(360deg) translateX(30px) rotate(-360deg)" }],
+      bat: [{ opacity: .2, transform: "scale(.8)" }, { opacity: .95, transform: "scale(1.35)", offset: .2 }, { opacity: .5, transform: "scale(.9)", offset: .4 }, { opacity: .95, transform: "scale(1.2)", offset: .6 }, { opacity: .2, transform: "scale(.8)" }],
+    }[mouvement];
+    n.animate(images, { duration: 2600 + (i % 5) * 600, delay: (i % 7) * 350, iterations: Infinity, easing: "ease-in-out" });
   }
 }
 
@@ -126,6 +161,7 @@ async function lancer() {
       courant = suivant;
       const ecran = [...document.querySelectorAll(".intro-ecran")].pop();
       const dernier = jouer === jouerEcran6;
+      ambiance(ecran, AMBIANCES[ECRANS.indexOf(jouer)]);
       passer.hidden = dernier || MODE !== "test";   // la lettre a son propre bouton « Commencer »
       ecran.addEventListener("click", (e) => {
         if (e.target.closest("button")) {
@@ -136,7 +172,7 @@ async function lancer() {
       const attente = dernier ? courant.fini : attendreToucher(ecran);
       if (await Promise.race([attente, passe])) break;
     }
-    memoriser();   // l'application, dessous, s'est ouverte comme d'habitude
+    if (MODE === "production") memoriser();   // l'application, dessous, s'est ouverte comme d'habitude
   } catch (e) {
     console.error("Introduction interrompue", e);   // l'application reste accessible
   } finally {

@@ -5,10 +5,9 @@
 // Ligne par ligne : [texte, départ en millisecondes, mis en valeur]
 const LIGNES = [
   [["Si je devais recommencer", 700]],
-  [["cette histoire,", 1500]],
-  [["je te choisirais", 2600, true]],
-  [["encore… et encore,", 3600]],
-  [["sans hésiter.", 4900, true], ["❤️", 6100]],
+  [["mon histoire,", 1700]],
+  [["je souhaiterais encore", 2900, true]],
+  [["croiser ton chemin", 4300, true], ["💞", 5700]],
 ];
 // Pétales : position (%), taille (px), départ (ms), durée (ms), dérive (px)
 const PETALES = [[9, 13, 0, 10200, 46], [87, 12, 500, 10600, -50], [74, 10, 2600, 9800, -30], [18, 11, 3600, 9600, 38], [52, 8, 4800, 9000, -22]];
@@ -79,7 +78,7 @@ export function jouerEcran5(parent = document.body) {
         ], { delay: depart + 500, duration: 1400, easing: "ease-out", fill: "both" });
       }
       // Le cœur, arrivé en dernier, bat une seule fois
-      if (texte === "❤️" && !calme) {
+      if (texte === "💞" && !calme) {
         groupe.animate([{ scale: "1" }, { scale: "1.35" }, { scale: "1" }],
           { delay: depart + 800, duration: 800, easing: "ease-in-out" });
       }

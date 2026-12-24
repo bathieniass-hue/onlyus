@@ -2,7 +2,7 @@
 // jouerEcran1(parent) affiche l'écran et renvoie { fini, retirer } : « fini » se résout après environ 7,5 s.
 // L'écran reste en place (voile blanc) : la séquence le retire avec retirer(), une fois le suivant prêt.
 
-const LIGNES = ["Dans ce vaste monde,", "certaines histoires méritent", "un endroit à part…"];
+const LIGNES = ["T’es devenue ma vie,", "la personne que je ne", "voudrais jamais perdre 💞💕"];
 const DEPARTS = [1.2, 2.3, 3.6];   // secondes
 // Pétales : position (%), taille (px), départ (s), durée (s)
 const PETALES = [[14, 15, .8, 7.5], [78, 12, 1.9, 8], [56, 10, 3.4, 7], [30, 13, 4.3, 6.5], [88, 16, .2, 9]];

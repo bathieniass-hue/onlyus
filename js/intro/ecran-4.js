@@ -4,10 +4,10 @@
 
 // Petits groupes de mots, ligne par ligne (départ en millisecondes)
 const LIGNES = [
-  [["Et sans même", 700]],
-  [["que je m’en rende compte,", 1600]],
-  [["tu es devenue une personne", 2900]],
-  [["que mon cœur", 4100], ["choisit chaque jour…", 4900]],
+  [["Tu es ma princesse 💫,", 700]],
+  [["mais surtout", 2000], ["une personne précieuse", 2600]],
+  [["que je veux voir sourire", 4000]],
+  [["chaque jour ✨", 5000]],
 ];
 // Pétales : position (%), taille (px), départ (ms), durée (ms), dérive (px)
 const PETALES = [[10, 12, 0, 9800, 34], [86, 14, 700, 10200, -44], [72, 9, 3000, 9200, -26], [20, 10, 4200, 9000, 30]];

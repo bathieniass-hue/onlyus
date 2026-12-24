@@ -3,9 +3,9 @@
 // Réutilise les classes de css/intro.css ; les mouvements propres à cet écran passent par element.animate().
 
 const LIGNES = [
-  { texte: "Et parmi toutes ces histoires,", depart: 700 },     // millisecondes
-  { texte: "il y en a une", depart: 2300 },
-  { texte: "qui est devenue la mienne…", depart: 3300 },
+  { texte: "Penser à toi suffit", depart: 700 },     // millisecondes
+  { texte: "à illuminer mes pensées,", depart: 1900 },
+  { texte: "même dans mes journées les plus compliquées 💗", depart: 3100 },
 ];
 const ECART_MOTS = 190;
 // Pétales : position (%), taille (px), départ (ms), durée (ms), dérive (px)

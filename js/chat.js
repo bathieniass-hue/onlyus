@@ -525,7 +525,7 @@ const elementDe = (m) => (videoDe(m) ? video.element(m, () => choisis.size > 0 |
 
 function ouvrirBloc(groupe) {
   if (Date.now() - derniereOuverture < 700) return;
-  photos.ouvrirAlbum(groupe.map((m) => ({ chemin: m.media.path, w: m.media.w, h: m.media.h, vignette: () => vignette(m.media.path), ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
+  photos.ouvrirAlbum(groupe.map((m) => ({ video: !!videoDe(m), chemin: m.media.path, w: m.media.w, h: m.media.h, vignette: () => vignette(m.media.path), ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
 }
 
 // V0.16.9 : UNE seule visionneuse (photos.js) pour toutes les entrées : discussion, bloc « +N », galerie « Photos » du haut,

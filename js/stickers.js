@@ -302,7 +302,7 @@ export function creerPanneau({ envoyer }) {
     for (const [cle, { r, premier }] of places()) {
       const t = [...defile.querySelectorAll(".stk-tuile[data-id]")].find((x) => cleDe(x) === cle), v = avant.get(cle);
       if (!v || (premier && !v.premier && cle.startsWith("recents|"))) {
-        t.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 140, delay: 130, easing: "ease-out", fill: "backwards" });
+        t.animate([{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 120, easing: "ease-out", fill: "backwards" });
       } else if (v.r.left !== r.left || v.r.top !== r.top) {
         t.animate([{ transform: `translate(${v.r.left - r.left}px, ${v.r.top - r.top}px)` }, { transform: "none" }], { duration: 160, easing: "cubic-bezier(.2, .8, .3, 1)" });
       }
@@ -310,7 +310,7 @@ export function creerPanneau({ envoyer }) {
   }
   // Envois rapides : on ne reconstruit pas la grille sous le doigt (sinon le toucher suivant serait perdu).
   let doigt = false, attente = 0;
-  const replacer = () => { clearTimeout(attente); attente = setTimeout(() => (doigt ? replacer() : rafraichir()), 350); };
+  const replacer = () => { clearTimeout(attente); attente = setTimeout(() => (doigt ? replacer() : rafraichir()), 60); };
   defile.addEventListener("pointerdown", () => { doigt = true; });
   for (const n of ["pointerup", "pointercancel"]) defile.addEventListener(n, () => { doigt = false; });
   async function afficher() {

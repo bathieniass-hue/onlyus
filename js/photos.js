@@ -195,7 +195,7 @@ export function ouvrirApercu(fichiers) {
     const chargement = el("div", { class: "ap-chargement" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("p", { text: "Préparation…" }));
     const bande = el("div", { class: "ap-bande", hidden: true });
     const legende = el("textarea", { rows: "1", class: "ap-legende", placeholder: "Légende", maxlength: "1000",
-      enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Légende de la photo" });
+      enterkeyhint: matchMedia("(pointer: coarse)").matches ? "enter" : "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Légende de la photo" });
     const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer", disabled: true }, icone("envoyer", 22, true));
     const btnFermer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Annuler" }, icone("fermer", 26));
     const btnRetirer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Retirer cette photo", hidden: true }, icone("supprimer", 24));
@@ -262,7 +262,7 @@ export function ouvrirApercu(fichiers) {
       } else image.src = p.url;
       jouer.hidden = !p.video;
       legende.setAttribute("aria-label", p.video ? "Légende de la vidéo" : "Légende de la photo");
-      legende.value = p.legende;
+      legende.value = p.legende; requestAnimationFrame(() => grandir(legende));
       titre.textContent = liste.length > 1 ? `${courant + 1} / ${liste.length}` : "";
       btnRetirer.hidden = liste.length < 2;
       bande.hidden = liste.length < 2;
@@ -274,8 +274,8 @@ export function ouvrirApercu(fichiers) {
       }));
     }
 
-    legende.addEventListener("input", () => { if (liste[courant]) liste[courant].legende = legende.value; });
-    legende.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyer(); } });
+    legende.addEventListener("input", () => { grandir(legende); if (liste[courant]) liste[courant].legende = legende.value; });
+    legende.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); envoyer(); } });
     btnEnvoyer.addEventListener("pointerdown", (e) => e.preventDefault());
     btnEnvoyer.addEventListener("click", envoyer);
     btnFermer.addEventListener("click", annuler);
@@ -389,6 +389,7 @@ export function ouvrirAlbum(liste, auteur = "") {
     if (p.w && p.h) img.style.aspectRatio = `${p.w} / ${p.h}`;
     (p.vignette ? p.vignette() : urlPhoto(p.chemin)).then((u) => { if (u) img.src = u; });
     const b = el("button", { type: "button", "aria-label": "Ouvrir la photo" }, img);
+    if (p.video) b.append(el("span", { class: "video-jouer", text: "▶" }));
     b.addEventListener("click", p.ouvrir);
     return b;
   }));
@@ -400,6 +401,13 @@ export function ouvrirAlbum(liste, auteur = "") {
   retour.addEventListener("click", fermer);
   window.addEventListener("hashchange", fermer);
   document.body.append(racine);
+}
+
+// La zone de saisie grandit avec le texte (pour les navigateurs sans « field-sizing »)
+function grandir(champ) {
+  if (CSS.supports("field-sizing", "content")) return;
+  champ.style.height = "auto";
+  champ.style.height = `${champ.scrollHeight}px`;
 }
 
 // Un toucher sur la photo masque / réaffiche les commandes (barre du haut, saisie du bas).
@@ -448,7 +456,7 @@ export async function ouvrirVisionneuse(opts) {
   const legendeTxt = el("span"), voirPlus = el("button", { type: "button", text: "Voir plus" });
   const legendeEl = el("div", { class: "vis-legende" }, legendeTxt, voirPlus);
   const champ = el("textarea", { rows: "1", class: "ap-legende", placeholder: "Répondre", maxlength: "1000",
-    enterkeyhint: "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
+    enterkeyhint: matchMedia("(pointer: coarse)").matches ? "enter" : "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
   const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
   // V0.19 : le même bloc que la discussion : emojis + stickers (réponse par un sticker = onRepondre({ sticker })).
   const emojis = creerSelecteur(champ, { autocollants: stk.creerPanneau({ envoyer: (sticker) => agir("onRepondre", { sticker }) }) });
@@ -474,7 +482,13 @@ export async function ouvrirVisionneuse(opts) {
     lecteur.controls = !masque;
     lecteur.style.height = `calc(100% - ${masque ? 0 : pied.offsetHeight + legendeEl.offsetHeight}px)`;
   };
-  voirPlus.addEventListener("click", () => { legendeEl.classList.add("ouverte"); voirPlus.hidden = true; caler(); });
+  // « Voir plus » ouvre la légende ; toucher le texte la referme
+  legendeEl.addEventListener("click", () => {
+    if (voirPlus.hidden && !legendeEl.classList.contains("ouverte")) return;
+    voirPlus.hidden = legendeEl.classList.toggle("ouverte");
+    legendeTxt.scrollTop = 0;
+    caler();
+  });
 
   function afficher() {
     const it = liste[i], mien = ++jeton;
@@ -625,8 +639,8 @@ export async function ouvrirVisionneuse(opts) {
   racine.addEventListener("pointerdown", (e) => { if (!menuPlus.hidden && !menuPlus.contains(e.target) && !btnPlus.contains(e.target)) menuPlus.hidden = true; }, true);
   btnRenvoyer.addEventListener("click", () => agir("onRenvoyer"));
   const envoyerReponse = () => { const texte = champ.value.trim(); if (!texte) return; champ.blur(); agir("onRepondre", texte); };
-  champ.addEventListener("input", () => { btnEnvoyer.disabled = !champ.value.trim(); });
-  champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); envoyerReponse(); } });
+  champ.addEventListener("input", () => { grandir(champ); btnEnvoyer.disabled = !champ.value.trim(); });
+  champ.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer: fine)").matches) { e.preventDefault(); envoyerReponse(); } });
   btnEnvoyer.addEventListener("pointerdown", (e) => e.preventDefault());
   btnEnvoyer.addEventListener("click", envoyerReponse);
   const telecharger = () => {

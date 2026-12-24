@@ -1152,3 +1152,13 @@ body[data-vue="discussion"] .topbar { background: #0b6fe0; backdrop-filter: none
 .chat:not(.compact) .bandeau-epingles { width: auto; margin: 6px 10px 0; padding: 9px 16px; border-bottom: 0; border-radius: 22px; background: #0b6fe0; color: #fff; box-shadow: 0 6px 14px rgba(0, 0, 0, .28); position: relative; z-index: 1; }
 .chat:not(.compact) .bandeau-epingles * { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .chat .chat-entete { transition: none; } }
+
+/* --- V0.19.53 : conversation ouverte en blanc (haut, épinglés, saisie), arrondis légers. Style seulement. --- */
+body[data-vue="discussion"] .topbar { background: #fff; transition: background-color .28s ease; }
+body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: #0b6fe0; }
+.chat:not(.compact) .chat-entete { background-color: #fff; color: #052a7a; border-radius: 0 0 14px 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .14); }
+.chat:not(.compact) .chat-entete small { color: var(--gris); }
+.chat:not(.compact) .chat-entete .btn-points, .chat:not(.compact) .chat-entete .chat-retour { color: #052a7a; }
+.chat:not(.compact) .bandeau-epingles { background: #fff; color: #052a7a; border-radius: 14px; box-shadow: 0 4px 10px rgba(0, 0, 0, .22); }
+.chat:not(.compact) .bandeau-epingles * { color: #052a7a; }
+.chat:not(.compact) .composer { background: #fff; border-radius: 14px 14px 0 0; box-shadow: 0 -2px 8px rgba(0, 0, 0, .10); }

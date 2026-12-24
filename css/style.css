@@ -1022,3 +1022,11 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 .fond-apercu { height: 180px; border-radius: 14px; }
 .fond-champs { display: flex; gap: 12px; }
 .fond-champs input { flex: 1; min-width: 0; height: 48px; padding: 2px; }
+
+/* V0.19.43 : sticker vidéo, écran de coupe */
+.stk-coupe { position: fixed; inset: 0; z-index: 130; display: flex; flex-direction: column; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); background: #111; color: #fff; }
+.stk-coupe-fermer { align-self: flex-start; width: 44px; height: 44px; border: 0; background: none; color: #fff; font-size: 1.4rem; }
+.stk-coupe .ap-coupe { position: static; flex: none; }
+.stk-coupe .cp-infos { display: none; }
+.stk-coupe-video { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+.stk-coupe p { margin: 0; text-align: center; }

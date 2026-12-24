@@ -319,7 +319,8 @@ export function creerPanneau({ envoyer }) {
     }
   }
   // Envois rapides : on ne reconstruit pas la grille sous le doigt (sinon le toucher suivant serait perdu).
-  let doigt = false, attente = 0;
+  let doigt = false, attente = 0, bouge = -1000;
+  defile.addEventListener("scroll", (e) => { if (e.isTrusted) bouge = performance.now(); }, { passive: true });
   const replacer = () => { clearTimeout(attente); attente = setTimeout(() => (doigt ? replacer() : rafraichir()), 60); };
   defile.addEventListener("pointerdown", () => { doigt = true; });
   for (const n of ["pointerup", "pointercancel"]) defile.addEventListener(n, () => { doigt = false; });
@@ -329,8 +330,7 @@ export function creerPanneau({ envoyer }) {
     try { liste = await tous(); } catch { toast("Stickers indisponibles sur cet appareil.", "erreur"); }
     if (mien !== rang) return;
     liste = liste.filter((s) => (s.forme === "gif") === gifs);
-    const position = defile.scrollTop;
-    urls.forEach(URL.revokeObjectURL); urls = [];
+        urls.forEach(URL.revokeObjectURL); urls = [];
     for (const id of [...choisis]) if (!liste.some((s) => s.id === id)) choisis.delete(id);
     const packs = new Map(), entrees = [];
     for (const s of liste) for (const n of packsDe(s)) entrees.push([n, s, dateDans(s, n)]);
@@ -354,7 +354,9 @@ export function creerPanneau({ envoyer }) {
     }
     await Promise.all([...sections.values()].flatMap((s) => [...s.querySelectorAll("img")]).map((i) => i.decode().catch(() => {})));   // pas de clignotement
     if (mien !== rang) return;
-    if (doigt && defile.querySelector(".stk-tuile")) return replacer();
+    // Pendant un défilement (même après le lever du doigt), on attend : la position n'est plus ramenée en arrière
+    if ((doigt || performance.now() - bouge < 250) && defile.querySelector(".stk-tuile")) return replacer();
+    const position = defile.scrollTop;   // lue au dernier moment
     const avant = places();
     defile.replaceChildren(...sections.values());
     onglets.replaceChildren(...tabs.values());

@@ -1101,3 +1101,20 @@ body[data-vue="accueil"] .topbar { background: #0b6fe0; backdrop-filter: none; }
 .ac-ouvrir { margin-top: 8px; min-height: 44px; }
 .ac-pied { min-height: 0; }
 @media (max-height: 800px) { .ac-pied { display: none; } }
+
+/* --- V0.19.50 : menu de la discussion aux couleurs de l'Accueil (la conversation ouverte ne change pas) --- */
+/* Le fond bleu est toujours présent mais de hauteur nulle : il se déploie / se replie avec l'ouverture, sans saut. */
+#vue-discussion { background: linear-gradient(180deg, #0b6fe0 0, #4aa3f5 190px, #a9d3fb 360px, #dcecff 560px) no-repeat top / 100% 0; }
+#vue-discussion.compacte { background-size: 100% 100%; }
+#vue-discussion.anime { transition: background-size .28s ease; }
+body[data-ecran="app"] .topbar { transition: background-color .28s ease; }
+body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: #0b6fe0; backdrop-filter: none; }
+.chat-actions button { border-color: #fff; border-radius: 22px; background: rgba(255,255,255,.9); color: #052a7a; box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.chat-actions button:active { box-shadow: 0 3px 8px rgba(10, 76, 171, .14); }
+.chat-actions .bloc { width: 48px; height: 48px; border-radius: 18px; background: linear-gradient(160deg, #ff6f86, #ee1f55); }
+.chat-actions button:nth-child(2) .bloc { background: linear-gradient(160deg, #a66bff, #6a22e8); }
+.chat-actions button:nth-child(3) .bloc { background: linear-gradient(160deg, #3fb0ff, #0866ee); }
+.chat-actions svg { width: 26px; height: 26px; stroke: #fff; stroke-width: 2; }
+.chat-actions small { font-weight: 700; }
+.chat.compact { border-color: #fff; border-radius: 26px; box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+@media (prefers-reduced-motion: reduce) { #vue-discussion.anime, body[data-ecran="app"] .topbar { transition: none; } }

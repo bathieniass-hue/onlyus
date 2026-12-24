@@ -55,6 +55,18 @@ function jaillir(x, y, nombre, portee, duree) {
   }
 }
 
+// Changement d'écran : des vagues partent du doigt et traversent tout l'écran, comme sur l'eau
+function vagueDEau(x, y) {
+  if (calme()) return;
+  const rayon = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 1.2;
+  [0, 180, 360, 540].forEach((delay, i) => {
+    eclat(x, y, { width: rayon * 2 + "px", height: rayon * 2 + "px", margin: -rayon + "px", borderRadius: "50%",
+      background: "radial-gradient(circle closest-side, rgba(255,255,255,0) 62%, rgba(125,200,240,.45) 76%, rgba(255,255,255,.95) 84%, rgba(125,200,240,.35) 91%, rgba(255,255,255,0) 100%)" },
+      [{ opacity: 1 - i * .18, transform: "scale(.02)" }, { opacity: 0, transform: "scale(1)" }],
+      { delay, duration: 1400, easing: "cubic-bezier(.25, .6, .4, 1)" });
+  });
+}
+
 // Le grand final, à partir du bouton « Commencer »
 function grandFinal(x, y) {
   navigator.vibrate?.([40, 60, 80]);
@@ -68,7 +80,7 @@ function grandFinal(x, y) {
   }
 }
 
-// Écrans 1 à 5 : le texte s'affiche, puis « toucher pour continuer », puis on attend le doigt
+// Écrans 1 à 5 : un toucher suffit à tout moment ; « toucher pour continuer » s'affiche après le texte
 function attendreToucher(ecran) {
   // Le voile automatique de l'écran est retiré ; son délai indique la fin de la lecture du texte
   const voile = ecran.querySelector(".intro-voile");
@@ -79,12 +91,12 @@ function attendreToucher(ecran) {
   indice.className = "intro-indice";
   indice.textContent = "toucher pour continuer";
   ecran.append(indice);
-  let pret = false;
-  indice.animate([{ opacity: 0 }, { opacity: 1 }], { delay: delai, duration: 700, fill: "both" })
-    .finished.then(() => { pret = true; });
+  const debut = performance.now();
+  indice.animate([{ opacity: 0 }, { opacity: 1 }], { delay: delai, duration: 700, fill: "both" });
 
-  return new Promise((resoudre) => ecran.addEventListener("click", function suite() {
-    if (!pret) return;
+  return new Promise((resoudre) => ecran.addEventListener("click", function suite(e) {
+    if (performance.now() - debut < 400) return;   // évite de sauter un écran par un double toucher
+    vagueDEau(e.clientX, e.clientY);
     ecran.removeEventListener("click", suite);
     indice.remove();
     const fondu = document.createElement("div");

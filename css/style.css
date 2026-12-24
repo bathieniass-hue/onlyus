@@ -1161,4 +1161,8 @@ body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: 
 .chat:not(.compact) .chat-entete .btn-points, .chat:not(.compact) .chat-entete .chat-retour { color: #052a7a; }
 .chat:not(.compact) .bandeau-epingles { background: #fff; color: #052a7a; border-radius: 14px; box-shadow: 0 4px 10px rgba(0, 0, 0, .22); }
 .chat:not(.compact) .bandeau-epingles * { color: #052a7a; }
-.chat:not(.compact) .composer { background: #fff; border-radius: 14px 14px 0 0; box-shadow: 0 -2px 8px rgba(0, 0, 0, .10); }
+
+/* --- V0.19.54 : saisie comme avant avec ombre plus nette ; épinglés collés au haut, pleine largeur. --- */
+.chat:not(.compact) .composer .champ-saisie, .chat:not(.compact) .composer .envoyer { box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 2px 10px rgba(0, 0, 0, .28); }
+.chat:not(.compact):has(.bandeau-epingles:not([hidden])) .chat-entete { border-radius: 0; box-shadow: none; }
+.chat:not(.compact) .bandeau-epingles { width: 100%; margin: 0; border-top: 1px solid rgba(0, 0, 0, .08); border-radius: 0 0 14px 14px; }

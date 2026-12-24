@@ -873,6 +873,8 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 .stk-contour { outline-width: 2px; outline-offset: -2px; }
 .stk-tuile.stk-contour { outline: 0; }
 .stk-tuile img { width: auto; height: auto; max-width: 100%; max-height: 100%; margin: auto; }
+.sticker-img.stk-contour { outline: 0; }
+.sticker-img.stk-contour img { outline: 2px solid #fff; outline-offset: -2px; border-radius: inherit; }   /* sur l'image : l'ombre ne masque plus le trait */
 .stk-tuile.stk-contour img { outline: 1.5px solid #fff; outline-offset: -1.5px; }
 .stk-apercu { width: auto; height: auto; max-width: 150px; max-height: 150px; }
 .stk-choix[aria-pressed="true"] { background: var(--c100); }
@@ -1012,3 +1014,11 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 .vers-bas { position: absolute; right: 12px; bottom: 10px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: var(--c700); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
 .vers-bas svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .vers-bas[hidden], .chat.compact .vers-bas { display: none; }
+
+/* V0.19.42 : palette des fonds */
+.fonds-corps { overflow-y: auto; }
+.fond-palette { position: fixed; inset: 0; z-index: 125; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
+.fond-palette > div { width: min(82vw, 320px); display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 20px; background: #fff; }
+.fond-apercu { height: 180px; border-radius: 14px; }
+.fond-champs { display: flex; gap: 12px; }
+.fond-champs input { flex: 1; min-width: 0; height: 48px; padding: 2px; }

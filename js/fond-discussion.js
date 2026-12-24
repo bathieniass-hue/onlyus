@@ -6,20 +6,20 @@ import { couche } from "./navigation.js";
 import { elementMessage } from "./chat.js";
 import { EXEMPLES } from "./theme-discussion.js";
 import * as local from "./local-db.js";
-import { DEGRADES_ANIMES, MOTIFS, ANIMES } from "./fonds-motifs.js";
+import { DEGRADES_ANIMES, MOTIFS, ANIMES, FORMES, degradePerso, animePerso } from "./fonds-motifs.js";
 
 const CLE = "fond-discussion";
 let adresse = null;
 
-function poser(blob) {
+function poser(blob, noir = 0) {
   if (adresse) URL.revokeObjectURL(adresse);
   adresse = blob ? URL.createObjectURL(blob) : null;
   const racine = document.documentElement.style;
-  if (adresse) racine.setProperty("--fond-chat", `url("${adresse}")`); else racine.removeProperty("--fond-chat");
+  if (adresse) racine.setProperty("--fond-chat", `${noir ? `linear-gradient(rgba(0,0,0,${noir}), rgba(0,0,0,${noir})), ` : ""}url("${adresse}")`); else racine.removeProperty("--fond-chat");
 }
 
 export const aUnFond = () => Boolean(adresse);
-export async function appliquerFond() { poser(await local.lireMeta(CLE)); }   // à chaque ouverture du compte
+export async function appliquerFond() { poser(await local.lireMeta(CLE), (await local.lireMeta("fond-noir")) || 0); }   // à chaque ouverture du compte
 export async function retirerFond() { await local.ecrireMeta(CLE, null); await local.ecrireMeta("fond-choix", null); poser(null); }
 
 const champ = typeof document === "undefined" ? null : el("input", { type: "file", accept: "image/*", hidden: true });
@@ -41,8 +41,7 @@ export function choisirFond(apres) {
     if (!fichier) return;
     if (await estAnimee(fichier)) {
       if (fichier.size > 8 * 1024 * 1024) return toast("Photo animée trop lourde (8 Mo au maximum).", "erreur");
-      if (!(await enregistrer(fichier, { id: String(Date.now()), anime: true, source: fichier, apercu: fichier }))) return toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur");
-      return apres();
+      return apercu(fichier, { id: String(Date.now()), anime: true, source: fichier, apercu: fichier }, apres);
     }
     try { const image = await reduire(fichier); editer(image, apres, { source: await enJpeg(image) }); }
     catch { toast("Cette image ne peut pas être lue.", "erreur"); }
@@ -55,17 +54,54 @@ async function estAnimee(f) {
   return f.type === "image/webp" && (await f.slice(0, 64).text()).includes("ANIM");
 }
 
-// Palette : une ou deux couleurs choisies, avec aperçu, puis l'écran de retouche habituel
-function palette(nombre, apres) {
+const bulles = () => {
+  const base = { statut: "ok", supprime: false, media: null, reply_to: null, created_at: new Date().toISOString(), lu: true, distribue: true };
+  return el("ul", { class: "msgs", "aria-hidden": "true" }, ...EXEMPLES.map((body, i) => elementMessage({ ...base, id: `fond-${i}`, body, sender_id: i % 2 ? state.me.id : "apercu-autre" })));
+};
+
+// Aperçu avant validation. blob null = « Par défaut ».
+function apercu(blob, fiche, apres) {
+  let noir = fiche.noir || 0;
+  const u = blob && URL.createObjectURL(blob);
+  const ombre = el("div", { class: "fond-ombre" });
+  const teinter = () => { ombre.style.opacity = noir; };
+  const fermer = () => { ecran.remove(); if (u) URL.revokeObjectURL(u); removeEventListener("hashchange", fermer); };
+  const curseur = el("input", { type: "range", min: "0", max: "100", value: String(Math.round(noir * 100)), "aria-label": "Assombrir le fond",
+    oninput: () => { noir = curseur.value / 100; teinter(); } });
+  const valider = el("button", { type: "button", class: "btn btn-principal", text: "✓ Valider", onclick: async () => {
+    valider.disabled = true;
+    if (!blob) await retirerFond();
+    else if (!(await enregistrer(blob, { ...fiche, noir }))) { valider.disabled = false; return toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur"); }
+    fermer(); apres();
+  } });
+  const scene = el("div", { class: blob ? "fond-scene" : "fond-scene fond-blanc" }, u ? el("img", { class: "fond-image", src: u, alt: "" }) : null, ombre, bulles(), blob ? el("div", { class: "fond-noir" }, curseur) : null);
+  const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu du fond" },
+    el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, valider)), scene);
+  teinter();
+  document.body.append(ecran);
+  couche(fermer, () => ecran.isConnected);
+  addEventListener("hashchange", fermer);
+}
+
+// Palette : une ou deux couleurs, avec aperçu. dessin(a, b, forme) pour les fonds animés personnalisés.
+function palette(nombre, suite, dessin, formes = []) {
   const champs = ["#8ec5fc", "#f6b8c8"].slice(0, nombre).map((v, i) => el("input", { type: "color", class: "fond-couleur", value: v, "aria-label": `Couleur ${i + 1}` }));
-  const apercu = el("div", { class: "fond-apercu" });
-  const couleurs = () => champs.map((c) => c.value);
-  const peindre = () => { const [a, b = a] = couleurs(); apercu.style.background = `linear-gradient(170deg, ${a}, ${b})`; };
+  const choixForme = formes.length ? el("select", { class: "fond-forme", "aria-label": "Forme" }, ...formes.map((f) => el("option", { value: f, text: f }))) : null;
+  const vue = el("div", { class: "fond-apercu" });
+  const valeurs = () => [champs[0].value, champs[1]?.value ?? champs[0].value, choixForme?.value];
+  let u = null;
+  const peindre = () => {
+    const [a, b, f] = valeurs();
+    if (u) URL.revokeObjectURL(u);
+    u = dessin ? URL.createObjectURL(new Blob([dessin(a, b, f)], { type: "image/svg+xml" })) : null;
+    vue.style.background = u ? `url("${u}") center / cover` : `linear-gradient(170deg, ${a}, ${b})`;
+  };
   champs.forEach((c) => c.addEventListener("input", peindre));
-  const fermer = () => { boite.remove(); removeEventListener("hashchange", fermer); };
+  choixForme?.addEventListener("change", peindre);
+  const fermer = () => { boite.remove(); if (u) URL.revokeObjectURL(u); removeEventListener("hashchange", fermer); };
   const boite = el("div", { class: "fond-palette", role: "dialog", "aria-modal": "true", "aria-label": "Choisir des couleurs" },
-    el("div", {}, apercu, el("div", { class: "fond-champs" }, ...champs),
-      el("button", { type: "button", class: "btn btn-principal", text: "✓ Valider", onclick: () => { const t = couleurs(); fermer(); choisirTeinte(t, t.join(">"), apres); } }),
+    el("div", {}, vue, el("div", { class: "fond-champs" }, ...champs), choixForme,
+      el("button", { type: "button", class: "btn btn-principal", text: "Suivant", onclick: () => { const v = valeurs(); fermer(); suite(...v); } }),
       el("button", { type: "button", class: "btn btn-secondaire", text: "Annuler", onclick: fermer })));
   peindre();
   document.body.append(boite);
@@ -76,13 +112,15 @@ function palette(nombre, apres) {
 /** Garde le fond (actif + liste des récents avec son cadrage, pour pouvoir le réajuster). */
 async function enregistrer(blob, fiche) {
   if (!blob || (await local.ecrireMeta(CLE, blob)) === null) return false;
-  if (fiche.teinte) { await local.ecrireMeta(CHOIX, fiche.id); poser(blob); return true; }   // les couleurs ne vont pas dans les récents
+  const voile = fiche.anime || fiche.voile ? fiche.noir || 0 : 0;
+  await local.ecrireMeta("fond-noir", voile);
+  if (fiche.teinte) { await local.ecrireMeta(CHOIX, fiche.id); poser(blob, voile); return true; }   // les couleurs ne vont pas dans les récents
   const liste = (await local.lireMeta(HISTORIQUE)) || [];
   const rang = liste.findIndex((f) => f.id === fiche.id);
   if (rang >= 0) liste[rang] = fiche; else liste.push(fiche);
   await local.ecrireMeta(HISTORIQUE, liste.slice(-MAX_FONDS));
   await local.ecrireMeta(CHOIX, fiche.id);
-  poser(blob);
+  poser(blob, voile);
   return true;
 }
 
@@ -98,9 +136,11 @@ function choisirTeinte([haut, bas = haut], cle, apres) {
 /** Écran « Fond » : récents + galerie, couleurs, dragées. */
 export async function ouvrirFonds(apres) {
   const corps = el("div", { class: "fonds-corps" });
-  let adresses = [];
+  let adresses = [];   // récents (renouvelées à chaque affichage)
+  const fixes = [];    // dessins (gardées tant que l'écran est ouvert)
+  const marquer = (b, id) => { b.dataset.choix = id; return b; };
   const liberer = () => { adresses.forEach(URL.revokeObjectURL); adresses = []; };
-  const fermer = () => { ecran.remove(); liberer(); removeEventListener("hashchange", fermer); apres(); };   // le menu Thème se met à jour à la fermeture
+  const fermer = () => { ecran.remove(); liberer(); fixes.forEach(URL.revokeObjectURL); removeEventListener("hashchange", fermer); apres(); };   // le menu Thème se met à jour à la fermeture
   // Mini écran avec des bulles vides.
   const vignette = (nom, choisi, clic, fond) => {
     const b = el("button", { type: "button", class: "fonds-ecran", "aria-label": nom, "aria-pressed": String(choisi), onclick: clic },
@@ -120,29 +160,42 @@ export async function ouvrirFonds(apres) {
     liberer();
     const recents = liste.map((f, i) => {
       const u = URL.createObjectURL(f.apercu); adresses.push(u);
-      return vignette(`Ma photo ${i + 1} : ajuster`, f.id === choix, async () => {
-        if (f.anime) { await enregistrer(f.source, f); return rafraichir(); }
+      return marquer(vignette(`Ma photo ${i + 1} : ajuster`, false, async () => {
+        if (f.anime) return apercu(f.source, f, rafraichir);
         try { editer(await reduire(f.source), rafraichir, f); } catch { toast("Cette image ne peut pas être lue.", "erreur"); }
-      }, `url("${u}") center / cover`);
+      }, `url("${u}") center / cover`), f.id);
     });
     const plus = el("button", { type: "button", class: "fonds-ecran fonds-plus", "aria-label": "Choisir une photo dans la galerie", onclick: () => choisirFond(rafraichir) });
     plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01"/></svg><b>+</b>';
     const teinte = (t) => {
       const cle = t.join(">");
-      return vignette(t.length > 1 ? `Dégradé ${cle}` : `Couleur ${cle}`, choix === cle, () => choisirTeinte(t, cle, rafraichir),
-        t.length > 1 ? `linear-gradient(170deg, ${t[0]}, ${t[1]})` : t[0]);
+      return marquer(vignette(t.length > 1 ? `Dégradé ${cle}` : `Couleur ${cle}`, false, () => choisirTeinte(t, cle, rafraichir),
+        t.length > 1 ? `linear-gradient(170deg, ${t[0]}, ${t[1]})` : t[0]), cle);
     };
-    const parDefaut = vignette("Par défaut", !actif, async () => { await retirerFond(); rafraichir(); }, "#fff");
-    const plusCouleurs = (nom, nombre) => el("button", { type: "button", class: "fonds-ecran fonds-plus", "aria-label": nom, onclick: () => palette(nombre, rafraichir) }, el("b", { text: nom }));
-    // Fonds dessinés : appliqués directement (le mouvement serait perdu dans l'écran de retouche)
+    const perso = (nombre, clic) => el("button", { type: "button", class: "fonds-ecran fonds-plus", onclick: clic }, el("b", { text: nombre }));
+    // Fonds dessinés : aperçu puis validation
     const dessin = ([id, code]) => {
-      const blob = new Blob([code], { type: "image/svg+xml" }), u = URL.createObjectURL(blob); adresses.push(u);
-      return vignette(`Fond ${id}`, choix === id, async () => { await enregistrer(blob, { id, teinte: true }); rafraichir(); }, `url("${u}") center / cover`);
+      const blob = new Blob([code], { type: "image/svg+xml" }), u = URL.createObjectURL(blob); fixes.push(u);
+      return marquer(vignette(`Fond ${id}`, false, () => apercu(blob, { id, teinte: true, voile: true }, rafraichir), `url("${u}") center / cover`), id);
     };
-    const defilements = [...corps.querySelectorAll(".fonds-rangee")].map((r) => r.scrollLeft);
-    corps.replaceChildren(rangee("Récents", ...recents, plus), rangee("Couleurs", parDefaut, ...[...COULEURS, ...PASTELS].map((c) => teinte([c])), plusCouleurs("Plus", 1)), rangee("Dégradés", ...DEGRADES.map(teinte), plusCouleurs("Perso", 2)),
-      rangee("Dégradés animés", ...DEGRADES_ANIMES.map(dessin)), rangee("Motifs", ...MOTIFS.map(dessin)), rangee("Animés", ...ANIMES.map(dessin)));
-    corps.querySelectorAll(".fonds-rangee").forEach((r, i) => { r.scrollLeft = defilements[i] || 0; });
+    const teinteUnie = (a, b) => choisirTeinte(a === b ? [a] : [a, b], a === b ? a : `${a}>${b}`, rafraichir);
+    const animePar = (code, id) => apercu(new Blob([code], { type: "image/svg+xml" }), { id, teinte: true, voile: true }, rafraichir);
+    const rangeeRecents = rangee("Récents", ...recents, plus);
+    if (corps.firstChild) {
+      const ancienne = corps.firstChild.querySelector(".fonds-rangee"), x = ancienne.scrollLeft;
+      corps.firstChild.replaceWith(rangeeRecents);
+      rangeeRecents.querySelector(".fonds-rangee").scrollLeft = x;
+    } else {
+      const parDefaut = marquer(vignette("Par défaut", false, () => apercu(null, {}, rafraichir), "#fff"), "defaut");
+      corps.append(rangeeRecents,
+        rangee("Couleurs", parDefaut, ...[...COULEURS, ...PASTELS].map((c) => teinte([c])), perso("Plus", () => palette(1, teinteUnie))),
+        rangee("Dégradés", ...DEGRADES.map(teinte), perso("Personnalisé", () => palette(2, teinteUnie))),
+        rangee("Dégradés animés", ...DEGRADES_ANIMES.map(dessin), perso("Personnalisé", () => palette(2, (a, b) => animePar(degradePerso(a, b), `pd:${a}:${b}`), degradePerso))),
+        rangee("Motifs", ...MOTIFS.map(dessin)),
+        rangee("Animés", ...ANIMES.map(dessin), perso("Personnalisé", () => palette(2, (a, b, f) => animePar(animePerso(a, b, f), `pa:${a}:${b}:${f}`), animePerso, Object.keys(FORMES)))));
+    }
+    const coche = actif ? choix : "defaut";
+    for (const v of corps.querySelectorAll("[data-choix]")) v.setAttribute("aria-pressed", String(v.dataset.choix === coche));
   }
   const rafraichir = () => afficher();
   const ecran = el("div", { class: "fonds-ecran-page", role: "dialog", "aria-modal": "true", "aria-label": "Fond de discussion" },

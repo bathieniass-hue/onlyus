@@ -31,6 +31,20 @@ const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"]
   ["securite", "Sécurité", "Appareils et protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
+// V0.19.51 : icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
+const TRACES = {
+  infos: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  confidentialite: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  notifications: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  theme: '<path d="M12 4c5 0 9 3 9 7.500S17 19 12 19c-1 0-2-.1-3-.4L4 21l1.300-4.300C4 15.300 3 13.500 3 11.500 3 7 7 4 12 4z"/>',
+  securite: '<path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6z"/>',
+  maj: '<path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/>',
+};
+function iconeEntree(id) {
+  const b = el("b", { class: "pr-ico", "aria-hidden": "true" });
+  b.innerHTML = `<svg viewBox="0 0 24 24">${TRACES[id]}</svg>`;
+  return b;
+}
 
 export function init(r) {
   racine = r;
@@ -123,11 +137,11 @@ function rendre() {
   const pastille = creerAvatar(me, "moyen");
   appliquerAvatar(pastille, me);
   racine.replaceChildren(
-    el("div", { class: "page" },
+    el("div", { class: "page pr" },
       el("article", { class: "carte ligne" }, pastille,
         el("div", {}, el("strong", { text: me.display_name }), el("span", { class: "discret", text: state.user.email }))),
       el("nav", { class: "carte entrees", "aria-label": "Réglages du profil" }, ...ENTREES.map(([id, titre, detail]) =>
-        el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, el("span", {}, el("strong", { text: titre }), el("small", { text: id === "maj" && majDispo() ? "Nouvelle version disponible" : detail })), el("i", { text: "›" })))),
+        el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, iconeEntree(id), el("span", {}, el("strong", { text: titre }), el("small", { text: id === "maj" && majDispo() ? "Nouvelle version disponible" : detail })), el("i", { text: "›" })))),
       el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => {
         const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour retrouver la discussion sur cet appareil.", bouton: "Déconnecter" });
         if (!oui) return;

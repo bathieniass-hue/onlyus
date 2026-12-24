@@ -279,9 +279,6 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 /* ---------- V0.9 : actions sur les messages ---------- */
 @media (pointer: coarse) { .msgs .bulle { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 .msg { -webkit-tap-highlight-color: transparent; }
-.msg.surligne .bulle { animation: surligne 2.2s ease-out; }
-@keyframes surligne { 0%, 55% { box-shadow: 0 0 0 4px var(--c300); } 100% { box-shadow: 0 1px 2px rgba(12, 74, 110, .08); } }
-@media (prefers-reduced-motion: reduce) { .msg.surligne .bulle { animation: none; outline: 2px solid var(--c400); } }
 .marque-epingle { width: 12px; height: 12px; fill: currentColor; opacity: .7; margin-right: 3px; vertical-align: -1px; }
 .ico { fill: currentColor; flex: none; }
 
@@ -1000,3 +997,18 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 .bulle.photo .pied-photo > small { float: right; clear: none; margin: 8px -2px -1px 10px; }   /* heure à côté d'une légende courte */
 .album-liste button { position: relative; }
 .album-liste .video-jouer { pointer-events: none; }
+
+/* V0.19.41 : calque bleu foncé sur le message retrouvé */
+.msg.surligne::after { content: ""; position: absolute; inset: 0; z-index: 5; background: rgba(2, 103, 165, .45); pointer-events: none; animation: surligne 2.2s ease-in-out both; }
+@keyframes surligne { 0%, 100% { opacity: 0; } 15%, 70% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .msg.surligne::after { animation: none; } }
+/* Ombre légère : les messages ne se confondent plus avec le fond */
+.msgs .msg .bulle { box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
+.msgs .msg .bulle.sticker.libre { box-shadow: none; }
+.msgs .bulle.sticker.libre img { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .25)); }
+.composer .champ-saisie, .composer .envoyer { box-shadow: 0 1px 6px rgba(0, 0, 0, .2); }
+/* Bouton « revenir en bas » */
+.vers-bas-ancre { position: relative; height: 0; z-index: 6; }
+.vers-bas { position: absolute; right: 12px; bottom: 10px; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: var(--c700); box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.vers-bas svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.vers-bas[hidden], .chat.compact .vers-bas { display: none; }

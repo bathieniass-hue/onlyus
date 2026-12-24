@@ -1,6 +1,7 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.46";
+export const VERSION = "0.19.47";
 export const $ = (sel) => document.querySelector(sel);
+export const couleurBarre = (c) => $('meta[name="theme-color"]')?.setAttribute("content", c);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
 export function boutonRetour(libelle, surClic, classe = "") {
   const b = el("button", { type: "button", class: ("btn-retour " + classe).trim(), "aria-label": libelle, onclick: surClic });
@@ -37,6 +38,7 @@ export function afficherEcran(nom) {
   for (const e of ECRANS) $(`#ecran-${e}`).hidden = e !== nom;
   $("#nav").hidden = nom !== "app";
   document.body.dataset.ecran = nom;
+  if (nom !== "app") { delete document.body.dataset.vue; couleurBarre("#e0f2fe"); }
 }
 
 let minuteur;

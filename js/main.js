@@ -3,7 +3,7 @@
 // contourner le frontend ne donne accès à rien.
 import { conversationOuverte, CONVERSATION, naviguer, armerRetour } from "./navigation.js";
 import { sb, configOk, cleRefusee, sessionEnregistree, sessionConnue, restaurerSession, sauvegarderSession, effacerSecours, sortieVolontaire, acquitterSortie } from "./supabase.js";
-import { $, afficherEcran, toast, traduireErreur } from "./ui.js";
+import { $, afficherEcran, toast, traduireErreur, couleurBarre } from "./ui.js";
 import { appliquerFond } from "./fond-discussion.js";
 import { state, reinitialiser } from "./state.js";
 import { chargerProfils, chargerProfilsLocaux } from "./profiles.js";
@@ -339,6 +339,8 @@ function route() {
   });
   if (conversationOuverte()) $("#pastille-chat").hidden = true;
   VUES[vueCourante].show(sous);
+  document.body.dataset.vue = vueCourante;
+  couleurBarre(vueCourante === "accueil" ? "#0b6fe0" : "#e0f2fe");   // barre du téléphone fondue avec l'écran
   presence.evaluer();
   photoNotif();
 }

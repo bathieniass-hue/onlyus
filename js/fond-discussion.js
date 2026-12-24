@@ -6,6 +6,7 @@ import { couche } from "./navigation.js";
 import { elementMessage } from "./chat.js";
 import { EXEMPLES } from "./theme-discussion.js";
 import * as local from "./local-db.js";
+import { preparer, composer } from "./diaporama.js";
 import { DEGRADES_ANIMES, MOTIFS, ANIMES, FORMES, degradePerso, animePerso } from "./fonds-motifs.js";
 
 const CLE = "fond-discussion";
@@ -62,21 +63,34 @@ const bulles = () => {
 // Aperçu avant validation. blob null = « Par défaut ».
 function apercu(blob, fiche, apres) {
   let noir = fiche.noir || 0;
-  const u = blob && URL.createObjectURL(blob);
+  let u = blob && URL.createObjectURL(blob);
   const ombre = el("div", { class: "fond-ombre" });
   const teinter = () => { ombre.style.opacity = noir; };
   const fermer = () => { ecran.remove(); if (u) URL.revokeObjectURL(u); removeEventListener("hashchange", fermer); };
   const curseur = el("input", { type: "range", min: "0", max: "100", value: String(Math.round(noir * 100)), "aria-label": "Assombrir le fond",
     oninput: () => { noir = curseur.value / 100; teinter(); } });
+  // Diaporama : réglage de la durée de chaque photo
+  let duree = fiche.diapo?.duree, reglage = null;
+  if (fiche.diapo) {
+    const texte = el("span", { text: `${duree} s par photo` });
+    const choix = el("input", { type: "range", min: "3", max: "30", value: String(duree), "aria-label": "Durée de chaque photo",
+      oninput: () => { duree = Number(choix.value); texte.textContent = `${duree} s par photo`; },
+      onchange: () => {
+        blob = composer(fiche.diapo.photos, duree);
+        URL.revokeObjectURL(u); u = URL.createObjectURL(blob);
+        ecran.querySelector(".fond-image").src = u;
+      } });
+    reglage = el("div", { class: "fond-duree" }, texte, choix);
+  }
   const valider = el("button", { type: "button", class: "btn btn-principal", text: "✓ Valider", onclick: async () => {
     valider.disabled = true;
     if (!blob) await retirerFond();
-    else if (!(await enregistrer(blob, { ...fiche, noir }))) { valider.disabled = false; return toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur"); }
+    else if (!(await enregistrer(blob, { ...fiche, noir, ...(fiche.diapo ? { source: blob, apercu: blob, diapo: { photos: fiche.diapo.photos, duree } } : {}) }))) { valider.disabled = false; return toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur"); }
     fermer(); apres();
   } });
   const scene = el("div", { class: blob ? "fond-scene" : "fond-scene fond-blanc" }, u ? el("img", { class: "fond-image", src: u, alt: "" }) : null, ombre, bulles(), blob ? el("div", { class: "fond-noir" }, curseur) : null);
   const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu du fond" },
-    el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, valider)), scene);
+    el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, valider)), reglage, scene);
   teinter();
   document.body.append(ecran);
   couche(fermer, () => ecran.isConnected);
@@ -107,6 +121,21 @@ function palette(nombre, suite, dessin, formes = []) {
   document.body.append(boite);
   couche(fermer, () => boite.isConnected);
   addEventListener("hashchange", fermer);
+}
+
+function choisirDiaporama(apres) {
+  const entree = el("input", { type: "file", accept: "image/*", multiple: true });
+  entree.addEventListener("change", async () => {
+    const fichiers = [...entree.files];
+    if (fichiers.length < 2 || fichiers.length > 8) return toast("Choisissez de 2 à 8 photos.", "erreur");
+    try {
+      const photos = [];
+      for (const f of fichiers) photos.push(await preparer(f));
+      const blob = composer(photos, 8);
+      apercu(blob, { id: String(Date.now()), anime: true, source: blob, apercu: blob, diapo: { photos, duree: 8 } }, apres);
+    } catch { toast("Une de ces images ne peut pas être lue.", "erreur"); }
+  });
+  entree.click();
 }
 
 /** Garde le fond (actif + liste des récents avec son cadrage, pour pouvoir le réajuster). */
@@ -180,7 +209,7 @@ export async function ouvrirFonds(apres) {
     };
     const teinteUnie = (a, b) => choisirTeinte(a === b ? [a] : [a, b], a === b ? a : `${a}>${b}`, rafraichir);
     const animePar = (code, id) => apercu(new Blob([code], { type: "image/svg+xml" }), { id, teinte: true, voile: true }, rafraichir);
-    const rangeeRecents = rangee("Récents", ...recents, plus);
+    const rangeeRecents = rangee("Récents", ...recents, plus, el("button", { type: "button", class: "fonds-ecran fonds-plus", onclick: () => choisirDiaporama(rafraichir) }, el("b", { text: "Diaporama" })));
     if (corps.firstChild) {
       const ancienne = corps.firstChild.querySelector(".fonds-rangee"), x = ancienne.scrollLeft;
       corps.firstChild.replaceWith(rangeeRecents);

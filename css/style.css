@@ -103,20 +103,16 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--c500); ou
 
 /* --- Navigation basse --- */
 .nav {
-  flex: none; display: flex; padding-bottom: env(safe-area-inset-bottom);
-  background: linear-gradient(90deg, #0c4a6e, #0369a1, #0ea5e9, #0369a1, #0c4a6e); background-size: 300% 100%;
-  animation: nav-flux 9s ease-in-out infinite alternate;
-  box-shadow: 0 -3px 14px rgba(0, 0, 0, .3);   /* lueur sombre : remplace le trait de séparation */
+  flex: none; display: flex; gap: 6px; margin: 4px 10px calc(env(safe-area-inset-bottom) + 8px); padding: 6px;
+  background: linear-gradient(180deg, #0a4cab, #073a8a); border-radius: 26px; box-shadow: 0 6px 18px rgba(6, 50, 120, .35);
 }
-@keyframes nav-flux { to { background-position: 100% 0; } }
-@media (prefers-reduced-motion: reduce) { .nav { animation: none; } }
 .nav a {
-  flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 8px 4px 6px; color: rgba(255, 255, 255, .65); text-decoration: none; font-size: .74rem; font-weight: 600;
+  flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 20px;
+  padding: 7px 4px 5px; color: rgba(255, 255, 255, .8); text-decoration: none; font-size: .74rem; font-weight: 600;
 }
 .nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.nav a.actif { color: #fff; }
-.nav a.actif svg { fill: rgba(255, 255, 255, .28); }
+.nav a.actif { color: #fff; background: linear-gradient(180deg, #2b9bff, #0a6ae6); }
+.nav a.actif svg { fill: #fff; }
 .pastille { position: absolute; top: 6px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; }
 body.clavier .nav, body.emojis-ouverts .nav, body.pieces-ouvertes .nav, body.saisie-fige .nav { display: none; }
 
@@ -1043,3 +1039,64 @@ textarea.ap-legende { field-sizing: content; height: auto; min-height: 46px; max
 /* V0.19.45 : diaporama */
 .fond-duree { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px 10px; background: #fff; color: #10212b; font-size: .85rem; }
 .fond-duree input { flex: 1; min-width: 0; }
+
+/* --- V0.19.47 : nouvel Accueil --- */
+body[data-ecran="app"][data-vue="accueil"] { background: #dcecff; }
+body[data-vue="accueil"] .topbar { background: #0b6fe0; backdrop-filter: none; }
+.page.ac { min-height: 100%; gap: 12px; padding: calc(env(safe-area-inset-top) + 10px) 14px 0; color: #0b1f45;
+  background: linear-gradient(180deg, #0b6fe0 0, #4aa3f5 190px, #a9d3fb 360px, #dcecff 560px); }
+.ac > * { flex: none; }
+.ac-ico { display: inline-grid; flex: none; width: 24px; height: 24px; }
+.ac-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico-coeur svg, .ico-duo svg { fill: currentColor; }
+.ac-haut { display: flex; align-items: center; justify-content: space-between; }
+.ac-logo { margin: 0; display: flex; align-items: center; font-size: 1.85rem; font-style: italic; color: #fff; letter-spacing: -.5px; }
+.ac-logo .ac-ico { width: 40px; height: 38px; margin-right: -6px; color: #ffa3d1; }
+.ac-logo .ac-ico svg { stroke-width: 3; }
+.ac-logo em { color: #ffa3d1; }
+.ac-reglage { display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
+.ac-reglage .ac-ico { width: 30px; height: 30px; }
+.ac-scene { position: relative; display: flex; justify-content: center; margin: -10px 0 -34px; }
+.ac-duo { width: min(78%, 330px); height: auto; margin-right: 12%; -webkit-mask-image: linear-gradient(#000 82%, transparent); mask-image: linear-gradient(#000 82%, transparent); }
+.ac-c { position: absolute; color: #ff5ca8; }
+.ac-c.c1 { left: 7%; top: 30%; rotate: -18deg; width: 30px; height: 30px; }
+.ac-c.c2 { left: 15%; top: 14%; color: rgba(255,255,255,.75); }
+.ac-c.c3 { right: 24%; top: 4%; rotate: 14deg; }
+.ac-c.c4 { right: 6%; top: 24%; width: 18px; height: 18px; }
+.ac-devise { position: absolute; right: -4px; top: 40%; width: 6.4em; rotate: -9deg; text-align: center; font: italic 700 1.12rem/1.2 "Dancing Script", cursive; color: #fff; text-shadow: 0 1px 6px rgba(3, 50, 130, .7); }
+.ac-salut { position: relative; margin: 0 6px; padding: 6px 12px 10px; text-align: center; border-radius: 34px; background: rgba(235, 246, 255, .82); border: 1px solid #fff; backdrop-filter: blur(8px); color: #052a7a; }
+.ac-salut p { font-weight: 700; }
+.ac-salut h2 { margin: 0; font-size: 1.8rem; line-height: 1.15; color: #052a7a; overflow-wrap: anywhere; }
+.ac-salut .ac-ico { color: #0a6ae6; vertical-align: -2px; }
+.ac-carte { padding: 14px 16px; border-radius: 26px; background: rgba(255, 255, 255, .94); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.ac-titre { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: #0a47b0; }
+.ac-titre h3 { margin: 0; font-size: 1rem; flex: 1; color: #0a3d9c; }
+.ac-quand { font-size: .8rem; color: var(--gris); }
+.ac-carte .avatar { position: static; width: 68px; height: 68px; font-size: 1.7rem; color: #fff; background: linear-gradient(160deg, #2b8cf5, #0a4fc4); box-shadow: 0 3px 10px rgba(10, 76, 171, .3); }
+.ac-carte .ligne > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ac-carte .apercu { margin: 0; font-weight: 600; }
+.ac-raccourcis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ac-raccourci { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px; border: 1px solid #fff; border-radius: 22px; background: rgba(255,255,255,.65); font: 700 .76rem system-ui, sans-serif; color: #052a7a; cursor: pointer; }
+.ac-raccourci .ac-ico { width: 54px; height: 54px; padding: 13px; border-radius: 18px; color: #fff; background: linear-gradient(160deg, #ff6f86, #ee1f55); }
+.r-musique .ac-ico { background: linear-gradient(160deg, #a66bff, #6a22e8); }
+.r-calendrier .ac-ico { background: linear-gradient(160deg, #3fb0ff, #0866ee); }
+.r-coeur .ac-ico { background: linear-gradient(160deg, #ff6cc0, #e4128c); }
+.r-coeur .ac-ico svg { fill: none; }
+.ac-ouvrir { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; min-height: 48px; border-radius: 99px; background: linear-gradient(90deg, #0a5ce0, #0d86f5); color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 5px 14px rgba(10, 92, 224, .35); }
+.ac-pied { display: flex; justify-content: center; align-items: flex-end; min-height: 40px; color: #1784ee; padding-bottom: 4px; }
+.ac-pied .ac-ico { width: 34px; height: 34px; rotate: -12deg; }
+.ac-pied .ac-ico + .ac-ico { width: 24px; height: 24px; margin-left: -6px; rotate: 14deg; }
+.ac-pied svg, .ico-coeur.ac-c svg { stroke-width: 1.5; }
+.ac-pied .ac-ico svg { fill: none; }
+/* Tout l'Accueil tient sur un écran de téléphone : la taille du couple suit la hauteur disponible. */
+.page.ac { gap: 10px; }
+.ac-duo { width: auto; height: clamp(160px, calc(var(--vvh, 100vh) - 540px), 320px); }
+.ac-carte { padding: 12px 16px; }
+.ac-titre { margin-bottom: 6px; }
+.ac-carte .avatar { width: 58px; height: 58px; }
+.ac-raccourci .ac-ico { width: 48px; height: 48px; padding: 11px; }
+.ac-salut { padding: 4px 12px 6px; }
+.ac-salut h2 { font-size: 1.6rem; }
+.ac-ouvrir { margin-top: 8px; min-height: 44px; }
+.ac-pied { min-height: 0; }
+@media (max-height: 800px) { .ac-pied { display: none; } }

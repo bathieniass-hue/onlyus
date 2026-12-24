@@ -126,7 +126,7 @@ async function lancer() {
       courant = suivant;
       const ecran = [...document.querySelectorAll(".intro-ecran")].pop();
       const dernier = jouer === jouerEcran6;
-      passer.hidden = dernier;   // la lettre a son propre bouton « Commencer »
+      passer.hidden = dernier || MODE !== "test";   // la lettre a son propre bouton « Commencer »
       ecran.addEventListener("click", (e) => {
         if (e.target.closest("button")) {
           const r = e.target.getBoundingClientRect();

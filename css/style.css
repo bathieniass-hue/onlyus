@@ -1118,3 +1118,23 @@ body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: 
 .chat-actions small { font-weight: 700; }
 .chat.compact { border-color: #fff; border-radius: 26px; box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
 @media (prefers-reduced-motion: reduce) { #vue-discussion.anime, body[data-ecran="app"] .topbar { transition: none; } }
+
+/* --- V0.19.51 : écran principal du Profil aux couleurs de l'Accueil, en plein écran --- */
+body[data-vue="profil"]:has(#vue-profil .page.pr) .topbar { background: #0b6fe0; backdrop-filter: none; }
+#vue-profil:has(.page.pr) { background: linear-gradient(180deg, #0b6fe0 0, #4aa3f5 190px, #a9d3fb 360px, #dcecff 560px); }
+.page.pr { min-height: 100%; gap: 10px; padding: 12px 14px; }
+.page.pr > * { flex: none; }
+.page.pr > .carte { border-radius: 26px; background: rgba(255,255,255,.94); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.page.pr > .carte.ligne { padding: 14px 16px; }
+.page.pr .carte.ligne > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.page.pr > .carte.entrees { flex: 1 0 auto; display: flex; flex-direction: column; padding: 4px 14px; }
+.page.pr .entree { flex: 1 0 auto; gap: 12px; min-height: 56px; }
+.page.pr .entree span { flex: 1; min-width: 0; }
+.page.pr .entree strong { color: #052a7a; }
+.pr-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: linear-gradient(160deg, #3fb0ff, #0866ee); }
+.pr-ico svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.entree-confidentialite .pr-ico, .entree-maj .pr-ico { background: linear-gradient(160deg, #a66bff, #6a22e8); }
+.entree-notifications .pr-ico { background: linear-gradient(160deg, #ff6f86, #ee1f55); }
+.entree-theme .pr-ico { background: linear-gradient(160deg, #ff6cc0, #e4128c); }
+.page.pr > .btn { min-height: 46px; border: 1px solid #fff; border-radius: 99px; background: rgba(255,255,255,.94); color: #0a47b0; font-weight: 700; }
+.page.pr .version { margin-top: 0; color: #0a3d9c; }

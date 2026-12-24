@@ -8,10 +8,10 @@ export const CORPS_STICKER = "Sticker";
 export const CORPS_GIF = "GIF";
 const GIF_MAX = 2 * 1024 * 1024;
 const COTE = 384, QUALITE = 0.7;
-export const formeDe = (chemin) => { if (/\.gif$/.test(chemin || "")) return "gif"; const r = /_s(c?)o?\.(?:jpg|png|webp)$/.exec(chemin || ""); return r ? (r[1] ? "rond" : "carre") : null; };
+export const formeDe = (chemin) => { const r = /_s(c?)o?\.(?:jpg|png|webp|gif)$/.exec(chemin || ""); if (r) return r[1] ? "rond" : "carre"; return /\.gif$/.test(chemin || "") ? "gif" : null; };
 // V0.18.2 : le trait de contour n'est PAS dans l'image (« Modifier » peut donc l'enlever) : il est noté dans le nom du fichier
 // (« o » en plus) et dessiné par l'affichage, pour tous les appareils.
-export const contourDe = (chemin) => /_sc?o\.(?:jpg|png|webp)$/.test(chemin || "");
+export const contourDe = (chemin) => /_sc?o\.(?:jpg|png|webp|gif)$/.test(chemin || "");
 export const suffixe = (forme, contour) => (forme === "rond" ? "_sc" : "_s") + (contour ? "o" : "");
 
 // ---------- Bibliothèque (IndexedDB propre au compte, effacée à la déconnexion par local-db.js) ----------
@@ -154,8 +154,13 @@ function choisirGif() {
 }
 
 function choisirImage(fini) {
-  const entree = el("input", { type: "file", accept: "image/*" });
-  entree.addEventListener("change", () => { const f = entree.files?.[0]; if (f) ouvrirEditeur(f, fini); });
+  const entree = el("input", { type: "file", accept: "image/*,video/mp4,video/quicktime,video/webm" });
+  entree.addEventListener("change", async () => {
+    const f = entree.files?.[0]; if (!f) return;
+    if (!f.type.startsWith("video/")) return ouvrirEditeur(f, fini);
+    const { ouvrirCoupeSticker } = await import("./sticker-video.js");
+    ouvrirCoupeSticker(f, (images) => ouvrirEditeur(null, fini, { images }));
+  });
   entree.click();
 }
 // Sticker à montrer dans le panneau au prochain affichage (après un ajout aux favoris ou à un pack)
@@ -195,11 +200,11 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
     // Retirer d'UN pack (seulement si le sticker reste rangé ailleurs : il ne devient jamais introuvable).
     ...(rangee && pack && garde && packsDe(garde).includes(pack) && (packsDe(garde).length > 1 || garde.favori)
       ? [action("pack", `Retirer du pack « ${pack} »`, () => terminer({ packs: packsDe(garde).filter((p) => p !== pack) }, "Retiré du pack"))] : []),
-    action("modifier", "Modifier", () => { fermer(); ouvrirEditeur(blob, async (s) => {
+    ...(blob.type === "image/gif" ? [] : [action("modifier", "Modifier", () => { fermer(); ouvrirEditeur(blob, async (s) => {
       // Depuis le panneau, la version modifiée remplace l'ancienne ; depuis la discussion, elle s'ajoute.
       if (rangee) await base("readwrite", (st) => st.delete(id));
       await garderEtEnvoyer(s, garde ? { favori: garde.favori, favoriLe: garde.favoriLe, ...(packsDe(garde).length ? portes(garde) : {}) } : {});
-    }, { forme, contour, entier: true }); }),
+    }, { forme, contour, entier: true }); })]),
     action("creer", "Créez le vôtre", () => { fermer(); choisirImage(garderEtEnvoyer); }),
     ...(rangee ? [action("supprimer", "Supprimer", async () => { fermer(); await base("readwrite", (st) => st.delete(id)); rafraichir(); })] : []));
 
@@ -378,15 +383,17 @@ export function creerPanneau({ envoyer }) {
 // ---------- Création : la photo entière est visible, seul le cadre est net ----------
 // Un doigt : déplacer la photo. Deux doigts : zoomer. En haut : texte, forme (rond / carré), rotation. En bas à droite : envoyer.
 export async function ouvrirEditeur(fichier, fini, initial = {}) {
-  const source = URL.createObjectURL(fichier);
-  const img = new Image(); img.src = source;
-  try { await img.decode(); } catch { URL.revokeObjectURL(source); return toast("Photo illisible ou format non pris en charge.", "erreur"); }
+  const film = initial.images;   // sticker vidéo : images déjà extraites
+  const source = film ? "" : URL.createObjectURL(fichier);
+  let img = film ? film[0] : new Image();
+  if (!film) img.src = source;
+  try { if (!film) await img.decode(); } catch { URL.revokeObjectURL(source); return toast("Photo illisible ou format non pris en charge.", "erreur"); }
 
   const toile = el("canvas", { class: "stk-toile" });
   const champ = el("input", { type: "text", class: "stk-texte", maxlength: "30", placeholder: "Texte (facultatif)", "aria-label": "Texte du sticker" });
   const ligneTexte = el("div", { class: "stk-texte-ligne", hidden: true }, champ);
   let tour = 0, k = 0, dx = 0, dy = 0, forme = initial.forme || "carre", contour = initial.contour ?? true, touche = false, W = 0, H = 0, dpr = 1;
-  const nw = img.naturalWidth, nh = img.naturalHeight;
+  const nw = img.naturalWidth || img.width, nh = img.naturalHeight || img.height;
   const cadre = () => Math.min(W, H) * 0.8;          // côté du cadre (px à l'écran)
   const kMin = () => cadre() / Math.max(nw, nh), kMax = () => (cadre() / Math.min(nw, nh)) * 5;
 
@@ -469,7 +476,8 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
   const btnTourner = outil("tourner", "Tourner", () => { tour = (tour + 1) % 4; dessiner(); });
 
   const fermer = () => { window.removeEventListener("hashchange", fermer); obs.disconnect(); URL.revokeObjectURL(source); racine.remove(); };
-  const produire = (suite) => {
+  const produire = async (suite) => {
+    if (film) return produireAnime(suite);
     const F = cadre(), s = COTE / F, c = el("canvas", { width: COTE, height: COTE }), g = c.getContext("2d");
     if (forme === "rond") { trace(g, 0, 0, COTE); g.clip(); }
     photo(g, COTE / 2 + dx * s, COTE / 2 + dy * s, k * s, 1);
@@ -481,6 +489,32 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
     sortie.getContext("2d").drawImage(c, -b.x, -b.y);
     sortie.toBlob((blob) => { fermer(); if (blob) suite({ blob, forme, contour }); }, "image/webp", 0.85);
   };
+  // Même cadrage, forme et texte sur chaque image, puis assemblage en GIF (2 Mo au plus)
+  const produireAnime = async (suite) => {
+    const { encoder } = await import("./gif.js");
+    await new Promise((r) => setTimeout(r, 30));
+    clearInterval(animation);
+    let blob;
+    for (const cote of [256, 200, 160, 128]) {
+      const s = cote / cadre(), images = [];
+      const b = forme === "rond" ? { x: 0, y: 0, w: cote, h: cote } : bornes(cote, 0, 0, cote / 2 + dx * s, cote / 2 + dy * s, k * s);
+      if (b.w < 8 || b.h < 8) { valider.disabled = false; return toast("L'image est hors du cadre.", "erreur"); }
+      for (const vue of film) {
+        img = vue;
+        const c = el("canvas", { width: cote, height: cote }), g = c.getContext("2d", { willReadFrequently: true });
+        if (forme === "rond") { trace(g, 0, 0, cote); g.clip(); }
+        photo(g, cote / 2 + dx * s, cote / 2 + dy * s, k * s, 1);
+        ecrire(g, cote / 2, 0, cote);
+        images.push(g.getImageData(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)));
+      }
+      blob = encoder(images, 10);
+      if (blob.size <= GIF_MAX) break;
+    }
+    fermer();
+    if (blob.size > GIF_MAX) return toast("Sticker trop lourd : choisissez un extrait plus court.", "erreur");
+    suite({ blob, forme, contour });
+  };
+  let animation = 0, rangVue = 0;
   const valider = el("button", { type: "button", class: "envoyer stk-envoyer", "aria-label": "Envoyer", onclick: () => { if (valider.disabled) return; valider.disabled = true; produire(fini); } });
   // V0.19.16 : ranger dans un pack SANS envoyer ; tout se ferme ensuite.
   const auPack = el("button", { type: "button", class: "stk-au-pack", onclick: () => feuillePacks((c) => produire(async (s) => {
@@ -502,6 +536,10 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
   document.activeElement?.blur?.();
   document.body.append(racine);
   obs.observe(toile);
+  if (film) animation = setInterval(() => {
+    if (!racine.isConnected) return clearInterval(animation);
+    img = film[++rangVue % film.length]; dessiner();
+  }, 100);
 }
 
 // ---------- Volet « Stickers » de la page Discussion ----------

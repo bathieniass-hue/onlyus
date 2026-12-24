@@ -505,7 +505,7 @@ async function envoyerSticker({ blob, forme, contour }) {
     const image = await createImageBitmap(blob).catch(() => null);
     if (image) { w = image.width; h = image.height; image.close(); }
   }
-  const m = msgs.get(await preparerPhoto({ blob, w, h }, true, null, gif ? "" : stickers.suffixe(forme, contour), gif ? "gif" : blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg"));
+  const m = msgs.get(await preparerPhoto({ blob, w, h }, true, null, gif ? "" : stickers.suffixe(forme, contour), gif ? "gif" : blob.type === "image/gif" ? "gif" : blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg"));
   m.body = gif ? stickers.CORPS_GIF : stickers.CORPS_STICKER;
   rendre({ versBas: true });
   notifier();

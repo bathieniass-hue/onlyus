@@ -298,7 +298,7 @@ export function init(racine) {
   // En compact ou pendant l'animation, les derniers messages restent visibles.
   let colle = true;   // le dernier message reste visible à l'ouverture du clavier si on était déjà en bas
   ui.fil.addEventListener("scroll", () => { colle = ui.fil.scrollHeight - ui.fil.scrollTop - ui.fil.clientHeight < 40; }, { passive: true });
-  const enBas = new ResizeObserver(() => { if (colle || ui.chat.matches(".compact, .anime")) ui.fil.scrollTop = ui.fil.scrollHeight; });
+  const enBas = new ResizeObserver(() => { if (document.querySelector(".fenetre-theme")) return; if (colle || ui.chat.matches(".compact, .anime")) ui.fil.scrollTop = ui.fil.scrollHeight; });
   enBas.observe(ui.fil); enBas.observe(ui.liste);
 
   const ajuster = () => {

@@ -40,6 +40,8 @@ export function ouvrirFenetreTheme() {
   const fermer = () => {
     if (fermee) return;
     fermee = true; ouverte = null;
+    const d = document.querySelector(".chat-fil");
+    if (d) d.style.paddingBottom = "";
     nettoyer?.();
     window.removeEventListener("hashchange", fermer);
     window.removeEventListener("onlyus:partage", recu);
@@ -51,8 +53,25 @@ export function ouvrirFenetreTheme() {
   window.addEventListener("hashchange", fermer);
   window.addEventListener("onlyus:partage", recu);
 
+  // V0.19.72 : pendant un réglage, le message visible juste au-dessus de la fenêtre reste à sa place.
+  let repere = null;
+  const noter = () => {
+    const fil = document.querySelector(".chat-fil"), haut = corps.parentElement.getBoundingClientRect().top;
+    const li = [...(fil?.querySelectorAll("li.msg") || [])];
+    const m = li.findLast((x) => x.getBoundingClientRect().bottom <= haut) || li.find((x) => x.getBoundingClientRect().bottom > fil.getBoundingClientRect().top);
+    repere = m ? { fil, m, bas: m.getBoundingClientRect().bottom } : null;
+  };
+  const replacer = () => { if (repere?.m.isConnected) repere.fil.scrollTop += repere.m.getBoundingClientRect().bottom - repere.bas; };
+  for (const type of ["input", "click"]) {
+    corps.addEventListener(type, noter, true);   // avant le réglage
+    corps.addEventListener(type, () => { replacer(); document.fonts?.ready.then(() => requestAnimationFrame(replacer)); });   // après
+  }
+
   menu();
   document.body.append(fond);
+  // Marge sous la discussion le temps du réglage : sans elle, les derniers messages ne pourraient pas rester en place.
+  const discussion = document.querySelector(".chat-fil");
+  if (discussion) discussion.style.paddingBottom = `${corps.parentElement.offsetHeight}px`;
   ouverte = fermer;
   couche(fermer, () => !fermee);   // le bouton Retour du téléphone ferme la fenêtre
   fond.offsetHeight;               // état de départ posé avant l'animation

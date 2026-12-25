@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.63";
+export const VERSION = "0.19.64";
 export const $ = (sel) => document.querySelector(sel);
 export const couleurBarre = (c) => $('meta[name="theme-color"]')?.setAttribute("content", c);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
@@ -42,14 +42,38 @@ export function afficherEcran(nom) {
 }
 
 let minuteur;
-export function toast(texte, type = "info", duree = 5000) {
+export function toast(texte, type = "info", duree = type === "erreur" ? 4000 : 2000) {   // une erreur reste plus longtemps, le temps de la lire
   const t = $("#toast");
+  t.style.translate = "";
   t.textContent = texte;
   t.className = `toast ${type}`;
   t.hidden = false;
   clearTimeout(minuteur);
   minuteur = setTimeout(() => (t.hidden = true), duree);
 }
+
+// V0.19.64 : toucher le bandeau le ferme ; on peut aussi le balayer dans n'importe quel sens.
+(() => {
+  const t = $("#toast");
+  if (!t) return;
+  let depart = null;
+  t.addEventListener("pointerdown", (e) => {
+    e.preventDefault();   // le clavier reste ouvert
+    depart = { x: e.clientX, y: e.clientY };
+    t.setPointerCapture(e.pointerId);
+  });
+  t.addEventListener("pointermove", (e) => {
+    if (depart) t.style.translate = `${e.clientX - depart.x}px ${e.clientY - depart.y}px`;
+  });
+  t.addEventListener("pointerup", (e) => {
+    if (!depart) return;
+    const distance = Math.hypot(e.clientX - depart.x, e.clientY - depart.y);
+    depart = null;
+    if (distance < 10 || distance > 30) t.hidden = true;   // toucher ou vrai balayage
+    else t.style.translate = "";
+  });
+  t.addEventListener("pointercancel", () => { depart = null; t.style.translate = ""; });
+})();
 
 export function bloquer(form, etat) {
   form.querySelectorAll("button, input, textarea").forEach((x) => (x.disabled = etat));

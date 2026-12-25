@@ -14,7 +14,7 @@
 // « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/discussion/chat.js, js/discussion/selection.js, js/outils/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.19.75";
+const VERSION = "onlyus-v0.19.76";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/profil/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
@@ -35,6 +35,7 @@ const COQUILLE = [
   "js/profil/devices.js",
   "js/connexion/verification.js",
   "js/discussion/chat.js",
+  "js/discussion/chat-partage.js", "js/discussion/chat-donnees.js", "js/discussion/chat-bulles.js", "js/discussion/chat-statuts.js", "js/discussion/chat-actions.js", "js/discussion/chat-galeries.js", "js/discussion/chat-envoi.js",
   "js/discussion/emoji.js",
   "js/discussion/pieces.js",
   "js/discussion/volet.js",

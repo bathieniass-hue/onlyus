@@ -62,9 +62,10 @@ async function envoyer(texte) {
   const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
   partage.reponseA = null;
   msgs.set(id, { id, sender_id: state.me.id, body, created_at: new Date().toISOString(), statut: "envoi", reply_to });
-  await local.mettreEnAttente(msgs.get(id));   // survit à une fermeture avant l'envoi
-  rendre({ versBas: true });
+  const sauvegarde = local.mettreEnAttente(msgs.get(id));   // survit à une fermeture avant l'envoi
+  rendre({ versBas: true });   // la bulle s'affiche sans attendre l'écriture sur l'appareil
   notifier();
+  await sauvegarde;
   await transmettre(id);
 }
 

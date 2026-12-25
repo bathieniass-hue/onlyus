@@ -1263,3 +1263,13 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .fenetre-corps .carte { margin-top: 10px; }
 .fenetre-corps .carte.entrees { padding: 4px 16px; }
 @media (prefers-reduced-motion: reduce) { .fenetre-panneau { transition: none; } }
+
+/* V0.19.70 : polices du thème, chargées seulement si on les utilise */
+@font-face { font-family: "OU Nunito"; src: url("../fonts/nunito.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OU Poppins"; src: url("../fonts/poppins.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OU Comfortaa"; src: url("../fonts/comfortaa.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OU Lora"; src: url("../fonts/lora.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OU Playfair"; src: url("../fonts/playfair-display.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OU Dancing"; src: url("../fonts/dancing-script.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OU Caveat"; src: url("../fonts/caveat.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "OU Pacifico"; src: url("../fonts/pacifico.woff2") format("woff2"); font-display: swap; }

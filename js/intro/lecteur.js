@@ -16,6 +16,7 @@ function dejaVue() { try { return localStorage.getItem(CLE) === "1"; } catch { r
 function memoriser() { try { localStorage.setItem(CLE, "1"); } catch { /* ignoré */ } }
 
 function doitJouer() {
+  if (document.documentElement.dataset.installation) return false;   // écran d'installation d'abord
   // Jamais par-dessus un lien de connexion (mot de passe oublié) ni une ouverture directe sur la discussion (notification)
   if (/access_token|type=recovery|error_description|[?&]code=/.test(location.hash + location.search)) return false;
   if (location.hash.startsWith("#/discussion")) return false;

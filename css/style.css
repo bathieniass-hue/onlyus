@@ -1273,3 +1273,10 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 @font-face { font-family: "OU Dancing"; src: url("../fonts/dancing-script.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "OU Caveat"; src: url("../fonts/caveat.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: "OU Pacifico"; src: url("../fonts/pacifico.woff2") format("woff2"); font-display: swap; }
+
+/* V0.19.71 : écrans du fond dans la fenêtre Thème. Aperçu et cadrage l'agrandissent (le cadrage doit garder la forme de l'écran). */
+.fenetre-panneau { position: relative; overflow: hidden; }
+.fenetre-panneau:has(> .fond-palette) { height: 58dvh; }
+.fenetre-panneau:has(> .fond-editeur) { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+.fenetre-panneau > .fond-editeur, .fenetre-panneau > .fond-palette { position: absolute; }
+.fenetre-corps .fonds-corps { overflow: visible; margin: 0 -12px; }

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Essai de la bulle</title><link rel="stylesheet" href="css/style.css">
+<style>html,body{height:100%;margin:0}.chat-fil{height:100%;box-sizing:border-box;padding:16px 12px;background:linear-gradient(160deg,#e0f2fe,#7dd3fc)}</style></head>
+<body data-ecran="app"><div class="chat-fil">
+<ul class="msgs"><li class="msg autre"><div class="bulle"><p>Coucou 😊</p><small>18:42</small></div></li>
+<li class="msg moi"><div class="bulle"><p>Cv nkm, je suis là</p><small>18:43</small></div></li></ul>
+</div>
+<script type="module">
+import { creerBulle } from "./js/bulle-ecrit.js";
+const b = creerBulle(); b.hidden = false; document.querySelector(".chat-fil").append(b);
+</script></body></html>

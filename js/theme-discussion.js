@@ -19,6 +19,9 @@ export const POLICES = [
   { id: "manuscrite", nom: "Manuscrite",       pile: '"Bradley Hand", "Segoe Print", "Segoe Script", "Chalkboard SE", "Comic Sans MS", cursive' },
 ];
 
+// V0.19.68 : interligne et taille des emojis, en % du réglage normal.
+const borne = (x, min, max) => (Number.isInteger(x) && x >= min && x <= max ? x : 100);
+const INTERLIGNE = [85, 140], EMOJI = [80, 160];
 const tailleValide = (t) => Number.isInteger(t) && t >= TAILLE_MIN && t <= TAILLE_MAX;
 const policeValide = (id) => POLICES.some((p) => p.id === id);
 
@@ -27,7 +30,8 @@ export function lire() {
   let brut = null;
   try { brut = JSON.parse(localStorage.getItem(CLE)); } catch { brut = null; }
   const taille = Number(brut && brut.taille), police = brut && brut.police;
-  return { taille: tailleValide(taille) ? taille : TAILLE_DEFAUT, police: policeValide(police) ? police : "defaut" };
+  return { taille: tailleValide(taille) ? taille : TAILLE_DEFAUT, police: policeValide(police) ? police : "defaut",
+    interligne: borne(Number(brut && brut.interligne), ...INTERLIGNE), emoji: borne(Number(brut && brut.emoji), ...EMOJI) };
 }
 
 export function ecrire(valeurs, recu = false) {
@@ -40,6 +44,8 @@ export function appliquer(valeurs = lire()) {
   if (typeof document === "undefined") return;
   const racine = document.documentElement.style;
   racine.setProperty("--msg-echelle", String(valeurs.taille / 100));
+  racine.setProperty("--msg-interligne", String((valeurs.interligne || 100) / 100));
+  racine.setProperty("--msg-emoji", String((valeurs.emoji || 100) / 100));
   const pile = (POLICES.find((p) => p.id === valeurs.police) || POLICES[0]).pile;
   if (pile) racine.setProperty("--msg-police", pile); else racine.removeProperty("--msg-police");
 }
@@ -68,10 +74,10 @@ export function creerMenuTheme() {
   const entree = (id, titre, detail) => el("a", { class: "entree", href: `#/profil/${id}` },
     el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" }));
   const reinit = el("button", { type: "button", class: "btn btn-secondaire", text: "Rétablir le thème d'origine",
-    disabled: v.taille === TAILLE_DEFAUT && v.police === "defaut" && !aUnFond(),
+    disabled: v.taille === TAILLE_DEFAUT && v.police === "defaut" && v.interligne === 100 && v.emoji === 100 && !aUnFond(),
     onclick: async () => {
       const oui = await confirmer({ titre: "Rétablir le thème d'origine ?", bouton: "Rétablir",
-        texte: "La police, la taille et le fond reviennent à leur réglage d'origine. Si le thème est partagé, votre moitié aussi." });
+        texte: "La police, les tailles, l'espacement et le fond reviennent à leur réglage d'origine. Si le thème est partagé, votre moitié aussi." });
       if (!oui) return;
       ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); await retirerFond(); location.reload();
     } });
@@ -104,15 +110,22 @@ export function creerEcranPolice() {
 
 /** Écran Taille : curseur au pas de 1 %, appliqué pendant le glissement, enregistré au relâchement. */
 export function creerEcranTaille() {
-  const sortie = el("output", { class: "volume-valeur", for: "theme-taille" });
-  const maj = (t) => {
-    curseur.style.setProperty("--rempli", `${((t - TAILLE_MIN) / (TAILLE_MAX - TAILLE_MIN)) * 100}%`);
-    sortie.textContent = t === TAILLE_DEFAUT ? "100 % (normal)" : `${t} %`;
+  const reglage = (cleReglage, titre, [min, max]) => {
+    const id = `theme-${cleReglage}`;
+    const sortie = el("output", { class: "volume-valeur", for: id });
+    const maj = (x) => {
+      curseur.style.setProperty("--rempli", `${((x - min) / (max - min)) * 100}%`);
+      sortie.textContent = x === 100 ? "100 % (normal)" : `${x} %`;
+    };
+    const curseur = el("input", { type: "range", id, class: "volume-curseur", min: String(min), max: String(max), step: "1",
+      value: String(lire()[cleReglage]),
+      oninput: () => { const x = Number(curseur.value); appliquer({ ...lire(), [cleReglage]: x }); maj(x); },
+      onchange: () => ecrire({ ...lire(), [cleReglage]: Number(curseur.value) }) });
+    maj(Number(curseur.value));
+    return el("div", { class: "theme-reglage" }, el("label", { for: id, text: titre }), el("div", { class: "notif-volume" }, curseur, sortie));
   };
-  const curseur = el("input", { type: "range", id: "theme-taille", class: "volume-curseur", min: String(TAILLE_MIN), max: String(TAILLE_MAX),
-    step: "1", value: String(lire().taille), "aria-label": "Taille des messages",
-    oninput: () => { const t = Number(curseur.value); appliquer({ ...lire(), taille: t }); maj(t); },
-    onchange: () => ecrire({ ...lire(), taille: Number(curseur.value) }) });
-  maj(Number(curseur.value));
-  return el("div", { class: "carte" }, el("div", { class: "notif-volume" }, curseur, sortie));
+  return el("div", { class: "carte" },
+    reglage("taille", "Taille du texte", [TAILLE_MIN, TAILLE_MAX]),
+    reglage("interligne", "Espacement des lignes", INTERLIGNE),
+    reglage("emoji", "Taille des emojis", EMOJI));
 }

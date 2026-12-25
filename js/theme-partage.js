@@ -26,10 +26,12 @@ export function synchroniser() {
 
 async function envoyer(m) {
   const compte = uid, v = lire();
+  const avant = await sb.from(TABLE).select("*").eq("id", true).maybeSingle();
+  if (avant.error) return verifier(avant.error);
   const ligne = { taille: v.taille, police: v.police, modifie_le: new Date(m.attente).toISOString(), modifie_par: compte };
   if (m.bascule) ligne.actif = m.actif;
-  const avant = await sb.from(TABLE).select("fond_path").eq("id", true).maybeSingle();
-  if (avant.error) return verifier(avant.error);
+  // Colonnes ajoutées par supabase/theme_espacement.sql : envoyées seulement si le serveur les a.
+  if (avant.data && "interligne" in avant.data) Object.assign(ligne, { interligne: v.interligne, emoji: v.emoji });
   if (m.actif && m.fond) {
     const blob = await local.lireMeta("fond-discussion");
     ligne.fond_noir = (await local.lireMeta("fond-noir")) || 0;
@@ -63,7 +65,7 @@ function verifier(error) {
 
 async function recevoir() {
   const compte = uid;
-  const { data, error } = await sb.from(TABLE).select("actif,taille,police,fond_path,fond_noir,modifie_le").eq("id", true).maybeSingle();
+  const { data, error } = await sb.from(TABLE).select("*").eq("id", true).maybeSingle();
   if (error) return verifier(error);
   disponible = true;
   const m = meta();
@@ -81,7 +83,7 @@ async function recevoir() {
       await local.ecrireMeta("fond-choix", blob ? "partage" : null);
     }
     await local.ecrireMeta("fond-noir", Number(data.fond_noir) || 0);
-    ecrire({ taille: data.taille, police: data.police }, true);
+    ecrire({ ...lire(), taille: data.taille, police: data.police, ...("interligne" in data ? { interligne: data.interligne, emoji: data.emoji } : {}) }, true);
     appliquer();
     await appliquerFond();
     noter({ chemin: data.fond_path });
@@ -124,7 +126,7 @@ export function creerPartage() {
     champ.checked = Boolean(meta().actif);
     champ.disabled = !disponible;
     aide.textContent = !disponible ? "Pas encore disponible"
-      : champ.checked ? "Partagé : chaque changement s'applique aux deux" : "Chacun garde son propre thème";
+      : champ.checked ? "Activé pour vous deux" : "Désactivé";
   };
   champ.onchange = () => {
     basculer(champ.checked);

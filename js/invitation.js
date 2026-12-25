@@ -18,11 +18,14 @@ export async function rattacher() {
 
 async function entrerAvecCode(champ, bouton) {
   const code = champ.value.trim();
-  if (!code) return toast("Saisissez le code d'invitation.", "erreur");
+  if (!/^\d{4}$/.test(code)) return toast("Saisissez le code à 4 chiffres.", "erreur");
   bouton.disabled = true;
   try {
     const { data, error } = await sb.functions.invoke("invitation", { body: { code } });
-    if (error || !data?.token_hash) return toast("Code refusé : il est faux, déjà utilisé ou expiré.", "erreur");
+    if (error || !data?.token_hash) {
+      const refuse = [400, 403].includes(error?.context?.status);
+      return toast(refuse ? "Code refusé : il est faux, déjà utilisé, expiré ou bloqué." : "Le serveur ne répond pas. Réessayez.", "erreur");
+    }
     localStorage.setItem(CODE, code);   // avant la connexion : lu dès l'ouverture de session
     const { error: e2 } = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "email" });
     if (e2) { localStorage.removeItem(CODE); toast("La connexion a échoué. Demandez un nouveau code.", "erreur"); }
@@ -32,7 +35,7 @@ async function entrerAvecCode(champ, bouton) {
 // Écran de connexion : « J'ai une invitation » (la connexion classique reste en place)
 const formulaire = $("#form-connexion");
 if (formulaire) {
-  const champ = el("input", { type: "text", placeholder: "XXXX-XXXX-XXXX", autocomplete: "off", autocapitalize: "characters", "aria-label": "Code d'invitation" });
+  const champ = el("input", { type: "text", inputmode: "numeric", maxlength: "4", placeholder: "0000", autocomplete: "off", "aria-label": "Code d'invitation" });
   const ok = el("button", { type: "button", class: "btn btn-principal", text: "Demander l'accès", onclick: () => entrerAvecCode(champ, ok) });
   const zone = el("div", { class: "formulaire", hidden: true }, champ, ok);
   champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } });
@@ -54,6 +57,14 @@ function montrer(titre, code, actions) {
   document.body.append(carte);
 }
 
+// Le bouton n'apparaît que sur la page principale du Profil, pas dans ses sous-pages
+function placer() {
+  const version = $("#vue-profil .page.pr .version");
+  if (proprietaire && version && !inviter.isConnected) version.before(inviter);
+}
+const vueProfil = $("#vue-profil");
+if (vueProfil) new MutationObserver(placer).observe(vueProfil, { childList: true });
+
 async function veiller() {
   if (document.visibilityState !== "visible" || document.body.dataset.ecran === "appareil") return;
   const { data: s } = await sb.auth.getSession();
@@ -63,8 +74,7 @@ async function veiller() {
     proprietaire = data?.role === "owner";
     if (!proprietaire) return;
   }
-  const profil = $("#vue-profil");
-  if (profil && !profil.contains(inviter)) profil.append(inviter);
+  placer();
   if (carte) return;
   const { data: d } = await sb.rpc("invitation_demande");
   if (!d) return;

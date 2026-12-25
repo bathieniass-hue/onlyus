@@ -8,7 +8,7 @@ import { jouerEcran6 } from "./ecran-6.js";
 
 // RÉGLAGE : "test" = à chaque ouverture ; "production" = première ouverture seulement ; "off" = désactivée.
 // Ouvrir l'adresse avec ?intro=1 la joue dans tous les cas (aperçu).
-const MODE = "off";
+const MODE = "production";
 const CLE = "onlyus-intro-finale";   // nouvelle clé : les anciens essais ne comptent pas
 const ECRANS = [jouerEcran1, jouerEcran2, jouerEcran3, jouerEcran4, jouerEcran5, jouerEcran6];
 

@@ -1182,3 +1182,6 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .installation h1 { margin: 0; }
 .installation p { margin: 0; max-width: 22rem; line-height: 1.5; }
 .installation .btn[hidden] { display: none; }
+
+/* V0.19.60 : les emojis de deux lignes ne se touchent plus */
+.msgs .bulle p:has(.emo) { line-height: 1.85; }

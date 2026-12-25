@@ -15,7 +15,7 @@ import { retour } from "./navigation.js";
 import { confirmer } from "./message-menu.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
 import { creerEcranMaj, disponible as majDispo, onChange as majChange } from "./maj.js";
-import { creerApercu, creerMenuTheme, creerEcranPolice, creerEcranTaille } from "./theme-discussion.js";
+import { creerApercu, creerMenuTheme, ECRANS } from "./theme-discussion.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
 let racine;
@@ -104,8 +104,7 @@ function rendre() {
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
     maj: () => [creerEcranMaj()],
-    "theme-police": () => [creerEcranPolice()],
-    "theme-taille": () => [creerEcranTaille()],
+    ...Object.fromEntries(Object.entries(ECRANS).map(([id, ecran]) => [id, () => [ecran()]])),
     securite: () => [
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),

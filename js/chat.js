@@ -1,6 +1,7 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
 import * as ecrit from "./ecrit.js";
+import { ouvrirFenetreTheme } from "./fenetre-theme.js";
 import { ouvrirVolet } from "./volet.js";
 import { creerSelecteur } from "./emoji.js";
 import { creerPieces } from "./pieces.js";
@@ -234,7 +235,7 @@ export function init(racine) {
   couche(quitterSelection, () => choisis.size > 0, true);   // V0.16 : Retour quitte la sélection de messages
   // V0.15 : présentation compacte / développée.
   const fleche = boutonRetour("Fermer la conversation", () => retour("#/discussion"), "chat-retour");
-  const troisPoints = el("button", { type: "button", class: "btn-points", "aria-label": "Plus d'options (bientôt)", "aria-disabled": "true", text: "⋮" });
+  const troisPoints = el("button", { type: "button", class: "btn-points", "aria-label": "Thème de discussion", text: "⋮", onclick: () => ouvrirFenetreTheme() });
   const voile = el("button", { type: "button", class: "chat-voile", "aria-label": "Ouvrir la conversation", onclick: () => naviguer(CONVERSATION) });
   // Trois boutons : chacun ouvre un volet par le bas, sans quitter la page Discussion.
   const action = (nom, trace, faire) => {

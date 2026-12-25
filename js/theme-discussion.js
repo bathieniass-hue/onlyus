@@ -129,3 +129,6 @@ export function creerEcranTaille() {
     reglage("interligne", "Espacement des lignes", INTERLIGNE),
     reglage("emoji", "Taille des emojis", EMOJI));
 }
+
+// V0.19.69 : écrans des réglages, utilisés par Profil ET par la fenêtre ⋮ de la discussion. Ajouter ici tout nouvel écran.
+export const ECRANS = { "theme-police": creerEcranPolice, "theme-taille": creerEcranTaille };

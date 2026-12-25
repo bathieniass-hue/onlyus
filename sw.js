@@ -6,16 +6,16 @@
 // arrière-plan quand elle a plus de 30 minutes. Changez VERSION à chaque mise à jour du site : la nouvelle version
 // s'installe en arrière-plan et l'application propose d'actualiser.
 // « Distribué » confirmé par le téléphone lui-même : à chaque Push reçu, le service worker note la réception
-// sur l'appareil puis la confirme au serveur (voir js/delivery-queue.js et supabase/09_push_delivery_confirm.sql).
-// écran de sélection de photos propre à l'application (js/selecteur-photos.js).
-// photos dans la discussion (js/photos.js) et mise en page suivant le clavier iPhone (js/viewport.js).
+// sur l'appareil puis la confirme au serveur (voir js/discussion/delivery-queue.js et supabase/09_push_delivery_confirm.sql).
+// écran de sélection de photos propre à l'application (js/discussion/selecteur-photos.js).
+// photos dans la discussion (js/discussion/photos.js) et mise en page suivant le clavier iPhone (js/outils/viewport.js).
 // panneau d'emojis agrandi avec en-tête (recherche, GIF, autocollants, effacer), barre de saisie épurée.
 // sélecteur d'emojis façon WhatsApp (panneau à la place du clavier, icônes en trait).
 // « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
-// (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.19.74";
-const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
+// (js/discussion/chat.js, js/discussion/selection.js, js/outils/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
+const VERSION = "onlyus-v0.19.75";
+const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/profil/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
 const COQUILLE = [
@@ -23,52 +23,52 @@ const COQUILLE = [
   "index.html",
   "manifest.json",
   "config.js",
-  "css/style.css",
+  "css/couleurs.css", "css/base.css", "css/profil.css", "css/messages.css", "css/photos.css", "css/stickers.css", "css/theme.css", "css/accueil.css", "css/finitions.css",
   "css/intro.css", "css/intro-lecteur.css",
   "js/intro/lecteur.js", "js/intro/lettre.js", "js/intro/ecran-1.js", "js/intro/ecran-2.js", "js/intro/ecran-3.js", "js/intro/ecran-4.js", "js/intro/ecran-5.js", "js/intro/ecran-6.js",
-  "js/main.js", "js/invitation.js", "js/chargement.js", "img/accueil-logo.webp", "img/accueil-couple.webp", "js/installation.js",
-  "js/supabase.js",
-  "js/ui.js",
-  "js/state.js",
-  "js/profiles.js",
-  "js/auth.js",
-  "js/devices.js",
-  "js/verification.js",
-  "js/chat.js",
-  "js/emoji.js",
-  "js/pieces.js",
-  "js/volet.js",
-  "js/photos.js",
-  "js/video.js",
-  "js/coupe.js",
+  "js/main.js", "js/connexion/invitation.js", "js/outils/chargement.js", "img/accueil-logo.webp", "img/accueil-couple.webp", "js/outils/installation.js",
+  "js/outils/supabase.js",
+  "js/outils/ui.js",
+  "js/outils/state.js",
+  "js/profil/profiles.js",
+  "js/connexion/auth.js",
+  "js/profil/devices.js",
+  "js/connexion/verification.js",
+  "js/discussion/chat.js",
+  "js/discussion/emoji.js",
+  "js/discussion/pieces.js",
+  "js/discussion/volet.js",
+  "js/discussion/photos.js",
+  "js/discussion/video.js",
+  "js/discussion/coupe.js",
   "js/vendor/mediabunny.min.mjs",
-  "js/selecteur-photos.js",
-  "js/stickers.js",
-  "js/navigation.js",
-  "js/viewport.js",
-  "js/home.js",
-  "js/mascottes.js",
-  "js/profile.js",
-  "js/pwa.js",
-  "js/maj.js",
-  "js/editeur-photo.js",
-  "js/secours.js",
-  "js/receipts.js",
-  "js/avatar.js",
-  "js/avatar-api.js",
-  "js/avatar-image.js",
-  "js/notifications.js",
-  "js/notifications-ui.js",
-  "js/theme-discussion.js", "js/theme-partage.js", "js/ecrit.js", "js/fenetre-theme.js", "fonts/nunito.woff2", "fonts/poppins.woff2", "fonts/comfortaa.woff2", "fonts/lora.woff2", "fonts/playfair-display.woff2", "fonts/dancing-script.woff2", "fonts/caveat.woff2", "fonts/pacifico.woff2", "js/bulle-ecrit.js",
-  "js/fond-discussion.js", "js/fonds-motifs.js", "js/diaporama.js", "js/gif.js", "js/sticker-video.js",
-  "js/sounds.js",
-  "js/presence.js",
-  "js/notif-photo.js",
-  "js/local-db.js",
-  "js/message-menu.js",
-  "js/selection.js",
-  "js/reglages.js",
-  "js/delivery-queue.js",
+  "js/discussion/selecteur-photos.js",
+  "js/discussion/stickers.js",
+  "js/outils/navigation.js",
+  "js/outils/viewport.js",
+  "js/outils/home.js",
+  "js/outils/mascottes.js",
+  "js/profil/profile.js",
+  "js/outils/pwa.js",
+  "js/profil/maj.js",
+  "js/discussion/editeur-photo.js",
+  "js/connexion/secours.js",
+  "js/discussion/receipts.js",
+  "js/profil/avatar.js",
+  "js/profil/avatar-api.js",
+  "js/profil/avatar-image.js",
+  "js/profil/notifications.js",
+  "js/profil/notifications-ui.js",
+  "js/discussion/theme-discussion.js", "js/discussion/theme-partage.js", "js/discussion/ecrit.js", "js/discussion/fenetre-theme.js", "fonts/nunito.woff2", "fonts/poppins.woff2", "fonts/comfortaa.woff2", "fonts/lora.woff2", "fonts/playfair-display.woff2", "fonts/dancing-script.woff2", "fonts/caveat.woff2", "fonts/pacifico.woff2", "js/discussion/bulle-ecrit.js",
+  "js/discussion/fond-discussion.js", "js/discussion/fonds-motifs.js", "js/discussion/diaporama.js", "js/discussion/gif.js", "js/discussion/sticker-video.js",
+  "js/profil/sounds.js",
+  "js/discussion/presence.js",
+  "js/profil/notif-photo.js",
+  "js/outils/local-db.js",
+  "js/discussion/message-menu.js",
+  "js/discussion/selection.js",
+  "js/profil/reglages.js",
+  "js/discussion/delivery-queue.js",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "img/ouverture.webp", "img/accueil-duo.webp", "img/calin.webp", "img/garcon-idle.webp", "img/garcon-blink.webp", "img/garcon-salut.webp", "img/garcon-course.webp",
@@ -77,7 +77,7 @@ const COQUILLE = [
 
 // file d'attente + envoi des confirmations de distribution. Jamais bloquant : sans ce fichier, les notifications
 // s'affichent comme avant (seule la confirmation par le téléphone est absente).
-try { importScripts("js/delivery-queue.js"); } catch { /* ignoré */ }
+try { importScripts("js/discussion/delivery-queue.js"); } catch { /* ignoré */ }
 const LIVRAISON = () => self.OnlyUsLivraison || null;
 const UUID_MSG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

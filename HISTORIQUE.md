@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## 0.19.75
+
+- JavaScript rangé par dossier, CSS découpé avec une palette commune.
+
 ## 0.19.74
 
 - Invitation : marque « invitée » effacée, vérifications moins fréquentes, mention sur l’écran Sécurité.

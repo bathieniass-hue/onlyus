@@ -338,6 +338,7 @@ function route() {
   vueCourante = VUES[nom] ? nom : "accueil";
   document.body.classList.toggle("sans-nav", vueCourante === nom && sous !== "");   // écrans secondaires : pas de barre du bas
   for (const n of Object.keys(VUES)) $(`#vue-${n}`).hidden = n !== vueCourante;
+  $("#nav").dataset.actif = vueCourante;   // position de la case de sélection (voir .nav::before)
   document.querySelectorAll("#nav a").forEach((a) => {
     const actif = a.dataset.vue === vueCourante;
     a.classList.toggle("actif", actif);

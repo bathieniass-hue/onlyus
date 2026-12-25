@@ -1,5 +1,6 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
+import * as ecrit from "./ecrit.js";
 import { ouvrirVolet } from "./volet.js";
 import { creerSelecteur } from "./emoji.js";
 import { creerPieces } from "./pieces.js";
@@ -327,6 +328,7 @@ export function init(racine) {
   ui.bouton.addEventListener("pointerdown", (e) => e.preventDefault()); // garde le clavier ouvert
   ui.pieces.bouton.addEventListener("click", () => ui.emojis.fermer());   // un seul panneau à la fois : pièces jointes ou emojis
   ui.emojis.bouton.addEventListener("click", () => ui.pieces.fermer());
+  ecrit.brancher({ zone: ui.fil, saisie: ui.saisie, formulaire: ui.form });
   ui.form.addEventListener("submit", (e) => {
     e.preventDefault();   // le panneau d'emojis reste ouvert après l'envoi, comme dans WhatsApp
     const texte = ui.saisie.value;

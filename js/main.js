@@ -8,6 +8,7 @@ import { sb, configOk, cleRefusee, sessionEnregistree, sessionConnue, restaurerS
 import { $, afficherEcran, toast, traduireErreur, couleurBarre } from "./ui.js";
 import { appliquerFond } from "./fond-discussion.js";
 import * as partage from "./theme-partage.js";
+import * as ecrit from "./ecrit.js";
 import { state, reinitialiser } from "./state.js";
 import { chargerProfils, chargerProfilsLocaux } from "./profiles.js";
 import * as local from "./local-db.js";
@@ -262,6 +263,7 @@ function ouvrirApp(user) {
   }
   chat.start();
   appliquerFond().then(() => partage.demarrer(user.id));
+  ecrit.demarrer(user.id);
   local.demanderPersistance();   // V0.6 : application installée -> données protégées de l'effacement automatique
   local.surveillerPlace();
   notif.synchroniser();          // met à jour le mode et l'abonnement Push (jamais de demande d'autorisation ici)
@@ -328,6 +330,7 @@ function arreterApp() {
   entre = null;
   presence.arreter();
   partage.arreter();
+  ecrit.arreter();
   chat.stop();
   clearInterval(minuteurDemandes);
   $("#pastille-profil").hidden = true;

@@ -1251,3 +1251,15 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .theme-reglage + .theme-reglage { margin-top: 14px; }
 .theme-reglage label { font-weight: 600; color: var(--c900); }
 .page-theme .partage-theme span { flex: 1; min-width: 0; }
+
+/* V0.19.69 : fenêtre Thème ouverte depuis la discussion (qui reste visible : c'est l'aperçu) */
+.fenetre-theme { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.fenetre-panneau { width: 100%; max-width: 520px; max-height: 58dvh; display: flex; flex-direction: column; border-radius: 22px 22px 0 0; background: var(--c50); box-shadow: 0 -6px 24px rgba(12, 42, 67, .28); transform: translateY(105%); transition: transform .24s ease-out; }
+.fenetre-theme.visible .fenetre-panneau { transform: none; }
+.fenetre-tete { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
+.fenetre-tete h3 { flex: 1; margin: 0; text-align: center; font-size: 1.05rem; color: var(--c900); }
+.fenetre-btn { width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--c100); color: var(--c700); font-size: 1.2rem; cursor: pointer; }
+.fenetre-corps { overflow-y: auto; min-height: 0; padding: 0 12px calc(16px + env(safe-area-inset-bottom)); }
+.fenetre-corps .carte { margin-top: 10px; }
+.fenetre-corps .carte.entrees { padding: 4px 16px; }
+@media (prefers-reduced-motion: reduce) { .fenetre-panneau { transition: none; } }

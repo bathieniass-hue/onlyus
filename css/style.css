@@ -1237,3 +1237,12 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 @keyframes ch-remplit { from { width: 4%; } to { width: 96%; } }
 @keyframes ch-brille { to { background-position: -200% 0; } }
 @keyframes ch-vague { to { transform: translateX(-50%); } }
+
+/* V0.19.67 : bulle « votre moitié écrit » */
+.msgs.ecrit[hidden] { display: none; }
+.msgs.ecrit .bulle { display: flex; align-items: center; gap: 5px; padding: 14px 16px; }
+.ecrit i { width: 8px; height: 8px; border-radius: 50%; background: var(--gris); animation: ecrit-point 1.2s ease-in-out infinite; }
+.ecrit i:nth-child(2) { animation-delay: .15s; }
+.ecrit i:nth-child(3) { animation-delay: .3s; }
+@keyframes ecrit-point { 0%, 60%, 100% { transform: none; opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ecrit i { animation: none; } }

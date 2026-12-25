@@ -3,6 +3,7 @@
 import { el } from "./ui.js";
 import { couche } from "./navigation.js";
 import { creerMenuTheme, ECRANS } from "./theme-discussion.js";
+import { ouvrirFonds } from "./fond-discussion.js";
 
 let ouverte = null;
 
@@ -16,8 +17,14 @@ export function ouvrirFenetreTheme() {
   const fond = el("div", { class: "fenetre-theme" },
     el("div", { class: "fenetre-panneau", role: "dialog", "aria-label": "Thème de discussion" },
       el("div", { class: "fenetre-tete" }, retour, titre, croix), corps));
-  const afficher = (texte, contenu, sous) => { titre.textContent = texte; retour.style.visibility = sous ? "" : "hidden"; corps.replaceChildren(contenu); };
-  const menu = () => afficher("Thème de discussion", creerMenuTheme(), false);
+  let nettoyer = null;   // libère les images de la galerie quand on la quitte
+  const afficher = (texte, contenu, sous) => {
+    nettoyer?.(); nettoyer = null;
+    titre.textContent = texte; retour.style.visibility = sous ? "" : "hidden"; corps.replaceChildren(contenu); corps.scrollTop = 0;
+    if (sous) couche(menu, () => !fermee && contenu.isConnected);   // Retour du téléphone : revient aux réglages
+  };
+  const galerie = () => ouvrirFonds(() => {}, (contenu, liberer) => { afficher("Fond", contenu, true); nettoyer = liberer; });
+  const menu = () => afficher("Thème de discussion", creerMenuTheme({ fond: galerie }), false);
 
   corps.addEventListener("click", (e) => {
     const lien = e.target.closest("a.entree");
@@ -33,6 +40,7 @@ export function ouvrirFenetreTheme() {
   const fermer = () => {
     if (fermee) return;
     fermee = true; ouverte = null;
+    nettoyer?.();
     window.removeEventListener("hashchange", fermer);
     window.removeEventListener("onlyus:partage", recu);
     fond.classList.remove("visible");

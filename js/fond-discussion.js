@@ -61,6 +61,9 @@ const bulles = () => {
   return el("ul", { class: "msgs", "aria-hidden": "true" }, ...EXEMPLES.map((body, i) => elementMessage({ ...base, id: `fond-${i}`, body, sender_id: i % 2 ? state.me.id : "apercu-autre" })));
 };
 
+// V0.19.71 : ouvert depuis la discussion, chaque écran du fond s'affiche DANS la fenêtre Thème.
+const zone = () => document.querySelector(".fenetre-theme.visible .fenetre-panneau") || document.body;
+
 // Aperçu avant validation. blob null = « Par défaut ».
 function apercu(blob, fiche, apres) {
   let noir = fiche.noir || 0;
@@ -93,7 +96,7 @@ function apercu(blob, fiche, apres) {
   const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu du fond" },
     el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, valider)), reglage, scene);
   teinter();
-  document.body.append(ecran);
+  zone().append(ecran);
   couche(fermer, () => ecran.isConnected);
   addEventListener("hashchange", fermer);
 }
@@ -119,7 +122,7 @@ function palette(nombre, suite, dessin, formes = []) {
       el("button", { type: "button", class: "btn btn-principal", text: "Suivant", onclick: () => { const v = valeurs(); fermer(); suite(...v); } }),
       el("button", { type: "button", class: "btn btn-secondaire", text: "Annuler", onclick: fermer })));
   peindre();
-  document.body.append(boite);
+  zone().append(boite);
   couche(fermer, () => boite.isConnected);
   addEventListener("hashchange", fermer);
 }
@@ -165,7 +168,7 @@ function choisirTeinte([haut, bas = haut], cle, apres) {
 }
 
 /** Écran « Fond » : récents + galerie, couleurs, dragées. */
-export async function ouvrirFonds(apres) {
+export async function ouvrirFonds(apres, dans) {   // dans(galerie, nettoyer) : affichage dans la fenêtre de la discussion
   const corps = el("div", { class: "fonds-corps" });
   let adresses = [];   // récents (renouvelées à chaque affichage)
   const fixes = [];    // dessins (gardées tant que l'écran est ouvert)
@@ -231,9 +234,12 @@ export async function ouvrirFonds(apres) {
   const rafraichir = () => afficher();
   const ecran = el("div", { class: "fonds-ecran-page", role: "dialog", "aria-modal": "true", "aria-label": "Fond de discussion" },
     el("header", { class: "fond-tete" }, boutonRetour("Retour", () => fermer()), el("strong", { text: "Fond" }), el("span")), corps);
-  document.body.append(ecran);
-  couche(fermer, () => ecran.isConnected);
-  addEventListener("hashchange", fermer);
+  if (dans) dans(corps, () => { liberer(); fixes.forEach(URL.revokeObjectURL); });
+  else {
+    document.body.append(ecran);
+    couche(fermer, () => ecran.isConnected);
+    addEventListener("hashchange", fermer);
+  }
   await afficher();
 }
 
@@ -315,7 +321,7 @@ function editer(image, apres, fiche) {
   const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Fond de discussion" },
     el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, pivoter, valider)),
     el("div", { class: "fond-scene" }, toile, el("ul", { class: "msgs", "aria-hidden": "true" }, ...exemples), el("div", { class: "fond-noir" }, curseur)));
-  document.body.append(ecran);
+  zone().append(ecran);
   couche(fermer, () => ecran.isConnected);
   addEventListener("resize", dessiner);
   addEventListener("hashchange", fermer);

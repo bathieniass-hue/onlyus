@@ -78,7 +78,7 @@ export function creerApercu() {
 }
 
 /** Menu Profil > Thème de discussion : une entrée par réglage, qui ouvre son propre écran. */
-export function creerMenuTheme() {
+export function creerMenuTheme(options = {}) {
   const v = lire();
   const entree = (id, titre, detail) => el("a", { class: "entree", href: `#/profil/${id}` },
     el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" }));
@@ -90,12 +90,12 @@ export function creerMenuTheme() {
       if (!oui) return;
       ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); await retirerFond(); appliquer(); rafraichir();   // sur place : la fenêtre reste ouverte
     } });
-  const rafraichir = () => page.replaceWith(creerMenuTheme());
+  const rafraichir = () => page.replaceWith(creerMenuTheme(options));
   const page = el("div", { class: "page-theme" },
     el("nav", { class: "carte entrees", "aria-label": "Réglages du thème" },
       entree("theme-police", "Police", POLICES.find((p) => p.id === v.police).nom),
       entree("theme-taille", "Taille des messages", `${v.taille} %`),
-      el("button", { type: "button", class: "entree", onclick: () => ouvrirFonds(rafraichir) },
+      el("button", { type: "button", class: "entree", onclick: options.fond || (() => ouvrirFonds(rafraichir)) },
         el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Personnalisé (toucher pour changer)" : "Photos et couleurs" })), el("i", { text: "›" })),
       creerPartage()),
     reinit);

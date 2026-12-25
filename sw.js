@@ -1,20 +1,20 @@
 // OnlyUs : service worker (V0.10.5)
 // Rôle : permettre l'installation et ouvrir l'INTERFACE tout de suite, avec ou sans connexion.
 // Les données (messages, profils) ne sont JAMAIS mises en cache ici.
-// V0.7 : « d'abord l'appareil ». L'interface est servie depuis la copie locale IMMÉDIATEMENT, même quand une connexion
+// « d'abord l'appareil ». L'interface est servie depuis la copie locale IMMÉDIATEMENT, même quand une connexion
 // existe mais est très lente (avant : on attendait le réseau jusqu'à 4 s PAR fichier). La copie est rafraîchie en
 // arrière-plan quand elle a plus de 30 minutes. Changez VERSION à chaque mise à jour du site : la nouvelle version
 // s'installe en arrière-plan et l'application propose d'actualiser.
-// V0.8 : « Distribué » confirmé par le téléphone lui-même : à chaque Push reçu, le service worker note la réception
+// « Distribué » confirmé par le téléphone lui-même : à chaque Push reçu, le service worker note la réception
 // sur l'appareil puis la confirme au serveur (voir js/delivery-queue.js et supabase/09_push_delivery_confirm.sql).
-// V0.12 : écran de sélection de photos propre à l'application (js/selecteur-photos.js).
-// V0.11 : photos dans la discussion (js/photos.js) et mise en page suivant le clavier iPhone (js/viewport.js).
-// V0.10.9 : panneau d'emojis agrandi avec en-tête (recherche, GIF, autocollants, effacer), barre de saisie épurée.
-// V0.10.8 : sélecteur d'emojis façon WhatsApp (panneau à la place du clavier, icônes en trait).
-// V0.10.5 : « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
+// écran de sélection de photos propre à l'application (js/selecteur-photos.js).
+// photos dans la discussion (js/photos.js) et mise en page suivant le clavier iPhone (js/viewport.js).
+// panneau d'emojis agrandi avec en-tête (recherche, GIF, autocollants, effacer), barre de saisie épurée.
+// sélecteur d'emojis façon WhatsApp (panneau à la place du clavier, icônes en trait).
+// « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.19.73";
+const VERSION = "onlyus-v0.19.74";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
@@ -75,7 +75,7 @@ const COQUILLE = [
   "img/fille-idle.webp", "img/fille-blink.webp", "img/fille-salut.webp", "img/fille-course.webp",
 ];
 
-// V0.8 : file d'attente + envoi des confirmations de distribution. Jamais bloquant : sans ce fichier, les notifications
+// file d'attente + envoi des confirmations de distribution. Jamais bloquant : sans ce fichier, les notifications
 // s'affichent comme avant (seule la confirmation par le téléphone est absente).
 try { importScripts("js/delivery-queue.js"); } catch { /* ignoré */ }
 const LIVRAISON = () => self.OnlyUsLivraison || null;
@@ -97,7 +97,7 @@ async function precacherEsm(cache, url, vus = new Set()) {
   await Promise.all(liens.map((l) => precacherEsm(cache, l, vus)));   // un fichier déjà en cache est quand même parcouru
 }
 
-// V0.18.1 : installation TOUT-OU-RIEN. Si un seul fichier du site manque (mise en ligne incomplète), l'installation échoue,
+// installation TOUT-OU-RIEN. Si un seul fichier du site manque (mise en ligne incomplète), l'installation échoue,
 // le cache à moitié rempli est supprimé et l'ancienne version, qui marche, continue : une mise en ligne cassée n'arrive
 // jamais sur le téléphone. cache:"reload" : toujours la version du serveur (jamais une copie du cache HTTP du navigateur).
 self.addEventListener("install", (e) => {
@@ -128,8 +128,6 @@ self.addEventListener("fetch", (e) => {
   if (url.hostname.endsWith(".supabase.co") || url.hostname.endsWith(".supabase.in")) return;
 
   if (url.pathname.endsWith("/reparer.html")) return;   // page de secours : toujours depuis le réseau
-  // Pages de test de l'introduction : toujours depuis le réseau
-  if (url.origin === self.location.origin && /\/(test-[^/]*\.html|js\/intro\/test-[^/]+|css\/test-intro\.css)$/.test(url.pathname)) return;
 
   const memeOrigine = url.origin === self.location.origin;
   const cdn = url.hostname === "cdn.jsdelivr.net";
@@ -146,7 +144,7 @@ self.addEventListener("fetch", (e) => {
       return rep;
     });
 
-    // V0.18.1 : l'interface vient TOUJOURS du cache de sa version (jamais de fichiers de deux versions mélangés) ;
+    // l'interface vient TOUJOURS du cache de sa version (jamais de fichiers de deux versions mélangés) ;
     // elle ne change que par une nouvelle VERSION (installation complète, voir plus haut).
     if (copie) return copie;
     try { return await reseau(); } catch { return Response.error(); }
@@ -202,7 +200,7 @@ async function afficher(d) {
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = {}; }
-  // V0.8 : identifiant du message (absent d'un Push de test ou d'un serveur ancien -> aucune confirmation).
+  // identifiant du message (absent d'un Push de test ou d'un serveur ancien -> aucune confirmation).
   const mid = d.test !== true && typeof d.mid === "string" && UUID_MSG.test(d.mid) ? d.mid.toLowerCase() : null;
 
   e.waitUntil((async () => {

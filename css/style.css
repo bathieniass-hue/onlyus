@@ -103,7 +103,7 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--c500); ou
 
 /* --- Navigation basse --- */
 .nav {
-  flex: none; display: flex; gap: 6px; margin: 4px 10px calc(env(safe-area-inset-bottom) + 8px); padding: 6px;
+  flex: none; position: relative; display: flex; gap: 6px; margin: 4px 10px calc(env(safe-area-inset-bottom) + 8px); padding: 6px;
   background: linear-gradient(180deg, #0a4cab, #073a8a); border-radius: 26px; box-shadow: 0 6px 18px rgba(6, 50, 120, .35);
 }
 .nav a {
@@ -111,7 +111,16 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--c500); ou
   padding: 7px 4px 5px; color: rgba(255, 255, 255, .8); text-decoration: none; font-size: .74rem; font-weight: 600;
 }
 .nav svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.nav a.actif { color: #fff; background: linear-gradient(180deg, #2b9bff, #0a6ae6); }
+.nav a.actif { color: #fff; }
+.nav a { transition: color .18s; }
+/* V0.19.62 : la case bleue de sélection glisse d'un bouton à l'autre, même durée quelle que soit la distance */
+.nav::before {
+  content: ""; position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 24px) / 3); border-radius: 20px;
+  background: linear-gradient(180deg, #2b9bff, #0a6ae6); transition: transform .18s ease-out;
+}
+.nav[data-actif="discussion"]::before { transform: translateX(calc(100% + 6px)); }
+.nav[data-actif="profil"]::before { transform: translateX(calc(200% + 12px)); }
+@media (prefers-reduced-motion: reduce) { .nav::before, .nav a { transition: none; } }
 .nav a.actif svg { fill: #fff; }
 .pastille { position: absolute; top: 6px; left: calc(50% + 8px); width: 10px; height: 10px; border-radius: 50%; background: #ef4444; border: 2px solid #fff; }
 body.clavier .nav, body.emojis-ouverts .nav, body.pieces-ouvertes .nav, body.saisie-fige .nav { display: none; }

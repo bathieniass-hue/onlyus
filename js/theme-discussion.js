@@ -9,7 +9,7 @@ import { creerPartage } from "./theme-partage.js";
 import { confirmer } from "./message-menu.js";
 
 const CLE = "onlyus.theme.discussion";
-export const TAILLE_MIN = 80, TAILLE_MAX = 140, TAILLE_DEFAUT = 100;   // en % de la taille normale
+export const TAILLE_MIN = 60, TAILLE_MAX = 140, TAILLE_DEFAUT = 100;   // en % de la taille normale
 
 export const POLICES = [
   { id: "defaut",     nom: "Par défaut",       pile: "" },
@@ -17,11 +17,20 @@ export const POLICES = [
   { id: "classique",  nom: "Classique",        pile: 'Georgia, "Iowan Old Style", "Times New Roman", serif' },
   { id: "machine",    nom: "Machine à écrire", pile: 'ui-monospace, "SF Mono", "Courier New", monospace' },
   { id: "manuscrite", nom: "Manuscrite",       pile: '"Bradley Hand", "Segoe Print", "Segoe Script", "Chalkboard SE", "Comic Sans MS", cursive' },
+  // V0.19.70 : polices embarquées dans l'application (dossier fonts/, licence OFL)
+  { id: "nunito", nom: "Douce", pile: '"OU Nunito", sans-serif' },
+  { id: "poppins", nom: "Moderne", pile: '"OU Poppins", sans-serif' },
+  { id: "comfortaa", nom: "Bulle", pile: '"OU Comfortaa", sans-serif' },
+  { id: "lora", nom: "Livre", pile: '"OU Lora", serif' },
+  { id: "playfair-display", nom: "Élégante", pile: '"OU Playfair", serif' },
+  { id: "dancing-script", nom: "Romantique", pile: '"OU Dancing", cursive' },
+  { id: "caveat", nom: "Au stylo", pile: '"OU Caveat", cursive' },
+  { id: "pacifico", nom: "Fantaisie", pile: '"OU Pacifico", cursive' },
 ];
 
 // V0.19.68 : interligne et taille des emojis, en % du réglage normal.
 const borne = (x, min, max) => (Number.isInteger(x) && x >= min && x <= max ? x : 100);
-const INTERLIGNE = [85, 140], EMOJI = [80, 160];
+const INTERLIGNE = [70, 140], EMOJI = [80, 160];
 const tailleValide = (t) => Number.isInteger(t) && t >= TAILLE_MIN && t <= TAILLE_MAX;
 const policeValide = (id) => POLICES.some((p) => p.id === id);
 
@@ -79,7 +88,7 @@ export function creerMenuTheme() {
       const oui = await confirmer({ titre: "Rétablir le thème d'origine ?", bouton: "Rétablir",
         texte: "La police, les tailles, l'espacement et le fond reviennent à leur réglage d'origine. Si le thème est partagé, votre moitié aussi." });
       if (!oui) return;
-      ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); await retirerFond(); location.reload();
+      ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); await retirerFond(); appliquer(); rafraichir();   // sur place : la fenêtre reste ouverte
     } });
   const rafraichir = () => page.replaceWith(creerMenuTheme());
   const page = el("div", { class: "page-theme" },

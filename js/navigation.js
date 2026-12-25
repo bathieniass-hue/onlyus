@@ -83,7 +83,7 @@ window.addEventListener("hashchange", (e) => {
 // Tous les liens internes (#/...) changent d'écran sans empiler d'entrée.
 document.addEventListener("click", (e) => {
   const a = e.target instanceof Element ? e.target.closest('a[href^="#/"]') : null;
-  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (!a || a.closest(".fenetre-theme") || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
   naviguer(a.getAttribute("href"));
 }, true);

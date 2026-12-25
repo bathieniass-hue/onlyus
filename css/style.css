@@ -90,8 +90,11 @@ input:focus-visible, textarea:focus-visible { outline: 2px solid var(--c500); ou
 }
 .toast.bas { top: auto; bottom: calc(env(safe-area-inset-bottom) + 92px); text-align: center; white-space: nowrap; font-size: .8rem; padding: 6px 14px; background: var(--c100); color: var(--c700); border: 1px solid var(--c200); border-radius: 999px; width: auto; max-width: calc(100% - 32px); box-shadow: 0 2px 10px rgba(12, 74, 110, .12); }
 .toast { touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }   /* V0.19.64 : un toucher ou un balayage le ferme */
-.partage-theme { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.partage-theme span { display: flex; flex-direction: column; gap: 2px; }
+/* V0.19.66 : mêmes lignes pour tous les réglages du thème ; « Rétablir » sur toute la largeur, un peu à part */
+.page-theme button.entree { padding: 0; border-bottom: 1px solid var(--bordure); }
+.page-theme .partage-theme { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; margin: 0; font-size: 1rem; font-weight: 400; color: inherit; text-align: left; cursor: pointer; }
+.page-theme .partage-theme .interrupteur { flex: none; margin: 0; }
+.page-theme > .btn-secondaire { display: block; width: 100%; margin-top: 24px; }
 .toast.erreur { background: #fee2e2; color: var(--erreur); border-color: #fecaca; }
 .toast.succes { background: #dcfce7; color: var(--succes); border-color: #bbf7d0; }
 #bandeau-maj { display: block; text-decoration: none; }

@@ -10,12 +10,43 @@ let racine;
 export function init(r) {
   racine = r;
   onChange(() => { if (!racine.hidden) rendre(); });
+  // À l'ouverture, l'écran de chargement recouvre encore l'Accueil : on anime quand l'application apparaît vraiment.
+  new MutationObserver(([m]) => {
+    if (m.oldValue !== "app" && document.body.dataset.ecran === "app" && !racine.hidden) lancerEntree();
+  }).observe(document.body, { attributeFilter: ["data-ecran"], attributeOldValue: true });
   rendre();
+}
+
+// V0.19.63 : à l'arrivée sur l'Accueil, le haut (logo, photo, salutation) reste fixe ; le reste monte, un bloc après l'autre.
+const BLOCS = ".ac > .ac-carte, .ac-raccourci, .ac-pied";
+const DUREE = 260, ECART = 55;   // ms : durée d'un bloc, décalage entre deux blocs
+let debut = 0;                   // instant de l'arrivée (0 : pas d'animation en cours)
+
+function lancerEntree() {
+  if (document.body.dataset.ecran !== "app" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  debut = performance.now();
+  animer();
+}
+
+// Si l'Accueil est redessiné pendant l'animation (profil ou message reçu), elle reprend au même point, sans clignoter.
+function animer() {
+  if (!debut) return;
+  const ecoule = performance.now() - debut;
+  const blocs = racine.querySelectorAll(BLOCS);
+  if (ecoule >= DUREE + ECART * blocs.length) { debut = 0; return; }
+  blocs.forEach((b, i) => {
+    b.getAnimations().forEach((a) => a.cancel());
+    const a = b.animate([{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }],
+      { duration: DUREE, delay: i * ECART, easing: "cubic-bezier(.2, .8, .3, 1)", fill: "backwards" });
+    a.currentTime = ecoule;
+  });
 }
 
 // V0.7 : affichage immédiat avec les données de l'appareil ; le serveur met à jour ensuite (sans rien bloquer).
 export function show() {
+  const arrivee = document.body.dataset.vue !== "accueil";   // on vient d'un autre écran (ou on ouvre l'application)
   rendre();
+  if (arrivee) lancerEntree();
   chargerProfils().then(rendre).catch(() => { /* on affiche ce qu'on a */ });
 }
 
@@ -91,4 +122,5 @@ function rendre() {
         raccourci("image", "Souvenirs"), raccourci("musique", "Musique"), raccourci("calendrier", "Moments"), raccourci("coeur", "Options")),
       carteMessage,
       el("div", { class: "ac-pied", "aria-hidden": "true" }, icone("coeur"), icone("coeur"))));
+  animer();
 }

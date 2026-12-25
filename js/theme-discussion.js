@@ -5,6 +5,7 @@ import { el } from "./ui.js";
 import { state } from "./state.js";
 import { elementMessage } from "./chat.js";
 import { aUnFond, ouvrirFonds, retirerFond } from "./fond-discussion.js";
+import { creerPartage } from "./theme-partage.js";
 
 const CLE = "onlyus.theme.discussion";
 export const TAILLE_MIN = 80, TAILLE_MAX = 140, TAILLE_DEFAUT = 100;   // en % de la taille normale
@@ -28,8 +29,9 @@ export function lire() {
   return { taille: tailleValide(taille) ? taille : TAILLE_DEFAUT, police: policeValide(police) ? police : "defaut" };
 }
 
-function ecrire(valeurs) {
+export function ecrire(valeurs, recu = false) {
   try { localStorage.setItem(CLE, JSON.stringify(valeurs)); } catch { /* stockage plein ou interdit : le réglage vaut pour cette session */ }
+  if (!recu) window.dispatchEvent(new CustomEvent("onlyus:theme"));
 }
 
 /** Applique le réglage à toute l'application (variables CSS lues par les bulles et par l'aperçu). */
@@ -75,7 +77,7 @@ export function creerMenuTheme() {
       el("button", { type: "button", class: "entree", onclick: () => ouvrirFonds(rafraichir) },
         el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Personnalisé (toucher pour changer)" : "Photos et couleurs" })), el("i", { text: "›" }))),
 
-    el("p", { class: "discret", text: "Ces réglages ne changent que l'affichage sur cet appareil : votre moitié garde les siens." }),
+    creerPartage(),
     reinit);
   return page;
 }

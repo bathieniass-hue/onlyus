@@ -21,7 +21,8 @@ function poser(blob, noir = 0) {
 
 export const aUnFond = () => Boolean(adresse);
 export async function appliquerFond() { poser(await local.lireMeta(CLE), (await local.lireMeta("fond-noir")) || 0); }   // à chaque ouverture du compte
-export async function retirerFond() { await local.ecrireMeta(CLE, null); await local.ecrireMeta("fond-choix", null); poser(null); }
+const change = () => window.dispatchEvent(new CustomEvent("onlyus:theme", { detail: { fond: true } }));
+export async function retirerFond() { await local.ecrireMeta(CLE, null); await local.ecrireMeta("fond-choix", null); poser(null); change(); }
 
 const champ = typeof document === "undefined" ? null : el("input", { type: "file", accept: "image/*", hidden: true });
 const HISTORIQUE = "fonds", CHOIX = "fond-choix", MAX_FONDS = 10;
@@ -143,13 +144,14 @@ async function enregistrer(blob, fiche) {
   if (!blob || (await local.ecrireMeta(CLE, blob)) === null) return false;
   const voile = fiche.anime || fiche.voile ? fiche.noir || 0 : 0;
   await local.ecrireMeta("fond-noir", voile);
-  if (fiche.teinte) { await local.ecrireMeta(CHOIX, fiche.id); poser(blob, voile); return true; }   // les couleurs ne vont pas dans les récents
+  if (fiche.teinte) { await local.ecrireMeta(CHOIX, fiche.id); poser(blob, voile); change(); return true; }   // les couleurs ne vont pas dans les récents
   const liste = (await local.lireMeta(HISTORIQUE)) || [];
   const rang = liste.findIndex((f) => f.id === fiche.id);
   if (rang >= 0) liste[rang] = fiche; else liste.push(fiche);
   await local.ecrireMeta(HISTORIQUE, liste.slice(-MAX_FONDS));
   await local.ecrireMeta(CHOIX, fiche.id);
   poser(blob, voile);
+  change();
   return true;
 }
 

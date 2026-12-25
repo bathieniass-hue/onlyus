@@ -9,7 +9,7 @@ export const CORPS_GIF = "GIF";
 const GIF_MAX = 2 * 1024 * 1024;
 const COTE = 384, QUALITE = 0.7;
 export const formeDe = (chemin) => { const r = /_s(c?)o?\.(?:jpg|png|webp|gif)$/.exec(chemin || ""); if (r) return r[1] ? "rond" : "carre"; return /\.gif$/.test(chemin || "") ? "gif" : null; };
-// V0.18.2 : le trait de contour n'est PAS dans l'image (« Modifier » peut donc l'enlever) : il est noté dans le nom du fichier
+// le trait de contour n'est PAS dans l'image (« Modifier » peut donc l'enlever) : il est noté dans le nom du fichier
 // (« o » en plus) et dessiné par l'affichage, pour tous les appareils.
 export const contourDe = (chemin) => /_sc?o\.(?:jpg|png|webp|gif)$/.test(chemin || "");
 export const suffixe = (forme, contour) => (forme === "rond" ? "_sc" : "_s") + (contour ? "o" : "");
@@ -49,7 +49,7 @@ const vivants = () => panneaux.filter((p) => p.element.isConnected);
 const envoyerSticker = (s) => vivants().at(-1)?.envoyer(s);
 const rafraichir = () => { for (const p of vivants()) if (!p.element.hidden) p.afficher(); };
 const PACK_DEFAUT = "Mes stickers";
-// V0.19.7 : un sticker peut être dans plusieurs packs (champ « packs »). Les anciens stickers (champ « pack » unique) sont lus tels quels.
+// un sticker peut être dans plusieurs packs (champ « packs »). Les anciens stickers (champ « pack » unique) sont lus tels quels.
 const packsDe = (s) => (s?.packs ? [...s.packs] : s?.pack ? [s.pack] : s?.mien ? [PACK_DEFAUT] : []);
 const dateDans = (s, n) => s?.packsLe?.[n] ?? s?.packLe ?? 0;
 const portes = (s) => { const packs = packsDe(s); return { packs, packsLe: Object.fromEntries(packs.map((p) => [p, dateDans(s, p)])) }; };
@@ -228,7 +228,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
 }
 
 // ---------- Panneau : sections qui défilent, barre en bas (comme les emojis) ----------
-// V0.19.7 : « Gérer » (bouton de l'en-tête) = sélection de plusieurs stickers : favori, ajouter au pack, supprimer.
+// « Gérer » (bouton de l'en-tête) = sélection de plusieurs stickers : favori, ajouter au pack, supprimer.
 export function creerPanneau({ envoyer }) {
   let urls = [], sections = new Map(), tabs = new Map(), rang = 0, gestion = false, armeSuppr = 0, gifs = false;
   const choisis = new Set();
@@ -309,7 +309,7 @@ export function creerPanneau({ envoyer }) {
     return b;
   }
 
-  // V0.19.19 : les tuiles glissent vers leur nouvelle place, puis la nouvelle apparaît.
+  // les tuiles glissent vers leur nouvelle place, puis la nouvelle apparaît.
   const cleDe = (t) => `${t.closest("section").dataset.cle}|${t.dataset.id}`;
   const places = () => new Map([...defile.querySelectorAll(".stk-tuile[data-id]")].map((t) => [cleDe(t), { r: t.getBoundingClientRect(), premier: t === t.parentElement.querySelector(".stk-tuile[data-id]") }]));
   function animer(avant) {
@@ -516,7 +516,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
   };
   let animation = 0, rangVue = 0;
   const valider = el("button", { type: "button", class: "envoyer stk-envoyer", "aria-label": "Envoyer", onclick: () => { if (valider.disabled) return; valider.disabled = true; produire(fini); } });
-  // V0.19.16 : ranger dans un pack SANS envoyer ; tout se ferme ensuite.
+  // ranger dans un pack SANS envoyer ; tout se ferme ensuite.
   const auPack = el("button", { type: "button", class: "stk-au-pack", onclick: () => feuillePacks((c) => produire(async (s) => {
     try {
       const id = await empreinte(s.blob), ancien = await base("readonly", (st) => st.get(id));
@@ -545,7 +545,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
 // ---------- Volet « Stickers » de la page Discussion ----------
 export const lister = async () => (await tous()).filter((s) => s.forme !== "gif").sort((a, b) => (b.utilise || 0) - (a.utilise || 0));
 export const creerNouveau = () => choisirImage(garderEtEnvoyer);
-// V0.19.8 : image collée. Elle est montrée entière au départ (un sticker ou un emoji ne doit pas être rogné).
+// image collée. Elle est montrée entière au départ (un sticker ou un emoji ne doit pas être rogné).
 export const creerDepuisImage = (fichier) => ouvrirEditeur(fichier, garderEtEnvoyer, { entier: true });
 export async function envoyerEnregistre(s) {
   envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour });

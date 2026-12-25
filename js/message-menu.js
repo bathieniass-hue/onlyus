@@ -67,7 +67,7 @@ function feuille({ titre, contenu, onFermer }) {
   document.addEventListener("keydown", touche, true);
   document.body.append(fond);
   ouverte = { fermer };
-  couche(fermer, () => !fermee);   // V0.16 : Retour du téléphone
+  couche(fermer, () => !fermee);   // Retour du téléphone
   requestAnimationFrame(() => { fond.classList.add("visible"); const b = panneau.querySelector("button"); (b || panneau).focus({ preventScroll: true }); });
   return { fermer, panneau };
 }

@@ -219,7 +219,7 @@ export function ouvrirSelecteur({ recentes = () => [], galerie = null } = {}) {
     window.addEventListener("resize", ajuster);
     document.activeElement?.blur?.();   // le panneau prend la place du clavier
     document.body.append(racine);
-    couche(() => (camera ? camera() : annuler()), () => !ferme);   // V0.16 : Retour ferme d'abord la caméra, puis le sélecteur
+    couche(() => (camera ? camera() : annuler()), () => !ferme);   // Retour ferme d'abord la caméra, puis le sélecteur
     maj();
     poser(false);
     if (galerie && recentes().length) { sectionRecentes.hidden = false; galerie(sectionRecentes, annuler); }

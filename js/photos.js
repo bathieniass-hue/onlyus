@@ -206,7 +206,7 @@ export function ouvrirApercu(fichiers) {
     const jouer = el("span", { class: "video-jouer", text: "▶", hidden: true });
     const btnTexte = el("button", { type: "button", class: "ap-bouton", "aria-label": "Ajouter un texte" }, icone("texte", 24));
     const titre = el("strong", { class: "ap-titre", text: "" });
-    const emojis = creerSelecteur(legende);   // V0.19 : même sélecteur d'emojis que la discussion (sans stickers)
+    const emojis = creerSelecteur(legende);   // même sélecteur d'emojis que la discussion (sans stickers)
     const scene = el("div", { class: "ap-scene" }, image, film, jouer, zoneCoupe, chargement);
     const pied = el("div", { class: "ap-pied" }, bande, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, legende), btnEnvoyer));
     const racine = el("div", { class: "apercu-photo", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu avant l'envoi" },
@@ -352,7 +352,7 @@ export function ouvrirApercu(fichiers) {
     document.addEventListener("keydown", touche, true);
     window.addEventListener("hashchange", annuler);
     document.body.append(racine);
-    couche(annuler, () => !ferme);   // V0.16 : Retour du téléphone
+    couche(annuler, () => !ferme);   // Retour du téléphone
 
     // Préparation une par une : la première s'affiche tout de suite.
     (async () => {
@@ -378,7 +378,7 @@ let visionneuseOuverte = null;
 export function fermerVisionneuse() { if (visionneuseOuverte) visionneuseOuverte(); }
 
 /** Ouvre une photo de la discussion en grand. onSupprimer (facultatif) : bouton corbeille. */
-// V0.13 : toutes les photos d'un bloc (ouvert par la case « +N »).
+// toutes les photos d'un bloc (ouvert par la case « +N »).
 let fermerBloc = null;
 export function fermerAlbum() { fermerBloc?.(); }
 export function ouvrirAlbum(liste, auteur = "") {
@@ -447,18 +447,18 @@ export async function ouvrirVisionneuse(opts) {
   const btnRenvoyer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Renvoyer cette photo" }, icone("renvoyer", 24));
   const btnPartager = el("button", { type: "button", class: "ap-bouton", "aria-label": "Partager" }, icone("partager", 24));
   const btnTelecharger = el("button", { type: "button", class: "ap-bouton", "aria-label": "Télécharger" }, icone("telecharger", 24));
-  // V0.16.19 : Supprimer est dans le menu « trois points » (tout à droite de la barre).
+  // Supprimer est dans le menu « trois points » (tout à droite de la barre).
   const btnPlus = el("button", { type: "button", class: "ap-bouton", "aria-label": "Plus d'options", "aria-haspopup": "menu" }, icone("plus", 24, true));
   const btnSupprimer = el("button", { type: "button", class: "vis-menu-item", role: "menuitem" }, icone("supprimer", 22), el("span", { text: "Supprimer" }));
   const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnSupprimer);
-  const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // V0.16.20 : la photo voisine suit le doigt, collée à la photo affichée
+  const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // la photo voisine suit le doigt, collée à la photo affichée
   const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
   const legendeTxt = el("span"), voirPlus = el("button", { type: "button", text: "Voir plus" });
   const legendeEl = el("div", { class: "vis-legende" }, legendeTxt, voirPlus);
   const champ = el("textarea", { rows: "1", class: "ap-legende", placeholder: "Répondre", maxlength: "1000",
     enterkeyhint: matchMedia("(pointer: coarse)").matches ? "enter" : "send", autocomplete: "off", autocapitalize: "sentences", "aria-label": "Répondre à cette photo" });
   const btnEnvoyer = el("button", { type: "button", class: "ap-envoyer", "aria-label": "Envoyer la réponse", disabled: true }, icone("envoyer", 22, true));
-  // V0.19 : le même bloc que la discussion : emojis + stickers (réponse par un sticker = onRepondre({ sticker })).
+  // le même bloc que la discussion : emojis + stickers (réponse par un sticker = onRepondre({ sticker })).
   const emojis = creerSelecteur(champ, { autocollants: stk.creerPanneau({ envoyer: (sticker) => agir("onRepondre", { sticker }) }) });
   const entreeFichier = el("input", { type: "file", accept: ".pdf,.docx,.xlsx,.pptx,.txt", hidden: true });
   entreeFichier.addEventListener("change", () => { const f = entreeFichier.files[0]; if (f) agir("onRepondre", { fichier: f }); });
@@ -630,7 +630,7 @@ export async function ouvrirVisionneuse(opts) {
     else if (e.key === "ArrowLeft" && liste[cibleGeste(-1)] && !enAnimation && document.activeElement !== champ) aller(cibleGeste(-1), 1);
   };
   visionneuseOuverte = fermer;
-  couche(fermer, () => racine.isConnected);   // V0.16 : Retour du téléphone
+  couche(fermer, () => racine.isConnected);   // Retour du téléphone
   document.addEventListener("keydown", touche, true);
   window.addEventListener("hashchange", fermer);
   btnRetour.addEventListener("click", fermer);

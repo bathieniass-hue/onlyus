@@ -57,7 +57,7 @@ export function creerCarteNotifications() {
       : "Le son n'a pas pu être joué (téléphone en silencieux ou audio bloqué par le navigateur ?).";
   }
 
-  // V0.7 : enregistré tout de suite sur l'appareil (même sans connexion), envoyé au compte en arrière-plan.
+  // enregistré tout de suite sur l'appareil (même sans connexion), envoyé au compte en arrière-plan.
   function enregistrerVolume() {
     retourVolume.textContent = "";
     try {
@@ -96,7 +96,7 @@ export function creerCarteNotifications() {
     majSynchro();
   }
 
-  // V0.7 : état de l'envoi des réglages au compte (le téléphone applique déjà tout, même sans connexion).
+  // état de l'envoi des réglages au compte (le téléphone applique déjà tout, même sans connexion).
   function majSynchro() {
     const attente = notif.reglagesEnAttente();
     synchro.hidden = !attente;
@@ -105,7 +105,7 @@ export function creerCarteNotifications() {
       : "";
   }
 
-  // V0.7 : l'écran s'affiche tout de suite avec les réglages de l'appareil ; le serveur ne fait que confirmer ensuite.
+  // l'écran s'affiche tout de suite avec les réglages de l'appareil ; le serveur ne fait que confirmer ensuite.
   async function actualiser() {
     etat = notif.etatLocal();
     selectSon.value = notif.lireSon();

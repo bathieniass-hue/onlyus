@@ -10,7 +10,7 @@ const TYPES_OK = /^image\/(jpeg|png|webp)$/;
 const cache = new Map();   // chemin -> Promise<string|null> (URL locale)
 let generation = 0;        // change à la déconnexion : invalide les avatars déjà dessinés (leurs URL locales sont libérées)
 
-// V0.6 : la photo reçue est gardée sur l'appareil (base locale du compte, effacée à la déconnexion) : affichage
+// la photo reçue est gardée sur l'appareil (base locale du compte, effacée à la déconnexion) : affichage
 // immédiat et hors connexion. Le chemin change à chaque nouvelle photo : jamais d'ancienne photo affichée à tort.
 async function telecharger(chemin) {
   try {
@@ -38,7 +38,7 @@ function liberer(promesse) { promesse.then((u) => u && URL.revokeObjectURL(u)); 
 // le temps que les écrans affichés soient redessinés).
 export function garderSeulement(chemins) {
   const utiles = new Set(chemins.filter(Boolean));
-  local.garderFichiers([...utiles]);   // V0.6 : photo remplacée ou retirée sur le serveur -> copie locale retirée
+  local.garderFichiers([...utiles]);   // photo remplacée ou retirée sur le serveur -> copie locale retirée
   for (const [chemin, promesse] of [...cache]) {
     if (utiles.has(chemin)) continue;
     cache.delete(chemin);

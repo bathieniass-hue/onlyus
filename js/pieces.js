@@ -1,5 +1,5 @@
 // OnlyUs : pièces jointes. Documents = transfert temporaire (V0.10.7, panneau V0.10.10), indépendant de la file des messages.
-// V0.11 : les PHOTOS (galerie ou appareil photo) ne passent plus par ce transfert : elles sont remises à chat.js
+// les PHOTOS (galerie ou appareil photo) ne passent plus par ce transfert : elles sont remises à chat.js
 // (surPhotos) qui les envoie DANS la discussion, comme WhatsApp (voir js/photos.js).
 import { sb } from "./supabase.js";
 import { state } from "./state.js";
@@ -87,7 +87,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     } else { champ.blur(); afficher(); }
   };
   // clavier : on redonne le clavier ; attendre : le champ vient d'être touché, le clavier arrive.
-  // V0.16.2 : dans tous les cas le panneau disparaît AU MÊME INSTANT (jamais affiché en même temps que le clavier).
+  // dans tous les cas le panneau disparaît AU MÊME INSTANT (jamais affiché en même temps que le clavier).
   const fermer = ({ clavier = false, attendre = false } = {}) => {
     if (!ouvert) return;
     ouvert = false;
@@ -178,10 +178,10 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     const b = el("button", { type: "button", class: `btn-emoji btn-photo ${classe}`, "aria-label": nom, title: nom });
     b.innerHTML = icone;
     b.addEventListener("pointerdown", (e) => e.preventDefault());
-    b.addEventListener("click", () => { champ.blur(); fermer(); entree.click(); });   // V0.16.1 : la saisie se ferme complètement
+    b.addEventListener("click", () => { champ.blur(); fermer(); entree.click(); });   // la saisie se ferme complètement
     return b;
   };
-  // V0.12 : « Photos » ouvre l'écran de sélection de l'application (selecteur-photos.js), puis l'aperçu avec légende.
+  // « Photos » ouvre l'écran de sélection de l'application (selecteur-photos.js), puis l'aperçu avec légende.
   const choisirPhotos = async () => { const fs = await ouvrirSelecteur({ recentes, galerie }); if (fs?.length) surPhotos(fs); };
   const boutonGalerie = boutonBarre(ICONE_PHOTO, "Photos", { click: choisirPhotos }, "btn-galerie");
 
@@ -192,7 +192,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Photo", onclick: () => { fermer(); choisirPhotos(); } },
       pastille, el("span", { class: "pj-nom", text: "Photo" })));
   }
-  {   // V0.19.23 : vidéo, envoyée dans la discussion
+  {   // vidéo, envoyée dans la discussion
     const entree = el("input", { type: "file", accept: "video/mp4,video/quicktime", multiple: true, hidden: true });
     entree.addEventListener("change", () => { const fs = [...entree.files]; entree.value = ""; if (fs.length) surPhotos(fs); });
     const pastille = el("span", { class: "pj-icone" });
@@ -255,7 +255,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
   window.addEventListener("hashchange", () => { fermer(); rafraichir(); });
-  couche(() => fermer(), () => ouvert, true);   // V0.16 : Retour referme le panneau
+  couche(() => fermer(), () => ouvert, true);   // Retour referme le panneau
   window.addEventListener("online", rafraichir);
   document.addEventListener("visibilitychange", rafraichir);
   setInterval(rafraichir, 20000);

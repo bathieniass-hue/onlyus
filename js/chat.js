@@ -22,12 +22,12 @@ import * as video from "./video.js";
 import { images } from "./coupe.js";
 import { duo } from "./mascottes.js";
 
-const choisis = new Set();   // V0.10 : ids des messages sélectionnés (mémoire seulement)
+const choisis = new Set();   // ids des messages sélectionnés (mémoire seulement)
 let avalerClic = false;      // le « clic » qui suit un appui long ne doit pas désélectionner
 
 const PAGE = 40;
 const COLONNES_BASE = "id, sender_id, body, created_at, reply_to, deleted_at";
-const COLONNES_PHOTO = COLONNES_BASE + ", media_path, media_w, media_h";   // V0.11 : photos dans la discussion (supabase/chat_photos.sql)
+const COLONNES_PHOTO = COLONNES_BASE + ", media_path, media_w, media_h";   // photos dans la discussion (supabase/chat_photos.sql)
 const CLE_PHOTOS = "onlyus.photos.serveur";
 const lireDrapeauPhotos = () => { try { return localStorage.getItem(CLE_PHOTOS); } catch { return null; } };
 const ecrireDrapeauPhotos = (v) => { try { localStorage.setItem(CLE_PHOTOS, v); } catch { /* ignoré */ } };
@@ -52,7 +52,7 @@ let reglageActif = true;   // MES confirmations de lecture (la base applique le 
 let dernierMarque = null;  // dernier message de l'autre déjà signalé comme vu
 let marquageEnCours = false, marquageRelance = false;
 let minuteurLectures = null;
-let dernierDistribue = null;  // V0.5 : dernier message de l'autre déjà signalé comme arrivé sur cet appareil
+let dernierDistribue = null;  // dernier message de l'autre déjà signalé comme arrivé sur cet appareil
 let distribEnCours = false, distribRelance = false;
 const ecouteurs = { change: new Set(), entrant: new Set() };
 let ui = {};
@@ -62,9 +62,9 @@ const ecouteursConnexion = new Set();
 let demarre = false;
 let plusAnciens = true;
 let initDone = false;
-// V0.6 : cache local persistant (voir local-db.js). Supabase reste la référence ; le cache n'est qu'une copie.
+// cache local persistant (voir local-db.js). Supabase reste la référence ; le cache n'est qu'une copie.
 const aSauver = new Set();
-// V0.9 : actions sur les messages
+// actions sur les messages
 const masques = new Set();        // « supprimé pour moi » : ids masqués sur CE téléphone uniquement (IndexedDB). Jamais envoyé ni relu depuis le serveur.
 const epingles = new Map();       // id -> { pinned, changed_at } : épingles COMMUNES, dernier état confirmé par le serveur
 const actions = new Map();        // cle -> action en attente de confirmation du serveur (une seule par type et message : jamais de doublon)
@@ -106,14 +106,14 @@ const triees = () => {
   return [...msgs.values()].sort((a, b) => rang(a) - rang(b) || (a.id < b.id ? -1 : 1));
 };
 export function dernierMessage() {
-  const l = triees().filter((m) => !masques.has(m.id));   // V0.10.4 : un message supprimé pour tous reste visible (« Message supprimé »)
+  const l = triees().filter((m) => !masques.has(m.id));   // un message supprimé pour tous reste visible (« Message supprimé »)
   return l.length ? l[l.length - 1] : null;
 }
 
 // Fusionne une ligne serveur ; renvoie true si le message était inconnu.
 function fusionner(row) {
   const prec = msgs.get(row.id);
-  // V0.9 : une suppression ne recule jamais (ni par un rattrapage tardif, ni tant que le serveur n'a pas confirmé la mienne).
+  // une suppression ne recule jamais (ni par un rattrapage tardif, ni tant que le serveur n'a pas confirmé la mienne).
   const supprime = Boolean(row.deleted_at) || Boolean(prec && prec.supprime) || actions.has("suppr:" + row.id);
   msgs.set(row.id, { id: row.id, sender_id: row.sender_id, body: supprime ? "" : row.body, created_at: row.created_at, statut: "ok",
     reply_to: row.reply_to || null, supprime, media: supprime ? null : mediaDe(row),
@@ -148,7 +148,7 @@ async function sauvegarder() {
   return (await local.enregistrerMessages(liste)) !== null;   // false : écriture impossible (le curseur ne doit pas avancer)
 }
 
-// V0.8.1 : curseur de rattrapage = date du dernier message dont TOUS les précédents sont déjà reçus ET écrits sur
+// curseur de rattrapage = date du dernier message dont TOUS les précédents sont déjà reçus ET écrits sur
 // l'appareil. Seul un rattrapage complet le fait avancer (jamais un événement temps réel isolé : sinon un message
 // arrivé en direct juste après une coupure ferait sauter les messages manqués pendant la coupure).
 const CLE_CURSEUR = "curseur";
@@ -166,7 +166,7 @@ async function avancerCurseur(date) {
 async function chargerCache() {
   const [cache, attente, mas, epi, act] = await Promise.all([local.lireMessages({ limite: PAGE * 5 }), local.lireAttente(),
     local.lireMasques(), local.lireEpingles(), local.lireActions()]);
-  // V0.9 : masquages, épingles et actions en attente sont lus AVANT le premier affichage (rien ne « clignote » ni ne réapparaît).
+  // masquages, épingles et actions en attente sont lus AVANT le premier affichage (rien ne « clignote » ni ne réapparaît).
   for (const x of mas) masques.add(x.message_id);
   for (const e of epi) epingles.set(e.message_id, { pinned: e.pinned, changed_at: e.changed_at });
   for (const a of act) {
@@ -208,13 +208,13 @@ export function init(racine) {
 
   ui.saisie = el("textarea", {
     rows: "1", maxlength: "4000", placeholder: "Message", "aria-label": "Message",
-    enterkeyhint: matchMedia("(pointer: coarse)").matches ? "enter" : "send",   // V0.16.1 : sur téléphone, Entrée = saut de ligne -> le clavier affiche « retour », pas « Envoyer »
+    enterkeyhint: matchMedia("(pointer: coarse)").matches ? "enter" : "send",   // sur téléphone, Entrée = saut de ligne -> le clavier affiche « retour », pas « Envoyer »
     autocomplete: "off",
   });
   ui.bouton = el("button", { class: "envoyer", type: "submit", "aria-label": "Envoyer" });
   ui.bouton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4 21 12 3.4 3.6l-.01 6.5L15 12 3.39 13.9z"/></svg>';
 
-  // V0.9 : accès aux messages épinglés (dans la discussion, aucune nouvelle page) et aperçu de la réponse en cours.
+  // accès aux messages épinglés (dans la discussion, aucune nouvelle page) et aperçu de la réponse en cours.
   ui.epingles = el("button", { class: "bandeau-epingles", type: "button", hidden: true, onclick: ouvrirListeEpingles });
   ui.apercuTitre = el("strong");
   ui.apercuTexte = el("span");
@@ -226,14 +226,14 @@ export function init(racine) {
   ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
   setTimeout(() => video.nettoyer(), 8000);   // vidéos de plus de 7 jours
   ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion, galerie: grillePhotos,
-    ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant, true); else photos.ouvrirVisionneuse({ chemin }); } });   // V0.11 : photos dans la discussion
+    ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant, true); else photos.ouvrirVisionneuse({ chemin }); } });   // photos dans la discussion
   ui.champ = el("div", { class: "champ-saisie" }, ui.apercu, el("div", { class: "ligne-saisie" }, ui.emojis.bouton, ui.saisie, ui.pieces.bouton, ui.pieces.boutonGalerie));
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
     epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
-  couche(quitterSelection, () => choisis.size > 0, true);   // V0.16 : Retour quitte la sélection de messages
-  // V0.15 : présentation compacte / développée.
+  couche(quitterSelection, () => choisis.size > 0, true);   // Retour quitte la sélection de messages
+  // présentation compacte / développée.
   const fleche = boutonRetour("Fermer la conversation", () => retour("#/discussion"), "chat-retour");
   const troisPoints = el("button", { type: "button", class: "btn-points", "aria-label": "Thème de discussion", text: "⋮", onclick: () => ouvrirFenetreTheme() });
   const voile = el("button", { type: "button", class: "chat-voile", "aria-label": "Ouvrir la conversation", onclick: () => naviguer(CONVERSATION) });
@@ -315,7 +315,7 @@ export function init(racine) {
       ui.form.requestSubmit();
     }
   });
-  // V0.19.8 : image collée (« Coller », clavier GIF) -> aperçu sticker avant envoi. Un texte collé garde le comportement normal.
+  // image collée (« Coller », clavier GIF) -> aperçu sticker avant envoi. Un texte collé garde le comportement normal.
   ui.saisie.addEventListener("paste", (e) => {
     const presse = e.clipboardData;
     if (!presse || presse.getData("text/plain").trim()) return;
@@ -403,7 +403,7 @@ function estEpingle(id) {
   return Boolean(e && e.pinned);
 }
 
-// V0.16.16 : aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
+// aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
 // sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
   if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker", sticker: true };
@@ -441,7 +441,7 @@ function elementCitation(m) {
   return b;
 }
 
-// V0.10.4 : message supprimé pour tout le monde -> la trace reste dans la conversation (texte jamais conservé).
+// message supprimé pour tout le monde -> la trace reste dans la conversation (texte jamais conservé).
 // Il ne peut plus être supprimé que « pour moi » (masqué sur ce téléphone), comme dans WhatsApp.
 function elementSupprime(m) {
   const moi = m.sender_id === state.me.id;
@@ -449,7 +449,7 @@ function elementSupprime(m) {
     el("div", { class: "bulle" }, el("p", { class: "texte-supprime", text: "Message supprimé" }), el("small", {}, heure(m.created_at))));
 }
 
-// V0.11 : photo dans la bulle (cadre à la bonne proportion, chargée à la demande, ouvre la visionneuse au toucher).
+// photo dans la bulle (cadre à la bonne proportion, chargée à la demande, ouvre la visionneuse au toucher).
 function elementPhoto(m) {
   const { path, w, h } = m.media;
   const cadre = el("div", { class: "photo-cadre", role: "button", tabindex: "0", "aria-label": "Ouvrir la photo" });
@@ -481,7 +481,7 @@ const stickerDe = (m) => (!m.supprime && m.media && stickers.formeDe(m.media.pat
 const videoDe = (m) => (!m.supprime && m.media && video.videoDe(m.media.path)) || null;
 const legendeDe = (m) => (m.media && !stickerDe(m) && m.body !== photos.LEGENDE_DEFAUT && !(videoDe(m) && m.body === "Vidéo") ? m.body : "");
 
-// V0.14 : un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
+// un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
 function elementSticker(m) {
   const img = el("img", { alt: "Sticker", draggable: "false" });
   const connue = photos.urlConnue(m.media.path);
@@ -551,7 +551,7 @@ function ouvrirBloc(groupe) {
   photos.ouvrirAlbum(groupe.map((m) => ({ video: !!videoDe(m), chemin: m.media.path, w: m.media.w, h: m.media.h, vignette: () => vignette(m.media.path), ouvrir: () => ouvrirPhoto(m) })), auteurDe(groupe[0].sender_id));
 }
 
-// V0.16.9 : UNE seule visionneuse (photos.js) pour toutes les entrées : discussion, bloc « +N », galerie « Photos » du haut,
+// UNE seule visionneuse (photos.js) pour toutes les entrées : discussion, bloc « +N », galerie « Photos » du haut,
 // écran « Photos » du champ de saisie. Elle reçoit toutes les photos de la discussion (de la plus ancienne à la plus récente)
 // et la photo à ouvrir : balayage gauche/droite = autre photo, haut/bas = fermer.
 // avant : fonction à appeler d'abord quand on répond, renvoie ou supprime (ferme la galerie ou l'écran « Photos » ouvert dessous).
@@ -693,7 +693,7 @@ async function verifierLecture() {
   const m = dernierEntrantVisible();
   if (!m || m.statut !== "ok" || m.sender_id === state.me.id) return;
   if (dernierMarque && !apres(m, dernierMarque)) return;
-  if (!reglageActif) { dernierMarque = m; return; }   // V0.7 : réglage coupé sur l'appareil -> rien n'est transmis (même avant l'envoi du réglage au compte)
+  if (!reglageActif) { dernierMarque = m; return; }   // réglage coupé sur l'appareil -> rien n'est transmis (même avant l'envoi du réglage au compte)
   marquageEnCours = true;
   try {
     if (reglages.enAttente()) await reglages.envoyerEnAttente();   // le compte doit connaître le réglage AVANT de recevoir une confirmation
@@ -746,7 +746,7 @@ async function signalerDistribution() {
     const r = await marquerDistribue(m.id);
     if (r === "ok" || r === "not_found") {
       dernierDistribue = m;
-      // V0.8 : le serveur a tout marqué jusqu'à m ; les confirmations du service worker correspondantes sont devenues inutiles.
+      // le serveur a tout marqué jusqu'à m ; les confirmations du service worker correspondantes sont devenues inutiles.
       try {
         const l = self.OnlyUsLivraison;
         if (l) l.retirer(entrants.filter((x) => !apres(x, m)).map((x) => x.id));
@@ -822,7 +822,7 @@ async function chargerAnciens() {
   const plusVieux = triees().find((m) => m.statut === "ok");
   if (!plusVieux) return;
   ui.plus.disabled = true;
-  // V0.6 : d'abord ce qui est déjà sur l'appareil (fonctionne hors connexion), puis le serveur pour compléter.
+  // d'abord ce qui est déjà sur l'appareil (fonctionne hors connexion), puis le serveur pour compléter.
   const locaux = await local.lireMessages({ avant: plusVieux.created_at, limite: PAGE });
   locaux.forEach(fusionnerLocal);
   let data = [];
@@ -846,14 +846,14 @@ async function rattraper() {
   const confirmes = [...msgs.values()].filter((m) => m.statut === "ok");
   try {
     if (!confirmes.length) return await chargerRecents();
-    // V0.8.1 : on repart du curseur enregistré (et non du dernier message vu, qui peut venir du temps réel).
+    // on repart du curseur enregistré (et non du dernier message vu, qui peut venir du temps réel).
     // Sans curseur (première mise à jour) : ancien comportement, puis le curseur s'installe.
     const dernierVu = confirmes.reduce((a, b) => (ms(b) > ms(a) ? b : a)).created_at;
     const curseur = await lireCurseur();
     let depuis = curseur && Date.parse(curseur) < Date.parse(dernierVu)
       ? new Date(Date.parse(curseur) - MARGE_CURSEUR_MS).toISOString() : dernierVu;
     const nouveaux = [];
-    // V0.6 : après une longue absence (cache local ancien), on rattrape page par page, sans trou.
+    // après une longue absence (cache local ancien), on rattrape page par page, sans trou.
     for (let page = 0; page < PAGES_RATTRAPAGE; page++) {
       const { data, error } = await selectionner_messages((c) => sb.from("messages").select(c)
         .gt("created_at", depuis).order("created_at", { ascending: true }).limit(200));
@@ -875,7 +875,7 @@ export async function start() {
   if (demarre) return;
   demarre = true;
   statutConnexion(false);
-  // V0.7 : « d'abord l'appareil ». Réglage de lecture et messages viennent du téléphone, la discussion s'affiche tout de
+  // « d'abord l'appareil ». Réglage de lecture et messages viennent du téléphone, la discussion s'affiche tout de
   // suite ; le serveur ne fait ensuite que compléter, en arrière-plan (une connexion lente ne bloque plus rien).
   reglageActif = reglages.lire("lecture");
   const debutReglage = Date.now();
@@ -904,7 +904,7 @@ export async function start() {
       if (p.new.sender_id !== state.me.id) signalerDistribution();
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, (p) => {
-      // V0.9 : seul changement possible d'un message = sa suppression pour tout le monde.
+      // seul changement possible d'un message = sa suppression pour tout le monde.
       if (p.new && p.new.deleted_at) { appliquerSuppression(p.new.id); rendre({ conserverPosition: true }); notifier(); }
     })
     .on("postgres_changes", { event: "*", schema: "public", table: "message_pins" }, (p) => {
@@ -918,7 +918,7 @@ export async function start() {
       if (reglageActif && appliquerLecture(p.new.message_id)) rendre();
     })
     .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_deliveries" }, (p) => {
-      // V0.5 : la base ne diffuse que les statuts de MES messages ; indépendant du réglage de lecture.
+      // la base ne diffuse que les statuts de MES messages ; indépendant du réglage de lecture.
       if (appliquerDistribution(p.new.message_id)) rendre();
     })
     .subscribe((statut) => {
@@ -929,7 +929,7 @@ export async function start() {
 
   // Filet de sécurité (iPhone : l'app suspendue peut manquer des événements temps réel)
   clearInterval(minuteurLectures);
-  minuteurLectures = setInterval(() => { if (document.visibilityState === "visible") { chargerStatuts(); synchroEtats(); } }, 20000);   // V0.9 : suppressions, épingles et masquages aussi
+  minuteurLectures = setInterval(() => { if (document.visibilityState === "visible") { chargerStatuts(); synchroEtats(); } }, 20000);   // suppressions, épingles et masquages aussi
 }
 
 export function stop() {
@@ -1358,7 +1358,7 @@ function oublierPhotoDe(m) {
   if (chemin) photos.oublier(chemin);
 }
 
-// V0.12 : photos déjà dans la discussion (les plus récentes d'abord), proposées dans l'écran de sélection.
+// photos déjà dans la discussion (les plus récentes d'abord), proposées dans l'écran de sélection.
 // ----- Volets des trois boutons -----
 const volet_vide = (texte) => el("p", { class: "volet-vide", text: texte });
 function ouvrirPuis(faire) {
@@ -1368,7 +1368,7 @@ function ouvrirPuis(faire) {
 
 // Galerie « Photos » (accueil de la discussion et discussion). Toucher = ouvrir la photo ; APPUI LONG = sélectionner
 // (puis toucher pour ajouter / retirer) ; barre : Renvoyer, Partager, Supprimer ; Retour ou ✕ = quitter la sélection.
-// V0.16.18 : petite copie (320 px) de chaque photo pour la grille : le défilement reste fluide (les photos entières pèsent lourd à décoder).
+// petite copie (320 px) de chaque photo pour la grille : le défilement reste fluide (les photos entières pèsent lourd à décoder).
 const vignettes = new Map();   // chemin -> url ; shortcut: gardées jusqu'à la fermeture de l'app, quelques Ko chacune
 const vignettesEnCours = new Map();
 let fileVignettes = Promise.resolve();   // une à la fois : pas de pic de décodage pendant l'ouverture du volet
@@ -1439,7 +1439,7 @@ function grillePhotos(corps, fermer) {
     }
     maj();
   }
-  const vue = new IntersectionObserver((entrees) => {   // V0.16.17 : chaque photo ne se charge que quand sa case devient visible (le volet s'ouvre vite)
+  const vue = new IntersectionObserver((entrees) => {   // chaque photo ne se charge que quand sa case devient visible (le volet s'ouvre vite)
     for (const e of entrees) {
       if (!e.isIntersecting) continue;
       vue.unobserve(e.target);
@@ -1544,12 +1544,12 @@ function photosDeLaDiscussion() {
 }
 
 // ---------- Envoi ----------
-// V0.11 : photos. Aperçu plein écran (légende, plusieurs photos) puis chaque photo devient un message de la discussion.
+// photos. Aperçu plein écran (légende, plusieurs photos) puis chaque photo devient un message de la discussion.
 async function envoyerPhotos(fichiers) {
   if (!state.me) return;
   const liste = await photos.ouvrirApercu(fichiers);
   if (!liste || !liste.length) return false;
-  // V0.13 : plusieurs photos avec une seule légende (ou aucune) = un seul bloc. Deux légendes ou plus = messages séparés.
+  // plusieurs photos avec une seule légende (ou aucune) = un seul bloc. Deux légendes ou plus = messages séparés.
   const album = liste.length > 1 && liste.filter((p) => p.legende).length <= 1 ? crypto.randomUUID().slice(0, 8) : null;
   const ids = [];
   for (const [i, p] of liste.entries()) ids.push(await preparerPhoto(p, i === 0, album, p.secondes === undefined ? "" : `_v${p.secondes}`, p.ext));
@@ -1580,7 +1580,7 @@ async function envoyer(texte) {
   const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
   reponseA = null;
   msgs.set(id, { id, sender_id: state.me.id, body, created_at: new Date().toISOString(), statut: "envoi", reply_to });
-  await local.mettreEnAttente(msgs.get(id));   // V0.6 : survit à une fermeture avant l'envoi
+  await local.mettreEnAttente(msgs.get(id));   // survit à une fermeture avant l'envoi
   rendre({ versBas: true });
   notifier();
   await transmettre(id);
@@ -1599,7 +1599,7 @@ async function transmettre(id) {
   if (!navigator.onLine) signalerReseau(false);
   if (m.statut === "echec") { m.statut = "envoi"; rendre(); }
   let error = null, reseau = false;
-  // V0.11 : photo -> d'abord le fichier (bucket privé), ensuite seulement le message.
+  // photo -> d'abord le fichier (bucket privé), ensuite seulement le message.
   if (m.media && !m.media.envoye) {
     if (!m.fichier) error = new Error("Photo perdue (application fermée avant l'envoi). Renvoyez-la.");
     else {
@@ -1631,7 +1631,7 @@ async function transmettre(id) {
   envoisEnVol.delete(id);
   const actuel = msgs.get(id);
   if (!actuel) return;
-  // V0.13 : si le serveur refuse le nom de fichier d'un bloc, la photo repart seule sous le nom habituel.
+  // si le serveur refuse le nom de fichier d'un bloc, la photo repart seule sous le nom habituel.
   if (error && !reseau && error.code !== "23505" && actuel.fichier && (albumDe(actuel) || stickerDe(actuel)) && stickerDe(actuel) !== "gif" && !videoDe(actuel)) {
     const ancien = actuel.media.path;
     actuel.media = { ...actuel.media, path: `${state.me.id}/${id}.jpg`, envoye: false };
@@ -1649,7 +1649,7 @@ async function transmettre(id) {
     }
   } else {
     actuel.statut = "ok";
-    reseauRetabli();                               // V0.19.3 : envoi réussi après une coupure -> « Connexion rétablie »
+    reseauRetabli();                               // envoi réussi après une coupure -> « Connexion rétablie »
     actuel.fichier = null;                         // la copie reste sur l'appareil (photos.retenir) et sur le serveur
     aSauvegarder(id);                              // passe de la file d'attente au cache confirmé
   }

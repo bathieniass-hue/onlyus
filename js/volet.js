@@ -1,5 +1,5 @@
 // Volet qui monte du bas jusqu'au milieu, s'agrandit en glissant vers le haut, et se ferme.
-// V0.16.21 : le volet garde toujours la même hauteur (92 % de l'écran) et ne fait que se DÉPLACER (transform) :
+// le volet garde toujours la même hauteur (92 % de l'écran) et ne fait que se DÉPLACER (transform) :
 // plus de recalcul de la mise en page à chaque mouvement du doigt, le glissement reste fluide.
 import { el } from "./ui.js";
 import { couche } from "./navigation.js";
@@ -88,7 +88,7 @@ export function ouvrirVolet(titre) {
   window.addEventListener("hashchange", fermer);
   document.addEventListener("keydown", echap);
   fermerCourant = fermer;
-  couche(fermer, () => fermerCourant === fermer);   // V0.16 : Retour du téléphone
+  couche(fermer, () => fermerCourant === fermer);   // Retour du téléphone
   document.body.append(voile);
   voile.offsetHeight;   // déclenche l'animation d'entrée
   voile.classList.add("visible");

@@ -1,4 +1,4 @@
-// V0.19.65 : thème de discussion partagé (facultatif). La dernière modification l'emporte.
+// thème de discussion partagé (facultatif). La dernière modification l'emporte.
 // Hors ligne, la modification reste sur l'appareil et part au retour de la connexion (voir supabase/theme_partage.sql).
 import { sb } from "./supabase.js";
 import { el, toast } from "./ui.js";

@@ -13,7 +13,7 @@
 // plus du chemin parcouru). Un appui sur Retour tombe sur la GARDE ; on applique alors la règle ci-dessus, puis on
 // revient sur l'entrée vivante.
 //
-// V0.16.4 : Chrome/Android (et d'autres navigateurs) IGNORENT, au bouton Retour, les entrées d'historique créées
+// Chrome/Android (et d'autres navigateurs) IGNORENT, au bouton Retour, les entrées d'historique créées
 // sans que l'utilisateur ait touché l'écran (protection anti-piège). Deux changements en découlent :
 //   - la garde est posée au PREMIER TOUCHER (pas au chargement de la page) ;
 //   - après un Retour, on ne recrée plus d'entrée (pushState sans toucher = entrée « ignorable ») : on REVIENT sur
@@ -21,7 +21,7 @@
 import { toast } from "./ui.js";
 
 const ACCUEIL = "#/accueil";
-const DELAI_QUITTER = 2000;   // V0.16.5 : deux Retour de suite, dans ce délai (ms), pour quitter depuis l'Accueil
+const DELAI_QUITTER = 2000;   // deux Retour de suite, dans ce délai (ms), pour quitter depuis l'Accueil
 let dernierRetourAccueil = 0;
 export const CONVERSATION = "#/discussion/conversation";
 export const conversationOuverte = () => location.hash === CONVERSATION;

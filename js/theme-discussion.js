@@ -17,7 +17,7 @@ export const POLICES = [
   { id: "classique",  nom: "Classique",        pile: 'Georgia, "Iowan Old Style", "Times New Roman", serif' },
   { id: "machine",    nom: "Machine à écrire", pile: 'ui-monospace, "SF Mono", "Courier New", monospace' },
   { id: "manuscrite", nom: "Manuscrite",       pile: '"Bradley Hand", "Segoe Print", "Segoe Script", "Chalkboard SE", "Comic Sans MS", cursive' },
-  // V0.19.70 : polices embarquées dans l'application (dossier fonts/, licence OFL)
+  // polices embarquées dans l'application (dossier fonts/, licence OFL)
   { id: "nunito", nom: "Douce", pile: '"OU Nunito", sans-serif' },
   { id: "poppins", nom: "Moderne", pile: '"OU Poppins", sans-serif' },
   { id: "comfortaa", nom: "Bulle", pile: '"OU Comfortaa", sans-serif' },
@@ -28,7 +28,7 @@ export const POLICES = [
   { id: "pacifico", nom: "Fantaisie", pile: '"OU Pacifico", cursive' },
 ];
 
-// V0.19.68 : interligne et taille des emojis, en % du réglage normal.
+// interligne et taille des emojis, en % du réglage normal.
 const borne = (x, min, max) => (Number.isInteger(x) && x >= min && x <= max ? x : 100);
 const INTERLIGNE = [70, 140], EMOJI = [80, 160];
 const tailleValide = (t) => Number.isInteger(t) && t >= TAILLE_MIN && t <= TAILLE_MAX;
@@ -139,5 +139,5 @@ export function creerEcranTaille() {
     reglage("emoji", "Taille des emojis", EMOJI));
 }
 
-// V0.19.69 : écrans des réglages, utilisés par Profil ET par la fenêtre ⋮ de la discussion. Ajouter ici tout nouvel écran.
+// écrans des réglages, utilisés par Profil ET par la fenêtre ⋮ de la discussion. Ajouter ici tout nouvel écran.
 export const ECRANS = { "theme-police": creerEcranPolice, "theme-taille": creerEcranTaille };

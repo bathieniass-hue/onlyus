@@ -1,4 +1,4 @@
-// V0.19.67 : la bulle « … » (affichage seul, partagée avec la page d'essai test-ecrit.html).
+// la bulle « … » (affichage seul).
 export function creerBulle() {
   const bulle = document.createElement("ul");
   bulle.className = "msgs ecrit";

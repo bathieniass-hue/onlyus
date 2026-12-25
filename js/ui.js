@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.73";
+export const VERSION = "0.19.74";
 export const $ = (sel) => document.querySelector(sel);
 export const couleurBarre = (c) => $('meta[name="theme-color"]')?.setAttribute("content", c);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
@@ -52,7 +52,7 @@ export function toast(texte, type = "info", duree = type === "erreur" ? 4000 : 2
   minuteur = setTimeout(() => (t.hidden = true), duree);
 }
 
-// V0.19.64 : toucher le bandeau le ferme ; on peut aussi le balayer dans n'importe quel sens.
+// toucher le bandeau le ferme ; on peut aussi le balayer dans n'importe quel sens.
 (() => {
   const t = $("#toast");
   if (!t) return;
@@ -125,7 +125,7 @@ export function dateCourte(iso) {
 
 export const initiale = (nom) => (nom || "?").trim().charAt(0).toUpperCase() || "?";
 
-// V0.19.3 : petite fenêtre réseau (glisse depuis le haut, se referme seule).
+// petite fenêtre réseau (glisse depuis le haut, se referme seule).
 // - « hors ligne » : à la perte de connexion ou quand une action demande le réseau (envoi...). Jamais répétée en boucle (10 s mini).
 // - « rétablie » : seulement APRÈS une coupure signalée (événement « online » ou premier envoi réussi).
 const WIFI = "M2 8.5a15 15 0 0 1 20 0M5.5 12.5a10 10 0 0 1 13 0M9 16.2a5 5 0 0 1 6 0M12 20h.01";
@@ -150,7 +150,7 @@ export function signalerReseau(enLigne = false) {
 // À appeler quand une requête réussit : si une coupure avait été signalée, annonce le retour (utile quand « online » ne se déclenche pas).
 export const reseauRetabli = () => signalerReseau(true);
 
-// V0.19.6 : chaque emoji est isolé dans un <span class="emo">, plus grand que le texte (voir style.css). Toujours en textContent.
+// chaque emoji est isolé dans un <span class="emo">, plus grand que le texte (voir style.css). Toujours en textContent.
 const EMOJI = /\p{Emoji_Presentation}|\p{Emoji}\uFE0F|\p{Regional_Indicator}/u;   // « © » ou un chiffre seul ne comptent pas
 const graphemes = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter() : null;
 export function morceauxEmojis(texte) {

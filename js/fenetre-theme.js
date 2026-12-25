@@ -1,4 +1,4 @@
-// V0.19.69 : ⋮ de la discussion > Thème. La discussion sert d'aperçu ; le contenu est CELUI de Profil > Thème de
+// ⋮ de la discussion > Thème. La discussion sert d'aperçu ; le contenu est CELUI de Profil > Thème de
 // discussion (mêmes fonctions) : toute entrée ou tout écran ajouté là apparaît aussi ici.
 import { el } from "./ui.js";
 import { couche } from "./navigation.js";
@@ -53,7 +53,7 @@ export function ouvrirFenetreTheme() {
   window.addEventListener("hashchange", fermer);
   window.addEventListener("onlyus:partage", recu);
 
-  // V0.19.72 : pendant un réglage, le message visible juste au-dessus de la fenêtre reste à sa place.
+  // pendant un réglage, le message visible juste au-dessus de la fenêtre reste à sa place.
   let repere = null;
   const noter = () => {
     const fil = document.querySelector(".chat-fil"), haut = corps.parentElement.getBoundingClientRect().top;

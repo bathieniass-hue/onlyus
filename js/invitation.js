@@ -43,10 +43,21 @@ if (formulaire) {
 }
 
 // Côté propriétaire : bouton dans le Profil, et carte de validation quand une demande arrive
-let proprietaire = false, carte = null;
+let proprietaire = false, carte = null, compte = null;
+
+// Rythme des vérifications : 6 s pendant les 10 min qui suivent la création d'un code, puis 60 s tant qu'il
+// est valable (24 h), sinon 5 min. Le retour dans l'application vérifie toujours tout de suite.
+const OUVERTE = "onlyus-invitation-ouverte";
+const creeLe = () => { try { return Number(localStorage.getItem(OUVERTE)) || 0; } catch { return 0; } };
+let dernier = 0;
+function delai() {
+  const age = Date.now() - creeLe();
+  return age < 600000 ? 6000 : age < 86400000 ? 60000 : 300000;
+}
 const inviter = el("button", { type: "button", class: "btn btn-secondaire invitation-creer", text: "Créer un code d'invitation", onclick: async () => {
   const { data, error } = await sb.rpc("creer_invitation");
   if (error) return toast("Impossible de créer le code.", "erreur");
+  localStorage.setItem(OUVERTE, String(Date.now()));
   montrer("Code d'invitation (24 h, une seule fois)", data, [["Fermer", () => {}]]);
 } });
 
@@ -65,23 +76,27 @@ function placer() {
 const vueProfil = $("#vue-profil");
 if (vueProfil) new MutationObserver(placer).observe(vueProfil, { childList: true });
 
-async function veiller() {
+async function veiller(tout_de_suite = false) {
   if (document.visibilityState !== "visible" || document.body.dataset.ecran === "appareil") return;
   const { data: s } = await sb.auth.getSession();
-  if (!s.session) { proprietaire = false; inviter.remove(); return; }
-  if (!proprietaire) {
+  if (!s.session) { proprietaire = false; compte = null; inviter.remove(); return; }
+  if (compte !== s.session.user.id) {   // rôle demandé une seule fois par compte
     const { data } = await sb.from("profiles").select("role").eq("id", s.session.user.id).maybeSingle();
     proprietaire = data?.role === "owner";
-    if (!proprietaire) return;
+    if (data) compte = s.session.user.id;
   }
+  if (!proprietaire) return;
   placer();
-  if (carte) return;
+  if (carte || (!tout_de_suite && Date.now() - dernier < delai())) return;
+  dernier = Date.now();
   const { data: d } = await sb.rpc("invitation_demande");
   if (!d) return;
   const repondre = async (accepter) => {
     const { error } = await sb.rpc("invitation_repondre", { p_device_id: d.device_id, p_accepter: accepter });
+    if (!error) localStorage.removeItem(OUVERTE);
     toast(error ? "La réponse n'a pas été enregistrée." : accepter ? "Accès validé." : "Accès refusé.", error ? "erreur" : "succes");
   };
   montrer(`Demande d'accès (${d.label}). Vérifiez qu'elle lit ce code :`, d.code, [["Valider", () => repondre(true)], ["Refuser", () => repondre(false)]]);
 }
-setInterval(() => { veiller().catch(() => {}); }, 6000);
+setInterval(() => { veiller().catch(() => {}); }, 6000);   // simple horloge : le serveur n'est appelé que selon delai()
+document.addEventListener("visibilitychange", () => { veiller(true).catch(() => {}); });

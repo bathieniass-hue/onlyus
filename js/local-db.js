@@ -9,8 +9,8 @@
 // - Toute erreur est absorbée : sans IndexedDB (navigation privée, quota plein…), OnlyUs fonctionne comme avant.
 
 const PREFIXE = "onlyus-local-";
-export const CLE_REGLAGES = "onlyus.reglages.";          // V0.7 : réglages du compte (volume, contenu, lecture), copie sur l'appareil
-const CLE_DERNIER = "onlyus.dernierCompte";               // V0.7 : compte à rouvrir tout de suite depuis l'appareil (sans attendre le réseau)
+export const CLE_REGLAGES = "onlyus.reglages.";          // réglages du compte (volume, contenu, lecture), copie sur l'appareil
+const CLE_DERNIER = "onlyus.dernierCompte";               // compte à rouvrir tout de suite depuis l'appareil (sans attendre le réseau)
 export const VERSION_BASE = 3;
 const MAX_MESSAGES = 5000;          // cache des messages confirmés (les plus récents) ; le serveur garde tout
 const MAX_MESSAGES_SERRE = 2000;    // si l'appareil manque de place
@@ -26,13 +26,13 @@ const MIGRATIONS = {
     db.createObjectStore("meta", { keyPath: "cle" });                // synchro, profils, réglages, autorisation
     db.createObjectStore("fichiers", { keyPath: "chemin" });         // photos de profil reçues (Blob)
   },
-  // V0.9 : actions sur les messages. Ajouts seulement : les 4 magasins de la version 1 ne sont pas touchés.
+  // actions sur les messages. Ajouts seulement : les 4 magasins de la version 1 ne sont pas touchés.
   2: (db) => {
     db.createObjectStore("epingles", { keyPath: "message_id" });     // copie locale des épingles communes (état serveur)
     db.createObjectStore("masques", { keyPath: "message_id" });      // « supprimé pour moi » : LOCAL uniquement, jamais envoyé au serveur
     db.createObjectStore("actions", { keyPath: "cle" });             // actions faites sans réseau : épingler, masquer, supprimer pour tous
   },
-  // V0.11 : photos de la discussion (copie sur l'appareil, comme dans WhatsApp). Ajout seulement.
+  // photos de la discussion (copie sur l'appareil, comme dans WhatsApp). Ajout seulement.
   3: (db) => {
     db.createObjectStore("photos", { keyPath: "chemin" });           // Blob JPEG reçu ou envoyé ; le serveur reste la référence
   },
@@ -104,10 +104,10 @@ async function operation(magasins, mode, fn, essai = 0) {
 }
 
 // ---------- Messages confirmés ----------
-// V0.9 : reply_to (réponse) et supprime (supprimé pour tout le monde : le texte n'est JAMAIS conservé sur l'appareil).
+// reply_to (réponse) et supprime (supprimé pour tout le monde : le texte n'est JAMAIS conservé sur l'appareil).
 const propre = (m) => ({ id: m.id, sender_id: m.sender_id, body: m.supprime ? "" : m.body, created_at: m.created_at,
   lu: Boolean(m.lu), distribue: Boolean(m.distribue), reply_to: m.reply_to || null, supprime: Boolean(m.supprime),
-  // V0.11 : photo jointe (chemin + dimensions) ; jamais conservée pour un message supprimé pour tout le monde
+  // photo jointe (chemin + dimensions) ; jamais conservée pour un message supprimé pour tout le monde
   media_path: !m.supprime && m.media ? m.media.path : null, media_w: !m.supprime && m.media ? m.media.w || null : null, media_h: !m.supprime && m.media ? m.media.h || null : null });
 
 // Écrit des messages confirmés. Les statuts ne font que progresser (jamais « Lu » -> « non lu ») ;
@@ -270,7 +270,7 @@ export function effacerCompte(idCompte, raison) {
     // Jamais bloquant : si un autre onglet garde la base ouverte, l'effacement se termine dès qu'il la ferme.
     setTimeout(() => ok(false), 3000);
     try {
-      indexedDB.deleteDatabase(`onlyus-stickers-${idCompte}`);   // V0.14 : bibliothèque de stickers
+      indexedDB.deleteDatabase(`onlyus-stickers-${idCompte}`);   // bibliothèque de stickers
       const r = indexedDB.deleteDatabase(PREFIXE + idCompte);
       r.onsuccess = () => ok(true);
       r.onerror = () => ok(false);

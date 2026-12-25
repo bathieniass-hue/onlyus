@@ -27,8 +27,8 @@ import { actualiserPhotoNotif, effacerPhotoNotif } from "./notif-photo.js";
 import { initViewport } from "./viewport.js";
 import { confirmer } from "./message-menu.js";
 
-window.__onlyusPret = true;   // V0.18.1 : tous les fichiers sont chargés (sinon js/secours.js propose la réparation)
-initViewport();   // V0.11 : mise en page suivant la zone réellement visible (clavier iPhone)
+window.__onlyusPret = true;   // tous les fichiers sont chargés (sinon js/secours.js propose la réparation)
+initViewport();   // mise en page suivant la zone réellement visible (clavier iPhone)
 animerChargement($("#duo-chargement"));
 initPWA();
 
@@ -41,14 +41,14 @@ let appInitialisee = false;
 let dernierControle = 0;
 let minuteurDemandes = null;
 let horsLigne = false;     // V0.6/V0.7 : application ouverte sur les données de l'appareil, pas encore revérifiée auprès du serveur
-let demarrageLocal = Promise.resolve(false);   // V0.7 : ouverture immédiate depuis l'appareil (voir ouvrirDepuisAppareil)
+let demarrageLocal = Promise.resolve(false);   // ouverture immédiate depuis l'appareil (voir ouvrirDepuisAppareil)
 let minuteurReprise = null;
 let minuteurErreur = null;
 
-// V0.6 : erreur de réseau (aucune réponse du serveur), à distinguer d'un refus du serveur.
+// erreur de réseau (aucune réponse du serveur), à distinguer d'un refus du serveur.
 const estReseau = (e) => !navigator.onLine || (Boolean(e) && !e.code && /Failed to fetch|NetworkError|Load failed|fetch|réseau|connexion/i.test(e.message || String(e)));
 const marquerAutorise = (user) => {
-  local.retenirCompte(user);   // V0.7 : à la prochaine ouverture, l'application s'affiche tout de suite depuis l'appareil
+  local.retenirCompte(user);   // à la prochaine ouverture, l'application s'affiche tout de suite depuis l'appareil
   return local.ecrireMeta("autorisation", { compte: user.id, le: Date.now() });
 };
 
@@ -57,7 +57,7 @@ const deconnecter = async () => {
   await notif.retirerAvantDeconnexion();     // retire la présence puis l'abonnement Push de CET appareil
   return sb.auth.signOut({ scope: "local" });
 };
-// V0.16.5 : les boutons « Se déconnecter » demandent d'abord confirmation (Déconnecter / Annuler).
+// les boutons « Se déconnecter » demandent d'abord confirmation (Déconnecter / Annuler).
 const deconnecterConfirme = async () => {
   const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour utiliser OnlyUs sur cet appareil.", bouton: "Déconnecter" });
   if (oui) await deconnecter();
@@ -96,7 +96,7 @@ function demarrer() {
   });
   notif.ecouterOuverture(() => { naviguer(CONVERSATION); });
   notif.initVisibilite();
-  // V0.4.1 : présence côté serveur (pas de notification système pour ce qu'on voit déjà à l'écran)
+  // présence côté serveur (pas de notification système pour ce qu'on voit déjà à l'écran)
   presence.configurer({
     vue: () => (entre === null ? null : conversationOuverte() ? "discussion" : "app"),
     connecte: chat.tempsReelConnecte,
@@ -106,14 +106,14 @@ function demarrer() {
   document.addEventListener("visibilitychange", () => { verifierAppareil(); verifierDemandes(); reprendreEnLigne(); });
   window.addEventListener("online", () => { reprendreEnLigne(); relancerSession(); });
 
-  // V0.7 : si cet appareil a déjà une session et une autorisation récente, l'application s'ouvre TOUT DE SUITE sur ses
+  // si cet appareil a déjà une session et une autorisation récente, l'application s'ouvre TOUT DE SUITE sur ses
   // données (aucune attente du réseau, même très lent) ; la vérification auprès du serveur se fait ensuite en arrière-plan.
   demarrageLocal = ouvrirDepuisAppareil();
 
   sb.auth.onAuthStateChange((evenement, session) => {
     if (evenement === "PASSWORD_RECOVERY") { recuperation = true; return afficherEcran("nouveau-mdp"); }
     if (evenement === "SIGNED_OUT") {
-      // V0.19.3 : déconnexion voulue -> connexion. Sinon (mauvaise connexion...) : on vérifie avant, jamais d'écran de connexion par erreur.
+      // déconnexion voulue -> connexion. Sinon (mauvaise connexion...) : on vérifie avant, jamais d'écran de connexion par erreur.
       const voulue = sortieVolontaire();
       acquitterSortie();
       return setTimeout(voulue ? sortir : verifierSortie, 0);
@@ -182,7 +182,7 @@ async function apresSession(user) {
   entrer(user);
 }
 
-// V0.7 : ouverture immédiate depuis l'appareil. Conditions : une session est enregistrée sur l'appareil, ce compte y a
+// ouverture immédiate depuis l'appareil. Conditions : une session est enregistrée sur l'appareil, ce compte y a
 // été autorisé il y a moins de 30 jours et ses profils sont gardés localement. Sinon : parcours normal.
 function ouvrirDepuisAppareil() {
   const dernier = local.dernierCompte();
@@ -215,8 +215,8 @@ async function entrer(user, forcer = false) {
   try {
     afficherEcran("chargement");
     state.user = user;
-    reglages.ouvrir(user.id);      // V0.7 : réglages de CE compte, lus sur l'appareil (instantané)
-    await local.ouvrir(user.id);   // V0.6 : base locale de CE compte (sans effet si indisponible)
+    reglages.ouvrir(user.id);      // réglages de CE compte, lus sur l'appareil (instantané)
+    await local.ouvrir(user.id);   // base locale de CE compte (sans effet si indisponible)
     // 1. Lier la session à cet appareil (la base applique la limite de 2 appareils)
     let reg = await enregistrerSession();
     // Entrée par invitation : le code remplace le code e-mail, puis on attend la validation
@@ -231,6 +231,7 @@ async function entrer(user, forcer = false) {
       return; }
     // 4. Session autorisée : la base accepte enfin de lire les profils
     verification.arreter();
+    localStorage.removeItem("onlyus-invitee");   // validée : le texte d'attente redevient normal
     const moi = await chargerProfils();
     if (!moi) {
       // Sans session active (rafraîchissement impossible), une réponse vide ne prouve rien : on ne déconnecte pas.
@@ -243,7 +244,7 @@ async function entrer(user, forcer = false) {
     horsLigne = false;
     ouvrirApp(user);
   } catch (e) {
-    // V0.6 : pas de réseau, mais cet appareil a été autorisé récemment pour ce compte -> données de l'appareil.
+    // pas de réseau, mais cet appareil a été autorisé récemment pour ce compte -> données de l'appareil.
     if (estReseau(e) && await ouvrirHorsLigne(user)) return;
     arreterApp();
     $("#erreur-texte").textContent = traduireErreur(e);
@@ -264,7 +265,7 @@ function ouvrirApp(user) {
   chat.start();
   appliquerFond().then(() => partage.demarrer(user.id));
   ecrit.demarrer(user.id);
-  local.demanderPersistance();   // V0.6 : application installée -> données protégées de l'effacement automatique
+  local.demanderPersistance();   // application installée -> données protégées de l'effacement automatique
   local.surveillerPlace();
   notif.synchroniser();          // met à jour le mode et l'abonnement Push (jamais de demande d'autorisation ici)
   presence.demarrer();
@@ -304,7 +305,7 @@ async function reprendreEnLigne() {
   try {
     const user = state.user;
     if (!(await sb.auth.getSession()).data.session) {
-      const r = await restaurerSession();   // V0.19.3 : copie de secours avant de conclure quoi que ce soit
+      const r = await restaurerSession();   // copie de secours avant de conclure quoi que ce soit
       if (r === "refuse") { horsLigne = false; return sortir(); }
       if (r !== "ok") throw new TypeError("Failed to fetch : session non rafraîchie");
     }
@@ -338,7 +339,7 @@ function arreterApp() {
 
 function route() {
   if (entre === null) return;
-  armerRetour();   // V0.16 : bouton Retour du téléphone (voir navigation.js)
+  armerRetour();   // bouton Retour du téléphone (voir navigation.js)
   const [nom, sous = ""] = location.hash.replace(/^#\/?/, "").split("/");
   vueCourante = VUES[nom] ? nom : "accueil";
   document.body.classList.toggle("sans-nav", vueCourante === nom && sous !== "");   // écrans secondaires : pas de barre du bas
@@ -359,12 +360,13 @@ function route() {
 
 function sortir() {
   effacerSecours();
+  localStorage.removeItem("onlyus-invitee");
   arreterApp();
   horsLigne = false;
   clearTimeout(minuteurReprise);
-  local.oublierCompte();   // V0.7 : session terminée -> plus d'ouverture directe tant qu'on ne s'est pas reconnecté
+  local.oublierCompte();   // session terminée -> plus d'ouverture directe tant qu'on ne s'est pas reconnecté
   reglages.fermer();
-  local.fermer();   // V0.6 : session terminée -> base locale fermée (effacée seulement si déconnexion volontaire)
+  local.fermer();   // session terminée -> base locale fermée (effacée seulement si déconnexion volontaire)
   viderPhotos();
   effacerPhotoNotif();
   verification.arreter();

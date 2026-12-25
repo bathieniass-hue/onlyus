@@ -25,13 +25,13 @@ let avatarMoi = null;     // pastille ronde en haut de la carte
 let zonePhoto = null;     // boutons / aperçu de la photo de profil
 let apercu = null;        // photo préparée (réduite, carrée) en attente de validation : { blob, url, taille }
 let envoi = false;        // envoi ou suppression en cours
-let sous = "";            // V0.15 : sous-écran affiché ("" = Profil principal)
+let sous = "";            // sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
   ["securite", "Sécurité", "Appareils et protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
-// V0.19.51 : icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
+// icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
 const TRACES = {
   infos: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   confidentialite: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -50,11 +50,11 @@ export function init(r) {
   racine = r;
   rendre();
   majChange(() => { if (!sous && racine.isConnected && !racine.hidden) rendre(); });   // « Nouvelle version disponible » dans la liste
-  // V0.7 : l'état d'envoi des réglages (« en attente » / « enregistré ») suit en direct, sans redessiner la page.
+  // l'état d'envoi des réglages (« en attente » / « enregistré ») suit en direct, sans redessiner la page.
   reglages.onChange(() => { if (champReglage && champReglage.isConnected) majReglage(); });
 }
 
-// V0.7 : la page s'affiche TOUT DE SUITE avec ce que l'appareil sait ; le serveur ne fait que la mettre à jour ensuite
+// la page s'affiche TOUT DE SUITE avec ce que l'appareil sait ; le serveur ne fait que la mettre à jour ensuite
 // (une connexion lente ne bloque plus rien).
 export function show(ecran = "") {
   sous = [...ENTREES, ...SOUS_THEME].some(([id]) => id === ecran) ? ecran : "";
@@ -115,6 +115,7 @@ function rendre() {
         el("h2", { text: "Sécurité" }),
         el("ul", { class: "liste-securite" },
           el("li", { text: "Connexion : mot de passe, puis code à 6 chiffres reçu par e-mail." }),
+          el("li", { text: "Invitation : code à 4 chiffres, à usage unique et valable 24 h, puis validation par le propriétaire. Ni mot de passe ni code e-mail." }),
           el("li", { text: "Nouvel appareil : confirmation depuis un appareil déjà autorisé." }),
           el("li", { text: "Les accès sont contrôlés par la base de données : une session non autorisée ne reçoit aucune donnée." })),
         el("div", { class: "note-securite", text:
@@ -268,7 +269,7 @@ async function chargerReglage() {
   majReglage();
 }
 
-// V0.7 : appliqué et enregistré sur l'appareil tout de suite (même sans connexion), puis envoyé au compte.
+// appliqué et enregistré sur l'appareil tout de suite (même sans connexion), puis envoyé au compte.
 function basculerReglage(e) {
   const voulu = e.target.checked;
   reglages.modifier("lecture", voulu);
@@ -356,7 +357,7 @@ async function retirer(a, refus) {
   try {
     const r = await revoquer(a.id);
     if (r === "last_device") return toast("Impossible : c'est le dernier appareil autorisé de ce compte.", "erreur");
-    if (r === "revoked" && moi) {   // V0.6 : appareil révoqué = raison explicite d'effacer ses données locales
+    if (r === "revoked" && moi) {   // appareil révoqué = raison explicite d'effacer ses données locales
       await effacerCompte(state.user.id, "appareil révoqué");
       return sb.auth.signOut({ scope: "local" });
     }

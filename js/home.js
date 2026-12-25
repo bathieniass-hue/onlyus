@@ -17,7 +17,7 @@ export function init(r) {
   rendre();
 }
 
-// V0.19.63 : à l'arrivée sur l'Accueil, le haut (logo, photo, salutation) reste fixe ; le reste monte, un bloc après l'autre.
+// à l'arrivée sur l'Accueil, le haut (logo, photo, salutation) reste fixe ; le reste monte, un bloc après l'autre.
 const BLOCS = ".ac > .ac-carte, .ac-raccourci, .ac-pied";
 const DUREE = 260, ECART = 55;   // ms : durée d'un bloc, décalage entre deux blocs
 let debut = 0;                   // instant de l'arrivée (0 : pas d'animation en cours)
@@ -42,7 +42,7 @@ function animer() {
   });
 }
 
-// V0.7 : affichage immédiat avec les données de l'appareil ; le serveur met à jour ensuite (sans rien bloquer).
+// affichage immédiat avec les données de l'appareil ; le serveur met à jour ensuite (sans rien bloquer).
 export function show() {
   const arrivee = document.body.dataset.vue !== "accueil";   // on vient d'un autre écran (ou on ouvre l'application)
   rendre();

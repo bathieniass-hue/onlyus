@@ -24,7 +24,7 @@ export function cleDangereuse(cle) {
 
 export const cleRefusee = configOk && cleDangereuse(SUPABASE_KEY);
 
-// V0.7 : délai maximal d'une requête. Sans cela, une connexion très lente (ou « connectée » sans internet) laisse
+// délai maximal d'une requête. Sans cela, une connexion très lente (ou « connectée » sans internet) laisse
 // l'application attendre sans fin. Au-delà : erreur de réseau classique (« Failed to fetch »), donc l'application
 // continue avec les données de l'appareil. Les photos (stockage) ont un délai plus long.
 const DELAI_MS = 12000;
@@ -47,7 +47,7 @@ export const sb = configOk && !cleRefusee
     })
   : null;
 
-// V0.7 : une session est-elle enregistrée sur l'appareil ? (lecture locale, aucun réseau)
+// une session est-elle enregistrée sur l'appareil ? (lecture locale, aucun réseau)
 export function sessionEnregistree() {
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -58,7 +58,7 @@ export function sessionEnregistree() {
   return false;
 }
 
-// V0.19.3 : COPIE DE SECOURS de la session (même stockage que Supabase, jamais ailleurs). Si Supabase efface sa session à
+// COPIE DE SECOURS de la session (même stockage que Supabase, jamais ailleurs). Si Supabase efface sa session à
 // cause d'une mauvaise connexion (réponse illisible, délai dépassé...), on la restaure au lieu d'afficher la connexion.
 // Seul un refus EXPLICITE du serveur (jeton invalide) ou une déconnexion voulue mène à la page de connexion.
 const CLE_SECOURS = "onlyus.sessionSecours";

@@ -1,4 +1,4 @@
-// V0.19.67 : « votre moitié écrit ». Signaux temps réel éphémères : rien n'est enregistré, aucun texte n'est envoyé.
+// « votre moitié écrit ». Signaux temps réel éphémères : rien n'est enregistré, aucun texte n'est envoyé.
 // Canal privé (supabase/ecrit.sql). S'il est refusé ou hors ligne, la bulle reste simplement absente.
 import { sb } from "./supabase.js";
 import { creerBulle } from "./bulle-ecrit.js";

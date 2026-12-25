@@ -14,7 +14,7 @@ export async function chargerProfils() {
   if (error) ({ data, error } = await sb.from("profiles").select(COLONNES_BASE));
   if (error) throw error;
   appliquer(data);
-  if (state.me) local.ecrireMeta("profils", data);   // V0.6 : copie pour l'ouverture hors connexion
+  if (state.me) local.ecrireMeta("profils", data);   // copie pour l'ouverture hors connexion
   return state.me;
 }
 
@@ -25,7 +25,7 @@ function appliquer(data) {
   garderSeulement([moi && moi.avatar_path, state.partner && state.partner.avatar_path]);
 }
 
-// V0.6 : profils tels qu'ils étaient lors de la dernière synchronisation (hors connexion uniquement).
+// profils tels qu'ils étaient lors de la dernière synchronisation (hors connexion uniquement).
 export async function chargerProfilsLocaux() {
   const data = await local.lireMeta("profils");
   if (!Array.isArray(data)) return null;

@@ -98,7 +98,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   const [segEmojis, segStickers] = segments.children;
   segStickers.title = "Stickers";
   segStickers.setAttribute("aria-pressed", "false");
-  const segGif = autocollants ? bientot("GIF", "GIF") : null;   // V0.19.9 : GIF importés depuis le téléphone
+  const segGif = autocollants ? bientot("GIF", "GIF") : null;   // GIF importés depuis le téléphone
   if (segGif) { segGif.title = "GIF"; segments.append(segGif); }
   const eff = el("button", { type: "button", class: "emoji-outil emoji-effacer", "aria-label": "Effacer", title: "Effacer" });
   eff.innerHTML = ICONE_EFFACER;
@@ -107,7 +107,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
 
   const panneau = el("div", { class: "emoji-clavier", hidden: true }, el("div", { class: "emoji-poignee", "aria-hidden": "true" }), entete, defile, onglets);
   const sections = new Map(), tabs = new Map();
-  // V0.19.15 : le petit trait (et l'en-tête) se glissent : vers le haut = panneau agrandi, vers le bas = taille normale puis fermeture.
+  // le petit trait (et l'en-tête) se glissent : vers le haut = panneau agrandi, vers le bas = taille normale puis fermeture.
   const poignee = panneau.querySelector(".emoji-poignee");
   let glisse = null, minuteurGlisse = 0;
   const hauteurNormale = () => lireHauteur() + (parseFloat(getComputedStyle(panneau).paddingBottom) || 0);
@@ -185,7 +185,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     segStickers.addEventListener("click", () => montrer("stickers"));
     segGif.addEventListener("click", () => montrer("gif"));
     segEmojis.addEventListener("click", () => montrer("emojis"));
-    // V0.19.14 : en gestion, les actions PRENNENT la place de l'en-tête (Emojis / Stickers / GIF) ; « × » à gauche pour fermer.
+    // en gestion, les actions PRENNENT la place de l'en-tête (Emojis / Stickers / GIF) ; « × » à gauche pour fermer.
     const croix = el("button", { type: "button", "aria-label": "Fermer la sélection", text: "✕", onclick: quitterGestion });
     autocollants.barre.prepend(croix);
     panneau.insertBefore(autocollants.barre, entete);
@@ -271,7 +271,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   appliquerHauteur(lireHauteur());
   window.visualViewport?.addEventListener("resize", () => {
     if (ouvert || document.activeElement !== champ) return;
-    const h = Math.round(window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);   // V0.11 : sans le décalage de page d'iOS
+    const h = Math.round(window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);   // sans le décalage de page d'iOS
     if (h < 220 || h > 440) return;
     try { localStorage.setItem(CLE_HAUTEUR, String(h)); } catch { /* ignoré */ }
     appliquerHauteur(h);
@@ -283,7 +283,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     remettreTaille();
     ouvert = true;
     majBouton();
-    // V0.16.1 : fermeture COMPLÈTE de la saisie : le clavier se masque et le curseur disparaît (plus de champ actif).
+    // fermeture COMPLÈTE de la saisie : le clavier se masque et le curseur disparaît (plus de champ actif).
     // Les emojis s'insèrent quand même à la place du curseur : le champ retient sa position même sans focus.
     const afficher = () => {
       panneau.classList.remove("reserve");
@@ -301,7 +301,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
     } else { champ.blur(); afficher(); }
   }
   // clavier : on redonne le clavier (bouton) ; attendre : le champ vient d'être touché, le clavier arrive.
-  // V0.16.2 : dans tous les cas le panneau disparaît AU MÊME INSTANT (jamais affiché en même temps que le clavier).
+  // dans tous les cas le panneau disparaît AU MÊME INSTANT (jamais affiché en même temps que le clavier).
   function fermer({ clavier = false, attendre = false } = {}) {
     if (!ouvert) return;
     ouvert = false;
@@ -341,6 +341,6 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ouvert) fermer(); });
   window.addEventListener("hashchange", () => fermer());
-  couche(() => fermer(), () => ouvert, true);   // V0.16 : Retour referme le panneau (sans rouvrir le clavier)
+  couche(() => fermer(), () => ouvert, true);   // Retour referme le panneau (sans rouvrir le clavier)
   return { bouton, panneau, fermer };
 }

@@ -63,7 +63,7 @@ export function creerEcranMaj() {
     el("p", { class: "discret", text: "Les messages en cours d'écriture sont conservés par l'appareil. Si rien ne change, fermez puis rouvrez l'application." }));
 }
 
-// V0.18.2 : dès qu'une nouvelle version est prête, un écran plein écran s'affiche, où que l'on soit dans l'application.
+// dès qu'une nouvelle version est prête, un écran plein écran s'affiche, où que l'on soit dans l'application.
 // « Plus tard » le masque jusqu'à la prochaine ouverture (le bandeau de l'Accueil et l'écran du profil restent).
 let ecartee = null;
 onChange(() => {

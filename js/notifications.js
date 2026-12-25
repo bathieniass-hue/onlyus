@@ -9,7 +9,7 @@ import * as sons from "./sounds.js";
 import { arreter as arreterPresence } from "./presence.js";
 import * as local from "./local-db.js";
 import * as reglages from "./reglages.js";
-import "./delivery-queue.js";   // V0.8 : publie self.OnlyUsLivraison (partagé avec le service worker)
+import "./delivery-queue.js";   // publie self.OnlyUsLivraison (partagé avec le service worker)
 
 const livraison = () => self.OnlyUsLivraison || null;
 const RENOUVELLEMENT_JETON_MS = 7 * 24 * 3600 * 1000;   // jeton technique de distribution : renouvelé au moins chaque semaine
@@ -18,7 +18,7 @@ export const MODES = ["full", "discreet", "off"];
 const CLE_SON = "onlyus.notif.son";        // choix du son : propre à CET appareil (jamais envoyé au serveur)
 const CLE_ACTIF = "onlyus.notif.appareil"; // « j'ai activé les notifications sur cet appareil »
 
-// V0.7 : mode et volume sont des réglages du compte, enregistrés d'abord SUR L'APPAREIL (voir reglages.js) puis envoyés
+// mode et volume sont des réglages du compte, enregistrés d'abord SUR L'APPAREIL (voir reglages.js) puis envoyés
 // au serveur en arrière-plan : on peut les modifier sans connexion.
 const ecouteurs = new Set();
 export const onChange = (fn) => { ecouteurs.add(fn); return () => ecouteurs.delete(fn); };
@@ -128,7 +128,7 @@ async function enregistrer(sub) {
   await preparerLivraison(sub);
 }
 
-// V0.8 : jeton TECHNIQUE de CET appareil, uniquement pour que le service worker confirme « Distribué » quand un Push
+// jeton TECHNIQUE de CET appareil, uniquement pour que le service worker confirme « Distribué » quand un Push
 // est réellement reçu (voir supabase/09_push_delivery_confirm.sql). Ce n'est pas le jeton de connexion, qui n'est jamais
 // copié hors de Supabase. Renouvelé s'il manque, s'il a été refusé par le serveur, si l'abonnement a changé ou chaque semaine.
 // Serveur sans la migration 09 : on ignore (aucune confirmation par le téléphone, le reste fonctionne comme avant).
@@ -168,7 +168,7 @@ export async function activer() {
 // Désactive sur CET appareil (l'autre appareil et le mode du compte ne changent pas).
 export async function desactiverAppareil() {
   ecrire(CLE_ACTIF, null);
-  try { const l = livraison(); if (l) await l.effacer(); } catch { /* ignoré */ }   // V0.8 : plus de jeton ni de confirmation en attente
+  try { const l = livraison(); if (l) await l.effacer(); } catch { /* ignoré */ }   // plus de jeton ni de confirmation en attente
   try {
     const { sub } = await abonnementLocal();
     if (sub) {
@@ -180,9 +180,9 @@ export async function desactiverAppareil() {
 }
 
 // Avant une déconnexion volontaire : cet appareil ne doit plus rien recevoir. Ne bloque jamais la déconnexion.
-// V0.4.1 : retire aussi la présence de cet appareil (avant, tant que la session est encore valide).
+// retire aussi la présence de cet appareil (avant, tant que la session est encore valide).
 export async function retirerAvantDeconnexion() {
-  // V0.7 : réglages modifiés hors connexion -> dernier essai d'envoi avant que la session et les données locales disparaissent.
+  // réglages modifiés hors connexion -> dernier essai d'envoi avant que la session et les données locales disparaissent.
   try { await Promise.race([reglages.envoyerEnAttente(), new Promise((r) => setTimeout(r, 2500))]); } catch { /* ignoré */ }
   await arreterPresence();                    // jamais bloquant (2,5 s max), utile même sans Push (iPhone non installé)
   const compte = state.user && state.user.id;
@@ -195,9 +195,9 @@ export async function retirerAvantDeconnexion() {
     }
   } catch { /* la déconnexion continue quoi qu'il arrive */ }
   finally {
-    // V0.8 : plus de jeton de distribution ni de confirmation en attente sur cet appareil (après le nettoyage serveur ; 1,5 s max).
+    // plus de jeton de distribution ni de confirmation en attente sur cet appareil (après le nettoyage serveur ; 1,5 s max).
     try { const l = livraison(); if (l) await Promise.race([l.effacer(), new Promise((r) => setTimeout(r, 1500))]); } catch { /* ignoré */ }
-    // V0.6 : déconnexion VOLONTAIRE = raison explicite d'effacer les données locales de CE compte sur CET appareil
+    // déconnexion VOLONTAIRE = raison explicite d'effacer les données locales de CE compte sur CET appareil
     // (après le nettoyage serveur, qui a encore besoin de la session). Jamais bloquant (3 s max).
     if (compte) await local.effacerCompte(compte, "déconnexion volontaire");
   }
@@ -206,7 +206,7 @@ export async function retirerAvantDeconnexion() {
 // À chaque ouverture (jamais de demande d'autorisation ici) : garde l'abonnement serveur à jour.
 export async function synchroniser() {
   reglages.envoyerEnAttente();
-  try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ }   // V0.8 : confirmations restées en attente
+  try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ }   // confirmations restées en attente
   try {
     await chargerMode();
   } catch { /* hors ligne : on garde les réglages de l'appareil */ }
@@ -270,7 +270,7 @@ export function initVisibilite() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     document.title = "OnlyUs";
-    try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ }   // V0.8 : nouvel essai des confirmations en attente
+    try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ }   // nouvel essai des confirmations en attente
   });
   window.addEventListener("online", () => { try { const l = livraison(); if (l) l.vider(); } catch { /* ignoré */ } });
   // Toucher une notification : le service worker demande d'ouvrir la discussion.

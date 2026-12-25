@@ -4,7 +4,7 @@ import { verifier, controler, disponible, onChange } from "./maj.js";
 
 export function initPWA() {
   if ("serviceWorker" in navigator) {
-    // V0.18 : « nouvelle version prête » se déduit à chaque ouverture / retour au premier plan (voir maj.js) et reste affiché
+    // « nouvelle version prête » se déduit à chaque ouverture / retour au premier plan (voir maj.js) et reste affiché
     // jusqu'à la mise à jour, dans son propre écran (Profil > Mise à jour). Jamais de rechargement automatique.
     navigator.serviceWorker.addEventListener("controllerchange", controler);
     window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").then(() => verifier()).catch(() => {}));

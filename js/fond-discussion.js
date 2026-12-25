@@ -61,7 +61,7 @@ const bulles = () => {
   return el("ul", { class: "msgs", "aria-hidden": "true" }, ...EXEMPLES.map((body, i) => elementMessage({ ...base, id: `fond-${i}`, body, sender_id: i % 2 ? state.me.id : "apercu-autre" })));
 };
 
-// V0.19.71 : ouvert depuis la discussion, chaque écran du fond s'affiche DANS la fenêtre Thème.
+// ouvert depuis la discussion, chaque écran du fond s'affiche DANS la fenêtre Thème.
 const zone = () => document.querySelector(".fenetre-theme.visible .fenetre-panneau") || document.body;
 
 // Aperçu avant validation. blob null = « Par défaut ».
@@ -316,7 +316,7 @@ function editer(image, apres, fiche) {
   } });
   const curseur = el("input", { type: "range", min: "0", max: "100", value: String(Math.round(noir * 100)), "aria-label": "Assombrir le fond",
     oninput: () => { noir = curseur.value / 100; dessiner(); } });
-  // V0.19.16 : « Pivoter » et « Valider » en haut à droite ; en bas, seulement le curseur posé sur la photo.
+  // « Pivoter » et « Valider » en haut à droite ; en bas, seulement le curseur posé sur la photo.
   const pivoter = el("button", { type: "button", class: "btn btn-secondaire", text: "⟳", "aria-label": "Pivoter", onclick: () => { quarts = (quarts + 1) % 4; x = y = 0; dessiner(); } });
   const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Fond de discussion" },
     el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, pivoter, valider)),

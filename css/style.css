@@ -1170,3 +1170,8 @@ body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: 
 /* --- V0.19.55 : pas de bande derrière la barre du bas : le fond de l'écran continue jusqu'en bas. --- */
 body[data-ecran="app"][data-vue="profil"]:has(#vue-profil .page.pr),
 body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { background: #dcecff; }
+
+/* V0.19.57 : invitation */
+.invitation-creer { display: block; margin: 16px auto; }
+.invitation-carte { position: fixed; left: 16px; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 140; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: #fff; color: #10212b; text-align: center; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.invitation-carte strong { font-size: 1.6rem; letter-spacing: 2px; user-select: all; }

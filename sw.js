@@ -14,7 +14,7 @@
 // V0.10.5 : « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/chat.js, js/selection.js, js/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.19.69";
+const VERSION = "onlyus-v0.19.70";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
@@ -59,7 +59,7 @@ const COQUILLE = [
   "js/avatar-image.js",
   "js/notifications.js",
   "js/notifications-ui.js",
-  "js/theme-discussion.js", "js/theme-partage.js", "js/ecrit.js", "js/fenetre-theme.js", "js/bulle-ecrit.js",
+  "js/theme-discussion.js", "js/theme-partage.js", "js/ecrit.js", "js/fenetre-theme.js", "fonts/nunito.woff2", "fonts/poppins.woff2", "fonts/comfortaa.woff2", "fonts/lora.woff2", "fonts/playfair-display.woff2", "fonts/dancing-script.woff2", "fonts/caveat.woff2", "fonts/pacifico.woff2", "js/bulle-ecrit.js",
   "js/fond-discussion.js", "js/fonds-motifs.js", "js/diaporama.js", "js/gif.js", "js/sticker-video.js",
   "js/sounds.js",
   "js/presence.js",

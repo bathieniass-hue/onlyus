@@ -3,7 +3,7 @@ import { el, toast } from "./ui.js";
 import { couche } from "./navigation.js";
 import * as coupe from "./coupe.js";
 
-const DUREE = 5, PAR_SECONDE = 10, COTE_MAX = 400;
+const DUREE = 5, PAR_SECONDE = 12.5, COTE_MAX = 400;
 
 export async function ouvrirCoupeSticker(fichier, suite) {
   const url = URL.createObjectURL(fichier);
@@ -37,7 +37,13 @@ export async function ouvrirCoupeSticker(fichier, suite) {
       const k = Math.min(1, COTE_MAX / Math.max(video.videoWidth, video.videoHeight));
       const images = [], nombre = Math.max(2, Math.floor((p.fin - p.debut) * PAR_SECONDE));
       for (let i = 0; i < nombre && ecran.isConnected; i++) {
-        await new Promise((ok) => { video.addEventListener("seeked", ok, { once: true }); setTimeout(ok, 1500); video.currentTime = Math.min(duree - 0.05, p.debut + i / PAR_SECONDE + 0.01); });
+        await new Promise((ok) => {
+          const peinte = () => { if (video.requestVideoFrameCallback) { video.requestVideoFrameCallback(() => ok()); setTimeout(ok, 250); } else requestAnimationFrame(() => requestAnimationFrame(ok)); };
+          video.addEventListener("seeked", peinte, { once: true });
+          setTimeout(ok, 4000);   // vidéo très lente à se positionner
+          video.currentTime = Math.min(duree - 0.05, p.debut + i / PAR_SECONDE + 0.01);
+        });
+        note.textContent = `Préparation… ${Math.round(((i + 1) / nombre) * 100)} %`;
         const c = el("canvas", { width: Math.round(video.videoWidth * k), height: Math.round(video.videoHeight * k) });
         c.getContext("2d").drawImage(video, 0, 0, c.width, c.height);
         images.push(c);

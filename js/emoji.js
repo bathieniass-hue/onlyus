@@ -337,7 +337,7 @@ export function creerSelecteur(champ, { autocollants } = {}) {
   champ.addEventListener("focus", () => fermer({ attendre: true }));   // toucher le champ = le clavier s'ouvre, le panneau se retire
   champ.addEventListener("click", () => { if (ouvert) fermer({ clavier: true }); });
   document.addEventListener("pointerdown", (e) => {
-    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer, .stk-fiche, .stk-editeur")) fermer();
+    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer, .stk-fiche, .stk-editeur, .msgs .bulle.sticker")) fermer();
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && ouvert) fermer(); });
   window.addEventListener("hashchange", () => fermer());

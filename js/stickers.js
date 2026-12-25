@@ -507,7 +507,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
         ecrire(g, cote / 2, 0, cote);
         images.push(g.getImageData(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)));
       }
-      blob = encoder(images, 10);
+      blob = encoder(images, 8);
       if (blob.size <= GIF_MAX) break;
     }
     fermer();
@@ -539,7 +539,7 @@ export async function ouvrirEditeur(fichier, fini, initial = {}) {
   if (film) animation = setInterval(() => {
     if (!racine.isConnected) return clearInterval(animation);
     img = film[++rangVue % film.length]; dessiner();
-  }, 100);
+  }, 80);
 }
 
 // ---------- Volet « Stickers » de la page Discussion ----------

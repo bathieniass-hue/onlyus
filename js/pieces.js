@@ -251,7 +251,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
   bouton.addEventListener("click", () => (ouvert ? fermer({ clavier: true }) : ouvrir()));
   champ.addEventListener("focus", () => fermer({ attendre: true }));   // toucher le champ = retour au clavier
   document.addEventListener("pointerdown", (e) => {
-    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer")) fermer();
+    if (ouvert && !panneau.contains(e.target) && !bouton.contains(e.target) && !e.target.closest(".composer, .stk-fiche, .stk-editeur, .msgs .bulle.sticker")) fermer();
   }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") fermer(); });
   window.addEventListener("hashchange", () => { fermer(); rafraichir(); });

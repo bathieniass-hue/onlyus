@@ -176,7 +176,8 @@ export function elaguer(garder = MAX_MESSAGES) {
 
 // ---------- Messages en attente d'envoi ----------
 export const mettreEnAttente = (m) => operation(["attente"], "readwrite", (tx) => {
-  tx.objectStore("attente").put({ id: m.id, sender_id: m.sender_id, body: m.body, created_at: m.created_at, bloque: Boolean(m.bloque), reply_to: m.reply_to || null });
+  tx.objectStore("attente").put({ id: m.id, sender_id: m.sender_id, body: m.body, created_at: m.created_at, bloque: Boolean(m.bloque), reply_to: m.reply_to || null,
+    ...(m.media ? { media: m.media, fichier: m.fichier || null } : {}) });
 });
 export const retirerAttente = (id) => operation(["attente"], "readwrite", (tx) => { tx.objectStore("attente").delete(id); });
 export const lireAttente = () => operation(["attente"], "readonly", (tx) => promesse(tx.objectStore("attente").getAll())).then((r) => r || []);

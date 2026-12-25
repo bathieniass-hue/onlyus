@@ -175,7 +175,9 @@ async function chargerCache() {
   for (const r of cache) n += fusionnerLocal(r);
   for (const a of attente) {
     if (msgs.has(a.id) || !state.me || a.sender_id !== state.me.id) continue;
-    msgs.set(a.id, { id: a.id, sender_id: a.sender_id, body: a.body, created_at: a.created_at, statut: a.bloque ? "echec" : "envoi", reply_to: a.reply_to || null });
+    msgs.set(a.id, { id: a.id, sender_id: a.sender_id, body: a.body, created_at: a.created_at, statut: a.bloque ? "echec" : "envoi", reply_to: a.reply_to || null,
+      ...(a.media ? { media: a.media, fichier: a.fichier } : {}) });
+    if (a.media && a.fichier) photos.retenir(a.media.path, a.fichier);
     n++;
   }
   if (n) { plusAnciens = true; rendre({ versBas: true }); notifier(); }
@@ -264,6 +266,9 @@ export function init(racine) {
     if (fin - ui.fil.scrollTop > 500) ui.fil.scrollTop = fin - 500;
     ui.fil.style.overflowY = "";
     ui.fil.scrollTo({ top: ui.fil.scrollHeight, behavior: doux ? "smooth" : "auto" });
+  });
+  ui.fil.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".bulle.sticker") && document.activeElement === ui.saisie) e.preventDefault();   // le clavier ne se ferme pas
   });
   ui.apercu.querySelector(".apercu-annuler").addEventListener("pointerdown", (e) => e.preventDefault());   // comme « Envoyer » : le champ garde le focus, la mise en page ne bouge pas pendant le toucher
   menu.activerAppuiLong(ui.liste, (li) => idsDe(li).forEach(selectionner));
@@ -507,6 +512,7 @@ async function envoyerSticker({ blob, forme, contour }) {
   }
   const m = msgs.get(await preparerPhoto({ blob, w, h }, true, null, gif ? "" : stickers.suffixe(forme, contour), gif ? "gif" : blob.type === "image/gif" ? "gif" : blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg"));
   m.body = gif ? stickers.CORPS_GIF : stickers.CORPS_STICKER;
+  await local.mettreEnAttente(m);
   rendre({ versBas: true });
   notifier();
   await transmettre(m.id);
@@ -1557,7 +1563,8 @@ async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker =
   if (premiere) reponseA = null;
   photos.retenir(chemin, blob);
   msgs.set(id, { id, sender_id: state.me.id, body: legende || (sticker.startsWith("_v") ? "Vidéo" : photos.LEGENDE_DEFAUT), created_at: new Date().toISOString(), statut: "envoi",
-    reply_to, media: { path: chemin, w, h }, fichier: blob });   // fichier : gardé en mémoire tant que l'envoi n'est pas confirmé
+    reply_to, media: { path: chemin, w, h }, fichier: blob });   // fichier : gardé tant que l'envoi n'est pas confirmé
+  local.mettreEnAttente(msgs.get(id));
   return id;
 }
 
@@ -1594,6 +1601,7 @@ async function transmettre(id) {
     if (!m.fichier) error = new Error("Photo perdue (application fermée avant l'envoi). Renvoyez-la.");
     else {
       error = await photos.televerser(m.media.path, m.fichier);
+      if (error && /exist|duplicate|409/i.test(`${error.message} ${error.statusCode}`)) error = null;   // déjà déposé avant la coupure
       reseau = photos.erreurReseau(error);
       if (!error) m.media.envoye = true;
     }

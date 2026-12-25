@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.19.77
+
+- Envoi d'un texte : la bulle s'affiche avant la fin de la sauvegarde sur l'appareil.
+
 ## V0.19.76
 
 - `js/discussion/chat.js` découpé en 8 fichiers (`chat-*.js`), sans changement de fonctionnement.

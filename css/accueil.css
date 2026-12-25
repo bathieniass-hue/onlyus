@@ -1,0 +1,142 @@
+/* --- V0.19.47 : nouvel Accueil --- */
+body[data-ecran="app"][data-vue="accueil"] { background: var(--c-dcecff); }
+body[data-vue="accueil"] .topbar { background: var(--c-0b6fe0); backdrop-filter: none; }
+.page.ac { min-height: 100%; gap: 12px; padding: calc(env(safe-area-inset-top) + 10px) 14px 0; color: #0b1f45;
+  background: linear-gradient(180deg, var(--c-0b6fe0) 0, #4aa3f5 190px, #a9d3fb 360px, var(--c-dcecff) 560px); }
+.ac > * { flex: none; }
+.ac-ico { display: inline-grid; flex: none; width: 24px; height: 24px; }
+.ac-ico svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ico-coeur svg, .ico-duo svg { fill: currentColor; }
+.ac-haut { display: flex; align-items: center; justify-content: space-between; }
+.ac-logo { margin: 0; display: flex; align-items: center; font-size: 1.85rem; font-style: italic; color: var(--c-fff); letter-spacing: -.5px; }
+.ac-logo .ac-ico { width: 40px; height: 38px; margin-right: -6px; color: #ffa3d1; }
+.ac-logo .ac-ico svg { stroke-width: 3; }
+.ac-logo em { color: #ffa3d1; }
+.ac-reglage { display: grid; place-items: center; width: 44px; height: 44px; color: var(--c-fff); }
+.ac-reglage .ac-ico { width: 30px; height: 30px; }
+.ac-scene { position: relative; display: flex; justify-content: center; margin: -10px 0 -34px; }
+.ac-duo { width: min(78%, 330px); height: auto; margin-right: 4%; -webkit-mask-image: linear-gradient(var(--c-000) 82%, transparent); mask-image: linear-gradient(var(--c-000) 82%, transparent); }
+.ac-c { position: absolute; color: #ff5ca8; }
+.ac-c.c1 { left: 7%; top: 30%; rotate: -18deg; width: 30px; height: 30px; }
+.ac-c.c2 { left: 15%; top: 14%; color: rgba(255,255,255,.75); }
+.ac-c.c3 { right: 24%; top: 4%; rotate: 14deg; }
+.ac-c.c4 { right: 6%; top: 24%; width: 18px; height: 18px; }
+.ac-devise { position: absolute; right: -4px; top: 40%; width: 6.4em; rotate: -9deg; text-align: center; font: italic 700 1.12rem/1.2 "Dancing Script", cursive; color: var(--c-fff); text-shadow: 0 1px 6px rgba(3, 50, 130, .7); }
+.ac-salut { position: relative; margin: 0 6px; padding: 6px 12px 10px; text-align: center; border-radius: 34px; background: rgba(235, 246, 255, .82); border: 1px solid var(--c-fff); backdrop-filter: blur(8px); color: var(--c-052a7a); }
+.ac-salut p { font-weight: 700; }
+.ac-salut h2 { margin: 0; font-size: 1.8rem; line-height: 1.15; color: var(--c-052a7a); overflow-wrap: anywhere; }
+.ac-salut .ac-ico { color: #0a6ae6; vertical-align: -2px; }
+.ac-carte { padding: 14px 16px; border-radius: 26px; background: rgba(255, 255, 255, .94); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.ac-titre { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; color: #0a47b0; }
+.ac-titre h3 { margin: 0; font-size: 1rem; flex: 1; color: #0a3d9c; }
+.ac-quand { font-size: .8rem; color: var(--gris); }
+.ac-carte .avatar { position: static; width: 68px; height: 68px; font-size: 1.7rem; color: var(--c-fff); background: linear-gradient(160deg, #2b8cf5, #0a4fc4); box-shadow: 0 3px 10px rgba(10, 76, 171, .3); }
+.ac-carte .ligne > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ac-carte { min-width: 0; }
+.ac-carte .apercu { margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ac-raccourcis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ac-raccourci { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px; border: 1px solid var(--c-fff); border-radius: 22px; background: rgba(255,255,255,.65); font: 700 .76rem system-ui, sans-serif; color: var(--c-052a7a); cursor: pointer; }
+.ac-raccourci .ac-ico { width: 54px; height: 54px; padding: 13px; border-radius: 18px; color: var(--c-fff); background: linear-gradient(160deg, #ff6f86, #ee1f55); }
+.r-musique .ac-ico { background: linear-gradient(160deg, #a66bff, #6a22e8); }
+.r-calendrier .ac-ico { background: linear-gradient(160deg, #3fb0ff, #0866ee); }
+.r-coeur .ac-ico { background: linear-gradient(160deg, #ff6cc0, #e4128c); }
+.r-coeur .ac-ico svg { fill: none; }
+.ac-ouvrir { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 10px; min-height: 48px; border-radius: 99px; background: linear-gradient(90deg, #0a5ce0, #0d86f5); color: var(--c-fff); font-weight: 700; text-decoration: none; box-shadow: 0 5px 14px rgba(10, 92, 224, .35); }
+.ac-pied { display: flex; justify-content: center; align-items: flex-end; min-height: 40px; color: #1784ee; padding-bottom: 4px; }
+.ac-pied .ac-ico { width: 34px; height: 34px; rotate: -12deg; }
+.ac-pied .ac-ico + .ac-ico { width: 24px; height: 24px; margin-left: -6px; rotate: 14deg; }
+.ac-pied svg, .ico-coeur.ac-c svg { stroke-width: 1.5; }
+.ac-pied .ac-ico svg { fill: none; }
+/* Tout l'Accueil tient sur un écran de téléphone : la taille du couple suit la hauteur disponible. */
+.page.ac { gap: 10px; }
+.ac-duo { width: auto; height: clamp(160px, calc(var(--vvh, 100vh) - 540px), 320px); }
+.ac-carte { padding: 12px 16px; }
+.ac-titre { margin-bottom: 6px; }
+.ac-carte .avatar { width: 58px; height: 58px; }
+.ac-raccourci .ac-ico { width: 48px; height: 48px; padding: 11px; }
+.ac-salut { padding: 4px 12px 6px; }
+.ac-salut h2 { font-size: 1.6rem; }
+.ac-ouvrir { margin-top: 8px; min-height: 44px; }
+.ac-pied { min-height: 0; }
+@media (max-height: 800px) { .ac-pied { display: none; } }
+
+/* --- V0.19.50 : menu de la discussion aux couleurs de l'Accueil (la conversation ouverte ne change pas) --- */
+/* Le fond bleu est toujours présent mais de hauteur nulle : il se déploie / se replie avec l'ouverture, sans saut. */
+#vue-discussion { background: linear-gradient(180deg, var(--c-0b6fe0) 0, #4aa3f5 190px, #a9d3fb 360px, var(--c-dcecff) 560px) no-repeat top / 100% 0; }
+#vue-discussion.compacte { background-size: 100% 100%; }
+#vue-discussion.anime { transition: background-size .28s ease; }
+body[data-ecran="app"] .topbar { transition: background-color .28s ease; }
+body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: var(--c-0b6fe0); backdrop-filter: none; }
+.chat-actions button { border-color: var(--c-fff); border-radius: 22px; background: rgba(255,255,255,.9); color: var(--c-052a7a); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.chat-actions button:active { box-shadow: 0 3px 8px rgba(10, 76, 171, .14); }
+.chat-actions .bloc { width: 48px; height: 48px; border-radius: 18px; background: linear-gradient(160deg, #ff6f86, #ee1f55); }
+.chat-actions button:nth-child(2) .bloc { background: linear-gradient(160deg, #a66bff, #6a22e8); }
+.chat-actions button:nth-child(3) .bloc { background: linear-gradient(160deg, #3fb0ff, #0866ee); }
+.chat-actions svg { width: 26px; height: 26px; stroke: var(--c-fff); stroke-width: 2; }
+.chat-actions small { font-weight: 700; }
+.chat.compact { border-color: var(--c-fff); border-radius: 26px; box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+@media (prefers-reduced-motion: reduce) { #vue-discussion.anime, body[data-ecran="app"] .topbar { transition: none; } }
+
+/* --- V0.19.51 : écran principal du Profil aux couleurs de l'Accueil, en plein écran --- */
+body[data-vue="profil"]:has(#vue-profil .page.pr) .topbar { background: var(--c-0b6fe0); backdrop-filter: none; }
+#vue-profil:has(.page.pr) { background: linear-gradient(180deg, var(--c-0b6fe0) 0, #4aa3f5 190px, #a9d3fb 360px, var(--c-dcecff) 560px); }
+.page.pr { min-height: 100%; gap: 10px; padding: 12px 14px; }
+.page.pr > * { flex: none; }
+.page.pr > .carte { border-radius: 26px; background: rgba(255,255,255,.94); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.page.pr > .carte.ligne { padding: 14px 16px; }
+.page.pr .carte.ligne > div:last-child { min-width: 0; overflow-wrap: anywhere; }
+.page.pr > .carte.entrees { flex: 1 0 auto; display: flex; flex-direction: column; padding: 4px 14px; }
+.page.pr .entree { flex: 1 0 auto; gap: 12px; min-height: 56px; }
+.page.pr .entree span { flex: 1; min-width: 0; }
+.page.pr .entree strong { color: var(--c-052a7a); }
+.pr-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: linear-gradient(160deg, #3fb0ff, #0866ee); }
+.pr-ico svg { width: 22px; height: 22px; fill: none; stroke: var(--c-fff); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.entree-confidentialite .pr-ico, .entree-maj .pr-ico { background: linear-gradient(160deg, #a66bff, #6a22e8); }
+.entree-notifications .pr-ico { background: linear-gradient(160deg, #ff6f86, #ee1f55); }
+.entree-theme .pr-ico { background: linear-gradient(160deg, #ff6cc0, #e4128c); }
+.page.pr > .btn { min-height: 46px; border: 1px solid var(--c-fff); border-radius: 99px; background: rgba(255,255,255,.94); color: #0a47b0; font-weight: 700; }
+.page.pr .version { margin-top: 0; color: #0a3d9c; }
+
+/* --- V0.19.52 : style de la conversation (bande du haut, épinglés, fond). Aucun changement de fonctionnement. --- */
+:root { --fond-modele: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='950' viewBox='0 0 440 950'%3E%3Cpath transform='translate(372 110) scale(1.8)' fill='none' stroke='%239ccdfa' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3Cpath transform='translate(322 135) scale(1)' fill='none' stroke='%23ffabd4' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3Cpath transform='translate(88 265) scale(1)' fill='none' stroke='%239ccdfa' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3Cpath transform='translate(378 370) scale(1.5)' fill='none' stroke='%23ffabd4' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3Cpath transform='translate(18 480) scale(1)' fill='none' stroke='%239ccdfa' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3Cpath transform='translate(18 540) scale(1)' fill='none' stroke='%23ffabd4' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3Cpath transform='translate(300 720) scale(1.1)' fill='none' stroke='%23ffabd4' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3Cpath transform='translate(60 800) scale(0.9)' fill='none' stroke='%239ccdfa' stroke-width='2' d='M12 21S2 15 2 8c0-6 8-7 10-2 2-5 10-4 10 2 0 7-10 13-10 13z'/%3E%3C/svg%3E"), linear-gradient(180deg, #d4e9fd, #eaf4ff 55%, #cfe6fd); }
+/* Fond modèle : seulement si aucun fond personnel n'est choisi. */
+.chat:not(.compact)::before, .chat.compact::before { background-image: var(--fond-chat, var(--fond-modele)); background-size: cover; }
+.chat:not(.compact)::before { background-color: var(--c-dcecff); }
+body[data-vue="discussion"] .topbar { background: var(--c-0b6fe0); backdrop-filter: none; }
+.chat .chat-entete { transition: background-color .28s ease, color .28s ease, border-radius .28s ease; }
+.chat:not(.compact) .chat-entete { background-color: var(--c-0b6fe0); color: var(--c-fff); border-bottom: 0; border-radius: 0 0 30px 30px; padding: 8px 10px 14px 8px; box-shadow: 0 6px 16px rgba(10, 76, 171, .25); position: relative; z-index: 2; }
+.chat:not(.compact) .chat-entete small, .chat:not(.compact) .chat-entete .btn-points { color: var(--c-fff); }
+.chat:not(.compact) .chat-entete .chat-retour { background: transparent; color: var(--c-fff); }
+.chat:not(.compact) .bandeau-epingles { width: auto; margin: 6px 10px 0; padding: 9px 16px; border-bottom: 0; border-radius: 22px; background: var(--c-0b6fe0); color: var(--c-fff); box-shadow: 0 6px 14px rgba(0, 0, 0, .28); position: relative; z-index: 1; }
+.chat:not(.compact) .bandeau-epingles * { color: var(--c-fff); }
+@media (prefers-reduced-motion: reduce) { .chat .chat-entete { transition: none; } }
+
+/* --- V0.19.53 : conversation ouverte en blanc (haut, épinglés, saisie), arrondis légers. Style seulement. --- */
+body[data-vue="discussion"] .topbar { background: var(--c-fff); transition: background-color .28s ease; }
+body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: var(--c-0b6fe0); }
+.chat:not(.compact) .chat-entete { background-color: var(--c-fff); color: var(--c-052a7a); border-radius: 0 0 14px 14px; box-shadow: 0 2px 8px rgba(0, 0, 0, .14); }
+.chat:not(.compact) .chat-entete small { color: var(--gris); }
+.chat:not(.compact) .chat-entete .btn-points, .chat:not(.compact) .chat-entete .chat-retour { color: var(--c-052a7a); }
+.chat:not(.compact) .bandeau-epingles { background: var(--c-fff); color: var(--c-052a7a); border-radius: 14px; box-shadow: 0 4px 10px rgba(0, 0, 0, .22); }
+.chat:not(.compact) .bandeau-epingles * { color: var(--c-052a7a); }
+
+/* --- V0.19.54 : saisie comme avant avec ombre plus nette ; épinglés collés au haut, pleine largeur. --- */
+.chat:not(.compact) .composer .champ-saisie, .chat:not(.compact) .composer .envoyer { box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 2px 10px rgba(0, 0, 0, .28); }
+.chat:not(.compact):has(.bandeau-epingles:not([hidden])) .chat-entete { border-radius: 0; box-shadow: none; }
+.chat:not(.compact) .bandeau-epingles { width: 100%; margin: 0; border-top: 1px solid rgba(0, 0, 0, .08); border-radius: 0 0 14px 14px; }
+
+/* --- V0.19.55 : pas de bande derrière la barre du bas : le fond de l'écran continue jusqu'en bas. --- */
+body[data-ecran="app"][data-vue="profil"]:has(#vue-profil .page.pr),
+body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { background: var(--c-dcecff); }
+
+/* invitation */
+.invitation-creer { display: block; margin: 16px auto; }
+.invitation-carte { position: fixed; left: 16px; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 140; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: var(--c-fff); color: #10212b; text-align: center; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.invitation-carte strong { font-size: 1.6rem; letter-spacing: 2px; user-select: all; }
+
+/* écran d'installation */
+.installation { position: fixed; inset: 0; z-index: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 28px; text-align: center; background: linear-gradient(180deg, #bde3fb, #f6d3da); color: #24466b; }
+.installation img { width: 96px; height: 96px; border-radius: 22px; }
+.installation h1 { margin: 0; }
+.installation p { margin: 0; max-width: 22rem; line-height: 1.5; }
+.installation .btn[hidden] { display: none; }

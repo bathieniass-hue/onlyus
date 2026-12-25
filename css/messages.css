@@ -1,0 +1,147 @@
+/* ---------- V0.9 : actions sur les messages ---------- */
+@media (pointer: coarse) { .msgs .bulle { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
+.msg { -webkit-tap-highlight-color: transparent; }
+.marque-epingle { width: 12px; height: 12px; fill: currentColor; opacity: .7; margin-right: 3px; vertical-align: -1px; }
+.ico { fill: currentColor; flex: none; }
+
+.citation { display: flex; align-items: center; gap: 8px; width: calc(100% + 20px); margin: -6px -10px 6px; padding: 6px 8px 6px 12px; text-align: left; border: 0; border-left: 3px solid var(--c500); border-radius: 16px 16px 4px 4px;   /* étirée sur le haut et les côtés de la bulle : il ne reste qu'un fin trait de la bulle autour */
+  background: rgba(255, 255, 255, .55); color: inherit; font: inherit; font-size: .82rem; cursor: pointer; }
+.autre .citation { background: var(--c50); }
+.citation-corps { flex: 1; min-width: 0; }
+.citation strong { display: block; font-size: .76rem; color: var(--c700); }
+.citation.indispo { padding-right: 12px; }
+.citation.indispo .ligne-apercu { font-style: italic; opacity: .7; }
+/* ligne d'aperçu = icône dessinée + texte ; miniature de photo / autocollant à droite (pour la mettre à gauche : .citation { flex-direction: row-reverse }) */
+.ligne-apercu { display: flex; align-items: center; gap: 4px; min-width: 0; opacity: .9; }
+.ligne-apercu .ico { opacity: .75; }
+.ligne-apercu .lib { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: anywhere; }
+.citation .ligne-apercu.plein .lib { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.miniature { flex: none; width: 46px; height: 46px; object-fit: cover; border-radius: 8px; background: var(--c100); }
+.miniature.contenir { object-fit: contain; background: transparent; }
+.miniature.mini-bandeau { width: 34px; height: 34px; border-radius: 6px; }
+.citation-sticker { display: block; height: 42px; width: auto; max-width: 64px; margin-top: 3px; object-fit: contain; }
+.apercu-mini { flex: none; display: flex; align-items: center; }
+.apercu-mini:empty { display: none; }
+
+.bandeau-epingles { flex: none; display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 16px; border: 0; border-bottom: 1px solid var(--bordure);
+  background: var(--c50); color: var(--c700); font: inherit; font-size: .85rem; text-align: left; cursor: pointer; }
+.bandeau-epingles[hidden] { display: none; }
+.compacte .bandeau-epingles { display: none; }   /* pas de bandeau épinglé dans la discussion « fermée » (accueil de la discussion) */
+.bandeau-texte { flex: 1; min-width: 0; display: flex; color: var(--texte); }
+.bandeau-nb { flex: none; font-size: .75rem; color: var(--gris); }
+
+.apercu-reponse { flex: none; display: flex; align-items: center; gap: 4px; margin: 6px 6px 0; padding: 4px 4px 4px 0; border-radius: 12px; background: var(--c50); }
+.apercu-reponse[hidden] { display: none; }
+.apercu-corps { flex: 1; min-width: 0; align-self: stretch; border-left: 3px solid var(--c500); border-radius: 12px 0 0 12px; padding: 2px 0 2px 8px; display: flex; flex-direction: column; font-size: .84rem; }
+.apercu-corps strong { color: var(--c700); font-size: .76rem; }
+.apercu-corps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gris); }
+.apercu-annuler { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: transparent; color: var(--gris); font-size: 1rem; cursor: pointer; }
+
+.feuille-fond { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; background: rgba(12, 42, 67, 0); transition: background .18s; }
+.feuille-fond.visible { background: rgba(12, 42, 67, .42); }
+.feuille { width: 100%; max-width: 520px; max-height: 88dvh; overflow-y: auto; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0;
+  background: var(--c-fff); box-shadow: 0 -8px 30px rgba(12, 74, 110, .22); transform: translateY(24px); opacity: 0; transition: transform .2s, opacity .2s; outline: none; }
+.feuille-fond.visible .feuille { transform: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .feuille, .feuille-fond { transition: none; } }
+.feuille h3 { margin: 4px 4px 8px; font-size: 1.05rem; }
+.feuille-texte { margin: 0 4px 14px; color: var(--gris); }
+.feuille-apercu { margin: 0 4px 10px; padding: 8px 12px; max-height: 5.2em; overflow: hidden; border-radius: 14px; font-size: .9rem; overflow-wrap: anywhere; }
+.feuille-apercu.moi { background: linear-gradient(160deg, var(--c200), var(--c300)); color: var(--c900); }
+.feuille-apercu.autre { background: var(--c50); border: 1px solid var(--bordure); }
+.feuille-apercu p { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.feuille-actions { display: flex; flex-direction: column; }
+.feuille-action, .feuille-confirmer, .feuille-annuler { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; padding: 10px 14px; border: 0; border-radius: 12px;
+  background: transparent; color: var(--texte); font: inherit; font-size: 1rem; text-align: left; cursor: pointer; }
+.feuille-action:hover, .feuille-action:focus-visible { background: var(--c50); }
+.feuille-action.danger, .feuille-confirmer.danger { color: var(--erreur); }
+.feuille-action.danger { border-top: 0; }
+.feuille-actions .feuille-action.danger:first-of-type, .feuille-action:not(.danger) + .feuille-action.danger { margin-top: 6px; border-top: 1px solid var(--bordure); border-radius: 0 0 12px 12px; }
+.feuille-confirmer { justify-content: center; background: var(--c500); color: var(--c-fff); font-weight: 600; margin-bottom: 6px; }
+.feuille-confirmer.danger { background: var(--erreur); color: var(--c-fff); }
+.feuille-annuler { justify-content: center; color: var(--gris); margin-top: 4px; }
+.epingle-liste { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.epingle-item { display: flex; align-items: stretch; gap: 4px; border: 1px solid var(--bordure); border-radius: 12px; overflow: hidden; }
+.epingle-ligne { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.epingle-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.epingle-texte.ligne { display: block; }
+.epingle-qui { font-size: .74rem; color: var(--c700); }
+.epingle-texte { font-size: .9rem; color: var(--texte); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.epingle-retirer { flex: none; width: 48px; border: 0; border-left: 1px solid var(--bordure); background: transparent; color: var(--gris); cursor: pointer; display: grid; place-items: center; }
+
+/* sélection multiple et glissement pour répondre */
+.chat-entete[hidden] { display: none; }
+.sel-barre { gap: 0; padding: 8px 6px; background: #e0f2fe; }
+.sel-nb { flex: 1; min-width: 2ch; padding-left: 6px; font-size: 1.1rem; }
+.sel-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--texte); cursor: pointer; }
+.sel-btn:active { background: rgba(14, 165, 233, .18); }
+.sel-btn[aria-disabled="true"] { opacity: .4; cursor: default; }
+.sel-btn[hidden] { display: none; }
+.sel-btn svg { fill: currentColor; }
+.msg.selection::after { content: ""; position: absolute; inset: 0; z-index: 5; background: rgba(14, 165, 233, .28); pointer-events: none; }   /* bande posée PAR-DESSUS tout message */
+/* Le bloc écrit (la bulle) est sélectionné avec la bande : même teinte posée par-dessus son fond */
+@media (forced-colors: active) { .msg.selection { outline: 2px solid Highlight; outline-offset: -2px; } }
+.feuille-texte { white-space: pre-line; }
+.msg { position: relative; touch-action: pan-y; }
+.msg .bulle { transform: translateX(var(--dx, 0)); transition: transform .18s ease-out; }
+.msg.glisse .bulle { transition: none; }
+.msg.glisse::after { content: "↩"; position: absolute; left: 8px; top: 50%; translate: 0 -50%; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: var(--bordure); color: var(--texte); }
+.msg.glisse.pret::after { background: var(--c500); color: var(--c-fff); }
+@media (prefers-reduced-motion: reduce) { .msg .bulle { transition: none; } }
+body.en-selection .toast { top: auto; bottom: 150px; }
+
+/* message supprimé pour tout le monde -> même bulle qu'un message envoyé ou reçu, texte « Message supprimé » en italique */
+.msg.supprime .texte-supprime { font-style: italic; opacity: .8; }
+
+/* --- V0.10.6 : emojis dans la barre de saisie --- */
+.composer { position: relative; }
+.ligne-saisie { display: flex; align-items: flex-end; }
+.ligne-saisie textarea { flex: 1; min-width: 0; padding-left: 4px; }
+.btn-emoji { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--c600); display: grid; place-items: center; cursor: pointer; }
+.btn-emoji svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* panneau d'emojis séparé de la barre de saisie (feuille arrondie), en-tête, emojis agrandis */
+.emoji-clavier { flex: none; height: calc(var(--h-clavier, 300px) + env(safe-area-inset-bottom)); display: flex; flex-direction: column;
+  background: var(--carte); border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(12, 74, 110, .14);
+  padding-bottom: env(safe-area-inset-bottom); contain: layout paint; animation: emoji-monte .12s ease-out; }
+.emoji-clavier[hidden] { display: none; }
+@keyframes emoji-monte { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.emoji-poignee { flex: none; width: 32px; height: 4px; margin: 5px auto 2px; border-radius: 99px; background: #c5d6e5; }
+.emoji-entete { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 8px; }
+.emoji-outil { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--texte); display: grid; place-items: center; cursor: pointer; touch-action: manipulation; }
+.emoji-outil svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.emoji-outil:active { background: var(--c100); }
+.emoji-effacer { justify-self: end; }
+.emoji-entete [hidden] { display: none; }
+.emoji-entete .emoji-outil:first-child { justify-self: start; }
+/* bouton « Gérer » (stickers) */
+.emoji-gerer { justify-self: end; height: 30px; padding: 0 12px; border: 0; border-radius: 99px; background: none; color: var(--c700); font: 700 .85rem/1 system-ui, sans-serif; cursor: pointer; touch-action: manipulation; }
+.emoji-gerer[aria-pressed="true"] { background: var(--c100); }
+.emoji-segments { justify-self: center; display: flex; border: 1px solid var(--bordure); border-radius: 99px; overflow: hidden; }
+.emoji-seg { width: 58px; height: 26px; padding: 0; border: 0; background: none; color: var(--texte); display: grid; place-items: center; font: 800 .8rem/1 system-ui, sans-serif; letter-spacing: .06em; cursor: pointer; }
+.emoji-seg + .emoji-seg { border-left: 1px solid var(--bordure); }
+.emoji-seg svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.emoji-seg[aria-pressed="true"] { background: var(--c50); }
+.emoji-defile { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 6px 8px; }
+.emoji-defile h3 { margin: 0; padding: 6px 8px 2px; font-size: .9rem; font-weight: 600; color: var(--gris); }
+.emoji-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); contain: layout style; }
+.emoji-grille button { min-height: 48px; padding: 0; border: 0; border-radius: 12px; background: none; font-size: 1.9rem; line-height: 1; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.emoji-grille button:active { background: var(--c100); }
+.emoji-onglets { flex: none; display: flex; align-items: center; padding: 2px 4px 4px; }
+.emoji-onglets button { flex: 1 1 0; min-width: 0; max-width: 46px; margin: 0 auto; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--gris); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s; }
+.emoji-onglets svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.emoji-onglets button[aria-pressed="true"] { color: var(--c700); background: var(--c100); }
+@media (prefers-reduced-motion: reduce) { .emoji-clavier { animation: none; } }
+
+/* --- V0.10.7 : pièces jointes --- */
+.pieces { flex: none; max-height: 30vh; overflow-y: auto; }
+.piece-envoi { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; background: var(--c50); border-top: 1px solid var(--bordure); }
+.piece-envoi[hidden] { display: none; }
+.piece-envoi div { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.piece-envoi img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+
+/* panneau des pièces jointes à la place du clavier, grille de 4 colonnes */
+.pj-grille { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(4, 1fr); align-content: start; gap: 4px 0; padding: 14px 8px 8px; }
+.pj-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; border: 0; background: none; color: var(--texte); cursor: pointer; touch-action: manipulation; }
+.pj-icone { width: 52px; height: 52px; border-radius: 50%; background: var(--c100); color: var(--c700); display: grid; place-items: center; transition: background .15s; }
+.pj-item:active .pj-icone { background: var(--c200); }
+.pj-icone svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pj-nom { font-size: .72rem; line-height: 1.1; color: var(--gris); }

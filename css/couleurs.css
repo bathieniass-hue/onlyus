@@ -1,0 +1,11 @@
+/* Palette commune : changer une valeur ici la change partout. */
+:root {
+  --c-fff: #fff;
+  --c-000: #000;
+  --c-0b6fe0: #0b6fe0;
+  --c-052a7a: #052a7a;
+  --c-fee2e2: #fee2e2;
+  --c-dcecff: #dcecff;
+  --c-111: #111;
+  --c-ff4fd8: #ff4fd8;
+}

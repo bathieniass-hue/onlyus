@@ -1,6 +1,7 @@
 // Point d'entrée : session -> appareil -> code e-mail -> approbation -> application.
 // L'ACCÈS aux données est décidé par la base (RLS). Ces écrans ne servent qu'à guider :
 // contourner le frontend ne donne accès à rien.
+import { rattacher } from "./invitation.js";
 import { conversationOuverte, CONVERSATION, naviguer, armerRetour } from "./navigation.js";
 import { sb, configOk, cleRefusee, sessionEnregistree, sessionConnue, restaurerSession, sauvegarderSession, effacerSecours, sortieVolontaire, acquitterSortie } from "./supabase.js";
 import { $, afficherEcran, toast, traduireErreur, couleurBarre } from "./ui.js";
@@ -214,13 +215,17 @@ async function entrer(user, forcer = false) {
     reglages.ouvrir(user.id);      // V0.7 : réglages de CE compte, lus sur l'appareil (instantané)
     await local.ouvrir(user.id);   // V0.6 : base locale de CE compte (sans effet si indisponible)
     // 1. Lier la session à cet appareil (la base applique la limite de 2 appareils)
-    const reg = await enregistrerSession();
+    let reg = await enregistrerSession();
+    // Entrée par invitation : le code remplace le code e-mail, puis on attend la validation
+    if (!reg.email_verified && reg.status === "pending" && await rattacher()) reg = await enregistrerSession();
     state.device = reg;
     if (reg.status === "revoked") { arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
     // 2. Code e-mail (obligatoire à chaque nouvelle session)
     if (!reg.email_verified) { arreterApp(); return verification.afficherCode(reg); }
     // 3. Nouvel appareil : approbation depuis un appareil déjà autorisé
-    if (reg.status !== "approved") { arreterApp(); return verification.afficherAttente(reg); }
+    if (reg.status !== "approved") { arreterApp(); verification.afficherAttente(reg);
+      if (localStorage.getItem("onlyus-invitee")) { $("#appareil-titre").textContent = "En attente de validation"; $("#appareil-texte").textContent = "Lisez ce code à la personne qui vous a invitée, puis patientez :"; }
+      return; }
     // 4. Session autorisée : la base accepte enfin de lire les profils
     verification.arreter();
     const moi = await chargerProfils();

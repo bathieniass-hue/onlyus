@@ -1,0 +1,77 @@
+// Entrée sans mot de passe : code d'invitation à usage unique, puis validation par le propriétaire.
+import { sb } from "./supabase.js";
+import { $, el, toast } from "./ui.js";
+
+const CODE = "onlyus-invitation";
+const lire = () => { try { return localStorage.getItem(CODE); } catch { return null; } };
+
+// Appelée après l'enregistrement de l'appareil : le code d'invitation remplace le code e-mail
+export async function rattacher() {
+  const code = lire();
+  if (!code) return false;
+  const { data, error } = await sb.rpc("rattacher_invitation", { p_code: code });
+  if (error) throw error;
+  localStorage.removeItem(CODE);
+  if (data === true) localStorage.setItem("onlyus-invitee", "1");
+  return data === true;
+}
+
+async function entrerAvecCode(champ, bouton) {
+  const code = champ.value.trim();
+  if (!code) return toast("Saisissez le code d'invitation.", "erreur");
+  bouton.disabled = true;
+  try {
+    const { data, error } = await sb.functions.invoke("invitation", { body: { code } });
+    if (error || !data?.token_hash) return toast("Code refusé : il est faux, déjà utilisé ou expiré.", "erreur");
+    localStorage.setItem(CODE, code);   // avant la connexion : lu dès l'ouverture de session
+    const { error: e2 } = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "email" });
+    if (e2) { localStorage.removeItem(CODE); toast("La connexion a échoué. Demandez un nouveau code.", "erreur"); }
+  } finally { bouton.disabled = false; }
+}
+
+// Écran de connexion : « J'ai une invitation » (la connexion classique reste en place)
+const formulaire = $("#form-connexion");
+if (formulaire) {
+  const champ = el("input", { type: "text", placeholder: "XXXX-XXXX-XXXX", autocomplete: "off", autocapitalize: "characters", "aria-label": "Code d'invitation" });
+  const ok = el("button", { type: "button", class: "btn btn-principal", text: "Demander l'accès", onclick: () => entrerAvecCode(champ, ok) });
+  const zone = el("div", { class: "formulaire", hidden: true }, champ, ok);
+  champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } });
+  formulaire.append(el("button", { type: "button", class: "lien", text: "J'ai une invitation", onclick: () => { zone.hidden = !zone.hidden; } }), zone);
+}
+
+// Côté propriétaire : bouton dans le Profil, et carte de validation quand une demande arrive
+let proprietaire = false, carte = null;
+const inviter = el("button", { type: "button", class: "btn btn-secondaire invitation-creer", text: "Créer un code d'invitation", onclick: async () => {
+  const { data, error } = await sb.rpc("creer_invitation");
+  if (error) return toast("Impossible de créer le code.", "erreur");
+  montrer("Code d'invitation (24 h, une seule fois)", data, [["Fermer", () => {}]]);
+} });
+
+function montrer(titre, code, actions) {
+  carte?.remove();
+  carte = el("div", { class: "invitation-carte", role: "dialog", "aria-label": titre }, el("p", { text: titre }), el("strong", { text: code }),
+    ...actions.map(([texte, faire]) => el("button", { type: "button", class: "btn btn-secondaire", text: texte, onclick: async () => { carte.remove(); carte = null; await faire(); } })));
+  document.body.append(carte);
+}
+
+async function veiller() {
+  if (document.visibilityState !== "visible" || document.body.dataset.ecran === "appareil") return;
+  const { data: s } = await sb.auth.getSession();
+  if (!s.session) { proprietaire = false; inviter.remove(); return; }
+  if (!proprietaire) {
+    const { data } = await sb.from("profiles").select("role").eq("id", s.session.user.id).maybeSingle();
+    proprietaire = data?.role === "owner";
+    if (!proprietaire) return;
+  }
+  const profil = $("#vue-profil");
+  if (profil && !profil.contains(inviter)) profil.append(inviter);
+  if (carte) return;
+  const { data: d } = await sb.rpc("invitation_demande");
+  if (!d) return;
+  const repondre = async (accepter) => {
+    const { error } = await sb.rpc("invitation_repondre", { p_device_id: d.device_id, p_accepter: accepter });
+    toast(error ? "La réponse n'a pas été enregistrée." : accepter ? "Accès validé." : "Accès refusé.", error ? "erreur" : "succes");
+  };
+  montrer(`Demande d'accès (${d.label}). Vérifiez qu'elle lit ce code :`, d.code, [["Valider", () => repondre(true)], ["Refuser", () => repondre(false)]]);
+}
+setInterval(() => { veiller().catch(() => {}); }, 6000);

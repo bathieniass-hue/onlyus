@@ -6,6 +6,7 @@ import { state } from "./state.js";
 import { elementMessage } from "./chat.js";
 import { aUnFond, ouvrirFonds, retirerFond } from "./fond-discussion.js";
 import { creerPartage } from "./theme-partage.js";
+import { confirmer } from "./message-menu.js";
 
 const CLE = "onlyus.theme.discussion";
 export const TAILLE_MIN = 80, TAILLE_MAX = 140, TAILLE_DEFAUT = 100;   // en % de la taille normale
@@ -68,16 +69,20 @@ export function creerMenuTheme() {
     el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" }));
   const reinit = el("button", { type: "button", class: "btn btn-secondaire", text: "Rétablir le thème d'origine",
     disabled: v.taille === TAILLE_DEFAUT && v.police === "defaut" && !aUnFond(),
-    onclick: async () => { ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); await retirerFond(); location.reload(); } });
+    onclick: async () => {
+      const oui = await confirmer({ titre: "Rétablir le thème d'origine ?", bouton: "Rétablir",
+        texte: "La police, la taille et le fond reviennent à leur réglage d'origine. Si le thème est partagé, votre moitié aussi." });
+      if (!oui) return;
+      ecrire({ taille: TAILLE_DEFAUT, police: "defaut" }); await retirerFond(); location.reload();
+    } });
   const rafraichir = () => page.replaceWith(creerMenuTheme());
   const page = el("div", { class: "page-theme" },
     el("nav", { class: "carte entrees", "aria-label": "Réglages du thème" },
       entree("theme-police", "Police", POLICES.find((p) => p.id === v.police).nom),
       entree("theme-taille", "Taille des messages", `${v.taille} %`),
       el("button", { type: "button", class: "entree", onclick: () => ouvrirFonds(rafraichir) },
-        el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Personnalisé (toucher pour changer)" : "Photos et couleurs" })), el("i", { text: "›" }))),
-
-    creerPartage(),
+        el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Personnalisé (toucher pour changer)" : "Photos et couleurs" })), el("i", { text: "›" })),
+      creerPartage()),
     reinit);
   return page;
 }

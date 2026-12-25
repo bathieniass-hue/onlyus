@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.65";
+export const VERSION = "0.19.66";
 export const $ = (sel) => document.querySelector(sel);
 export const couleurBarre = (c) => $('meta[name="theme-color"]')?.setAttribute("content", c);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.

@@ -131,7 +131,7 @@ export function creerPartage() {
     maj();
     if (!navigator.onLine) toast("Envoyé à votre moitié au retour de la connexion", "info");
   };
-  const bloc = el("label", { class: "carte partage-theme" }, el("span", {}, el("strong", { text: "Même thème que ma moitié" }), aide), champ);
+  const bloc = el("label", { class: "entree partage-theme" }, el("span", {}, el("strong", { text: "Même thème que ma moitié" }), aide), champ);
   const suivre = () => { if (bloc.isConnected) maj(); else window.removeEventListener("onlyus:partage", suivre); };
   window.addEventListener("onlyus:partage", suivre);
   maj();

@@ -1166,3 +1166,7 @@ body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: 
 .chat:not(.compact) .composer .champ-saisie, .chat:not(.compact) .composer .envoyer { box-shadow: 0 0 0 1px rgba(0, 0, 0, .08), 0 2px 10px rgba(0, 0, 0, .28); }
 .chat:not(.compact):has(.bandeau-epingles:not([hidden])) .chat-entete { border-radius: 0; box-shadow: none; }
 .chat:not(.compact) .bandeau-epingles { width: 100%; margin: 0; border-top: 1px solid rgba(0, 0, 0, .08); border-radius: 0 0 14px 14px; }
+
+/* --- V0.19.55 : pas de bande derrière la barre du bas : le fond de l'écran continue jusqu'en bas. --- */
+body[data-ecran="app"][data-vue="profil"]:has(#vue-profil .page.pr),
+body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { background: #dcecff; }

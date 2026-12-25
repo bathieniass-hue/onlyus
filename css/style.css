@@ -214,7 +214,7 @@ code { background: var(--c100); padding: 2px 6px; border-radius: 4px; }
 
 /* --- V0.2 : confirmations de lecture --- */
 .bulle small { display: flex; justify-content: flex-end; align-items: center; gap: 4px; clear: both; margin: 6px 0 -1px; line-height: 1; white-space: nowrap; }
-.msgs .bulle .emo { font-size: 1.3em; line-height: 1; vertical-align: -.06em; }   /* suit la taille choisie, toujours plus grand que le texte */
+.msgs .bulle .emo { font-size: calc(1.3em * var(--msg-emoji, 1)); line-height: 1; vertical-align: -.06em; }   /* suit la taille choisie, toujours plus grand que le texte */
 .horloge { width: 13px; height: 13px; flex: none; fill: none; stroke: rgba(15, 42, 67, .6); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .coches { width: 14px; height: 12px; flex: none; fill: none; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
 .coches.lu, .coches.distribue { width: 20px; }
@@ -851,7 +851,7 @@ button.entree { width: 100%; border-width: 0; background: transparent; font: inh
 
 /* V0.19.13 : lignes un peu plus espacées */
 .champ-saisie textarea { line-height: 1.5; }
-.msgs .bulle p { line-height: 1.45; }
+.msgs .bulle p { line-height: calc(1.45 * var(--msg-interligne, 1)); }
 /* réponse : toujours un rectangle horizontal, bloc cité en retrait avec trait vert */
 .msg .bulle:not(.photo):not(.sticker):has(> .citation) { min-width: min(230px, 82%); }
 .msg .bulle:not(.photo):not(.sticker) > .citation { width: calc(100% + 14px); margin: -3px -7px 6px; padding: 7px 10px; border-left: 4px solid #0a4a8f; border-radius: 12px; }
@@ -1199,7 +1199,7 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .installation .btn[hidden] { display: none; }
 
 /* V0.19.64 : interligne resserré ; emoji (1.3em) et interligne suivent la taille du texte sans se toucher */
-.msgs .bulle p:has(.emo) { line-height: 1.55; }
+.msgs .bulle p:has(.emo) { line-height: max(calc(1.55 * var(--msg-interligne, 1)), calc(1.53 * var(--msg-emoji, 1))); }   /* jamais d'emojis qui se touchent */
 
 /* V0.19.61 : écran de chargement animé */
 #ecran-chargement { animation: none; }
@@ -1246,3 +1246,8 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .ecrit i:nth-child(3) { animation-delay: .3s; }
 @keyframes ecrit-point { 0%, 60%, 100% { transform: none; opacity: .4; } 30% { transform: translateY(-5px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ecrit i { animation: none; } }
+
+/* V0.19.68 : curseurs du thème ; le texte du partage ne pousse jamais l'interrupteur */
+.theme-reglage + .theme-reglage { margin-top: 14px; }
+.theme-reglage label { font-weight: 600; color: var(--c900); }
+.page-theme .partage-theme span { flex: 1; min-width: 0; }

@@ -1,31 +1,31 @@
 // Point d'entrée : session -> appareil -> code e-mail -> approbation -> application.
 // L'ACCÈS aux données est décidé par la base (RLS). Ces écrans ne servent qu'à guider :
 // contourner le frontend ne donne accès à rien.
-import { animerChargement } from "./chargement.js";
-import { rattacher } from "./invitation.js";
-import { conversationOuverte, CONVERSATION, naviguer, armerRetour } from "./navigation.js";
-import { sb, configOk, cleRefusee, sessionEnregistree, sessionConnue, restaurerSession, sauvegarderSession, effacerSecours, sortieVolontaire, acquitterSortie } from "./supabase.js";
-import { $, afficherEcran, toast, traduireErreur, couleurBarre } from "./ui.js";
-import { appliquerFond } from "./fond-discussion.js";
-import * as partage from "./theme-partage.js";
-import * as ecrit from "./ecrit.js";
-import { state, reinitialiser } from "./state.js";
-import { chargerProfils, chargerProfilsLocaux } from "./profiles.js";
-import * as local from "./local-db.js";
-import * as reglages from "./reglages.js";
-import { enregistrerSession, statutSession, signalerPresence, listerAppareils } from "./devices.js";
-import * as auth from "./auth.js";
-import * as verification from "./verification.js";
-import * as home from "./home.js";
-import * as chat from "./chat.js";
-import * as profil from "./profile.js";
-import { initPWA } from "./pwa.js";
-import { viderPhotos } from "./avatar.js";
-import * as notif from "./notifications.js";
-import * as presence from "./presence.js";
-import { actualiserPhotoNotif, effacerPhotoNotif } from "./notif-photo.js";
-import { initViewport } from "./viewport.js";
-import { confirmer } from "./message-menu.js";
+import { animerChargement } from "./outils/chargement.js";
+import { rattacher } from "./connexion/invitation.js";
+import { conversationOuverte, CONVERSATION, naviguer, armerRetour } from "./outils/navigation.js";
+import { sb, configOk, cleRefusee, sessionEnregistree, sessionConnue, restaurerSession, sauvegarderSession, effacerSecours, sortieVolontaire, acquitterSortie } from "./outils/supabase.js";
+import { $, afficherEcran, toast, traduireErreur, couleurBarre } from "./outils/ui.js";
+import { appliquerFond } from "./discussion/fond-discussion.js";
+import * as partage from "./discussion/theme-partage.js";
+import * as ecrit from "./discussion/ecrit.js";
+import { state, reinitialiser } from "./outils/state.js";
+import { chargerProfils, chargerProfilsLocaux } from "./profil/profiles.js";
+import * as local from "./outils/local-db.js";
+import * as reglages from "./profil/reglages.js";
+import { enregistrerSession, statutSession, signalerPresence, listerAppareils } from "./profil/devices.js";
+import * as auth from "./connexion/auth.js";
+import * as verification from "./connexion/verification.js";
+import * as home from "./outils/home.js";
+import * as chat from "./discussion/chat.js";
+import * as profil from "./profil/profile.js";
+import { initPWA } from "./outils/pwa.js";
+import { viderPhotos } from "./profil/avatar.js";
+import * as notif from "./profil/notifications.js";
+import * as presence from "./discussion/presence.js";
+import { actualiserPhotoNotif, effacerPhotoNotif } from "./profil/notif-photo.js";
+import { initViewport } from "./outils/viewport.js";
+import { confirmer } from "./discussion/message-menu.js";
 
 window.__onlyusPret = true;   // tous les fichiers sont chargés (sinon js/secours.js propose la réparation)
 initViewport();   // mise en page suivant la zone réellement visible (clavier iPhone)

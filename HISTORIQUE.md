@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.19.80
+
+- Appareils autorisés : 5 par compte, 10 au total (déjà appliqué dans Supabase).
+
 ## V0.19.79
 
 - Photo de l'écran de mise à jour partagée entre tous les appareils (`supabase/ecran_maj.sql`, déjà appliqué). Réglage réservé au propriétaire.

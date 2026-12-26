@@ -2,6 +2,14 @@
 
 Repris des commentaires du code.
 
+## V0.19.79
+
+- Photo de l'écran de mise à jour partagée entre tous les appareils (`supabase/ecran_maj.sql`, déjà appliqué). Réglage réservé au propriétaire.
+
+## V0.19.78
+
+- Écran de mise à jour : photo de fond en plein écran, réglable dans Profil > Mise à jour > Personnaliser l'écran (gardée sur l'appareil).
+
 ## V0.19.77
 
 - Envoi d'un texte : la bulle s'affiche avant la fin de la sauvegarde sur l'appareil.

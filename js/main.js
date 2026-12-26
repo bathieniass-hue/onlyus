@@ -8,6 +8,7 @@ import { sb, configOk, cleRefusee, sessionEnregistree, sessionConnue, restaurerS
 import { $, afficherEcran, toast, traduireErreur, couleurBarre } from "./outils/ui.js";
 import { appliquerFond } from "./discussion/fond-discussion.js";
 import * as partage from "./discussion/theme-partage.js";
+import { rafraichirFond } from "./profil/maj.js";
 import * as ecrit from "./discussion/ecrit.js";
 import { state, reinitialiser } from "./outils/state.js";
 import { chargerProfils, chargerProfilsLocaux } from "./profil/profiles.js";
@@ -265,6 +266,7 @@ function ouvrirApp(user) {
   chat.start();
   appliquerFond().then(() => partage.demarrer(user.id));
   ecrit.demarrer(user.id);
+  rafraichirFond();
   local.demanderPersistance();   // application installée -> données protégées de l'effacement automatique
   local.surveillerPlace();
   notif.synchroniser();          // met à jour le mode et l'abonnement Push (jamais de demande d'autorisation ici)

@@ -218,7 +218,7 @@ async function entrer(user, forcer = false) {
     state.user = user;
     reglages.ouvrir(user.id);      // réglages de CE compte, lus sur l'appareil (instantané)
     await local.ouvrir(user.id);   // base locale de CE compte (sans effet si indisponible)
-    // 1. Lier la session à cet appareil (la base applique la limite de 2 appareils)
+    // 1. Lier la session à cet appareil (la base applique la limite de 5 appareils)
     let reg = await enregistrerSession();
     // Entrée par invitation : le code remplace le code e-mail, puis on attend la validation
     if (!reg.email_verified && reg.status === "pending" && await rattacher()) reg = await enregistrerSession();

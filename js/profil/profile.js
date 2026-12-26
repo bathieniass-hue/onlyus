@@ -109,7 +109,7 @@ function rendre() {
       el("article", { class: "carte" },
         el("h2", { text: "Appareils" }),
         el("p", { class: "discret", text:
-          "2 appareils maximum par compte (4 au total). Un nouvel appareil doit être confirmé depuis un appareil déjà autorisé de votre compte." }),
+          "5 appareils maximum par compte (10 au total). Un nouvel appareil doit être confirmé depuis un appareil déjà autorisé de votre compte." }),
         zoneAppareils),
       el("article", { class: "carte" },
         el("h2", { text: "Sécurité" }),

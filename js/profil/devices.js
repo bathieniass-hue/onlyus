@@ -1,5 +1,5 @@
 // Registre des appareils : le CLIENT NE DÉCIDE RIEN.
-// Toutes les décisions (limite de 2 appareils, approbation, accès aux données) sont
+// Toutes les décisions (limite de 5 appareils, approbation, accès aux données) sont
 // prises par la base (RPC + RLS, voir supabase/01_schema.sql). Ce module ne fait que
 // les appeler et afficher leur résultat.
 import { sb } from "../outils/supabase.js";

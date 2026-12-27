@@ -168,7 +168,7 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .pr-champs { display: flex; flex-direction: column; }
 .pr-champ { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--bordure); background: none; font: inherit; color: var(--texte); text-align: left; cursor: pointer; }
 .pr-champ:last-child { border-bottom: 0; }
-.pr-champ > span:last-child { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.pr-champ > span:not(.pr-trait) { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .pr-champ small { color: var(--gris); }
 
 /* --- Écrans plein écran --- */
@@ -187,3 +187,23 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .pr-texte { background: var(--c-fff); color: var(--texte); }
 .pr-texte h1 { font-size: 1.15rem; }
 .pr-texte form { padding: 16px; }
+
+/* --- Pages du Profil en pleine largeur, sans blocs --- */
+.page.pr-plat { min-height: 100%; padding: 0 0 28px; gap: 0; background: var(--c-fff); }
+.pr-liste { display: flex; flex-direction: column; }
+.pr-liste .pr-champ, .pr-liste .pr-champ:last-child { min-height: 64px; padding: 12px 18px; border-bottom: 1px solid var(--bordure); }
+.pr-champ > i { margin-left: auto; font-style: normal; font-weight: 700; color: var(--c600); }
+.pr-fixe { cursor: default; -webkit-tap-highlight-color: transparent; }
+.pr-suite[hidden], .pr-menu[hidden] { display: none; }
+.pr-suite { display: flex; flex-direction: column; background: var(--c50); }
+.pr-bascule { flex: none; margin-left: auto; min-height: 40px; min-width: 104px; padding: 0 14px; border: 1.5px solid var(--c200); border-radius: 99px; background: var(--c-fff); color: var(--c700); font: inherit; font-weight: 700; cursor: pointer; }
+.pr-bascule:disabled { opacity: .5; }
+.pr-ancre { position: relative; }
+.pr-ancre > .pr-champ { width: 100%; }
+.pr-menu { position: absolute; top: 100%; left: 12px; right: 12px; z-index: 8; overflow: hidden; border-radius: 16px; background: var(--c-fff); box-shadow: 0 8px 28px rgba(10, 40, 90, .25); }
+.pr-test { justify-content: center; color: var(--c700); font-weight: 700; text-align: center; }
+.pr-volume { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--bordure); }
+.pr-volume > div { display: flex; justify-content: space-between; }
+.pr-volume .volume-curseur { flex: none; width: 100%; }
+.pr-note { padding: 12px 18px; }
+.pr-note[hidden] { display: none; }

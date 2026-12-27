@@ -1,4 +1,5 @@
 // Entrée sans mot de passe : code d'invitation à usage unique, puis « Valider » par le propriétaire (24 h).
+import { attendre } from "../outils/attente.js";
 import { sb } from "../outils/supabase.js";
 import { $, el, toast } from "../outils/ui.js";
 import { repondreAcces } from "../profil/devices.js";
@@ -37,7 +38,7 @@ async function entrerAvecCode(champ, bouton) {
 const formulaire = $("#form-connexion");
 if (formulaire) {
   const champ = el("input", { type: "text", inputmode: "numeric", maxlength: "4", placeholder: "0000", autocomplete: "off", "aria-label": "Code d'invitation" });
-  const ok = el("button", { type: "button", class: "btn btn-principal", text: "Demander l'accès", onclick: () => entrerAvecCode(champ, ok) });
+  const ok = el("button", { type: "button", class: "btn btn-principal", text: "Demander l'accès", onclick: () => attendre("code", () => entrerAvecCode(champ, ok)) });
   const zone = el("div", { class: "formulaire", hidden: true }, champ, ok);
   champ.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); ok.click(); } });
   formulaire.append(el("button", { type: "button", class: "lien", text: "J'ai une invitation", onclick: () => { zone.hidden = !zone.hidden; } }), zone);
@@ -52,16 +53,16 @@ const creeLe = () => { try { return Number(localStorage.getItem(OUVERTE)) || 0; 
 let dernier = 0;
 const delai = () => (Date.now() - creeLe() < 86400000 ? 8000 : 20000);
 
-const inviter = el("button", { type: "button", class: "btn btn-secondaire", text: "Créer une invitation", onclick: async () => {
+const inviter = el("button", { type: "button", class: "btn btn-invitation", text: "Créer une invitation", onclick: () => attendre("invitation", async () => {
   const { data, error } = await sb.rpc("creer_invitation");
-  if (error) return toast("Impossible de créer le code.", "erreur");
+  if (error) return toast(/fetch|load failed|network/i.test(error.message) ? "Vérifiez votre connexion." : "Impossible de créer le code.", "erreur");
   localStorage.setItem(OUVERTE, String(Date.now()));
   carte?.remove();
   carte = el("div", { class: "invitation-carte", role: "dialog", "aria-label": "Code d'invitation" },
     el("p", { text: "Code d'invitation (24 h, une seule fois)" }), el("strong", { text: data }),
     el("button", { type: "button", class: "btn btn-secondaire", text: "Fermer", onclick: () => carte.remove() }));
   document.body.append(carte);
-} });
+}) });
 
 function fermerFenetre() { fenetre?.remove(); fenetre = null; }
 
@@ -78,8 +79,8 @@ function demander(d) {
     } catch { boutons.forEach((b) => { b.disabled = false; }); toast("La réponse n'a pas été enregistrée. Réessayez.", "erreur"); }
   };
   const boutons = [
-    el("button", { type: "button", class: "btn btn-principal", text: "Valider", onclick: () => repondre(true) }),
-    el("button", { type: "button", class: "btn btn-secondaire", text: "Refuser", onclick: () => repondre(false) })];
+    el("button", { type: "button", class: "btn btn-principal", text: "Valider", onclick: () => attendre("acces", () => repondre(true)) }),
+    el("button", { type: "button", class: "btn btn-secondaire", text: "Refuser", onclick: () => attendre("acces", () => repondre(false)) })];
   fenetre = el("div", { class: "invitation-fenetre", role: "alertdialog", "aria-modal": "true", "aria-label": "Demande d'accès" },
     el("div", {}, el("h2", { text: "Demande d'accès" }), el("p", { text: d.connecte
       ? `Un appareil (${d.label}) s'est connecté avec un code e-mail. Si vous refusez, il sera déconnecté.`

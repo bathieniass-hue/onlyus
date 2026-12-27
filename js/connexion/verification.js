@@ -2,6 +2,7 @@
 // Le code est généré, envoyé et vérifié par l'Edge Function "login-code" (serveur).
 // Ce module n'accorde jamais d'accès : il relance simplement l'entrée (main.js), et c'est
 // la base de données qui décide si la session est autorisée.
+import { attendre } from "../outils/attente.js";
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
 import { $, afficherEcran, toast, bloquer } from "../outils/ui.js";
@@ -29,8 +30,8 @@ const MSG_VERIF = {
 
 export function init({ relancerEntree, deconnecter }) {
   relancer = relancerEntree;
-  $("#btn-code-envoyer").addEventListener("click", envoyerCode);
-  $("#form-code").addEventListener("submit", validerCode);
+  $("#btn-code-envoyer").addEventListener("click", () => attendre("envoi-code", envoyerCode));
+  $("#form-code").addEventListener("submit", (e) => { e.preventDefault(); attendre("valider-code", () => validerCode(e)); });
   $("#btn-code-quitter").addEventListener("click", () => { parCode = false; deconnecter(); });
   $("#btn-appareil-code").addEventListener("click", () => {
     parCode = true;

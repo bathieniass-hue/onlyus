@@ -1,6 +1,7 @@
 // Entrée sans mot de passe : code d'invitation à usage unique, puis « Valider » par le propriétaire (24 h).
 import { sb } from "../outils/supabase.js";
 import { $, el, toast } from "../outils/ui.js";
+import { repondreAcces } from "../profil/devices.js";
 
 const CODE = "onlyus-invitation";
 const lire = () => { try { return localStorage.getItem(CODE); } catch { return null; } };
@@ -42,16 +43,16 @@ if (formulaire) {
   formulaire.append(el("button", { type: "button", class: "lien", text: "J'ai une invitation", onclick: () => { zone.hidden = !zone.hidden; } }), zone);
 }
 
-// Côté propriétaire : bouton dans le Profil, et fenêtre « Valider / Refuser » par-dessus n'importe quel écran
+// Fenêtre « Valider / Refuser » par-dessus n'importe quel écran (tout compte), et bouton d'invitation du propriétaire.
 let proprietaire = false, carte = null, fenetre = null, compte = null;
 
-// Vérification de la demande : 8 s pendant les 24 h d'un code, sinon 60 s ; tout de suite au retour dans l'application.
+// Vérification des demandes : 8 s pendant les 24 h d'un code, sinon 20 s ; tout de suite au retour dans l'application.
 const OUVERTE = "onlyus-invitation-ouverte";
 const creeLe = () => { try { return Number(localStorage.getItem(OUVERTE)) || 0; } catch { return 0; } };
 let dernier = 0;
-const delai = () => (Date.now() - creeLe() < 86400000 ? 8000 : 60000);
+const delai = () => (Date.now() - creeLe() < 86400000 ? 8000 : 20000);
 
-const inviter = el("button", { type: "button", class: "btn btn-secondaire invitation-creer", text: "Créer une invitation", onclick: async () => {
+const inviter = el("button", { type: "button", class: "btn btn-secondaire", text: "Créer une invitation", onclick: async () => {
   const { data, error } = await sb.rpc("creer_invitation");
   if (error) return toast("Impossible de créer le code.", "erreur");
   localStorage.setItem(OUVERTE, String(Date.now()));
@@ -70,43 +71,45 @@ function demander(d) {
   carte?.remove();
   const repondre = async (accepter) => {
     boutons.forEach((b) => { b.disabled = true; });
-    const { data, error } = await sb.rpc("invitation_repondre", { p_device_id: d.device_id, p_accepter: accepter });
-    if (error) { boutons.forEach((b) => { b.disabled = false; }); return toast("La réponse n'a pas été enregistrée. Réessayez.", "erreur"); }
-    fermerFenetre();
-    toast(!data ? "Cette demande n'est plus valable." : accepter ? "Accès validé." : "Accès refusé.", data ? "succes" : "erreur");
+    try {
+      const fait = await repondreAcces(d.device_id, accepter);
+      fermerFenetre();
+      toast(!fait ? "Cette demande n'est plus valable." : accepter ? "Appareil validé." : "Appareil refusé.", fait ? "succes" : "erreur");
+    } catch { boutons.forEach((b) => { b.disabled = false; }); toast("La réponse n'a pas été enregistrée. Réessayez.", "erreur"); }
   };
   const boutons = [
     el("button", { type: "button", class: "btn btn-principal", text: "Valider", onclick: () => repondre(true) }),
     el("button", { type: "button", class: "btn btn-secondaire", text: "Refuser", onclick: () => repondre(false) })];
   fenetre = el("div", { class: "invitation-fenetre", role: "alertdialog", "aria-modal": "true", "aria-label": "Demande d'accès" },
-    el("div", {}, el("h2", { text: "Demande d'accès" }), el("p", { text: `Un appareil (${d.label}) veut se connecter avec votre invitation.` }), ...boutons));
+    el("div", {}, el("h2", { text: "Demande d'accès" }), el("p", { text: d.connecte
+      ? `Un appareil (${d.label}) s'est connecté avec un code e-mail. Si vous refusez, il sera déconnecté.`
+      : `Un appareil (${d.label}) veut se connecter.` }), ...boutons));
   fenetre.dataset.appareil = d.device_id;
   document.body.append(fenetre);
 }
 
-// Le bouton n'apparaît que sur la page principale du Profil, pas dans ses sous-pages
+// Le bouton est placé dans Profil > Appareils connectés
 function placer() {
-  const version = $("#vue-profil .page.pr .version");
-  if (proprietaire && version && !inviter.isConnected) version.before(inviter);
+  const place = $("#place-invitation");
+  if (proprietaire && place && !inviter.isConnected) place.append(inviter);
 }
 const vueProfil = $("#vue-profil");
-if (vueProfil) new MutationObserver(placer).observe(vueProfil, { childList: true });
+if (vueProfil) new MutationObserver(placer).observe(vueProfil, { childList: true, subtree: true });
 
 async function veiller(tout_de_suite = false) {
   if (document.visibilityState !== "visible") return;
   const { data: s } = await sb.auth.getSession();
   if (!s.session) { proprietaire = false; compte = null; inviter.remove(); carte?.remove(); fermerFenetre(); return; }
-  if (document.body.dataset.ecran === "appareil") return;
+  if (document.body.dataset.ecran !== "app") return;
   if (compte !== s.session.user.id) {   // rôle demandé une seule fois par compte
     const { data } = await sb.from("profiles").select("role").eq("id", s.session.user.id).maybeSingle();
     proprietaire = data?.role === "owner";
     if (data) compte = s.session.user.id;
   }
-  if (!proprietaire) return;
   placer();
   if (!tout_de_suite && Date.now() - dernier < delai()) return;
   dernier = Date.now();
-  const { data: d, error } = await sb.rpc("invitation_demande");
+  const { data: d, error } = await sb.rpc("demande_acces");
   if (error) return;
   if (d) demander(d); else fermerFenetre();
 }

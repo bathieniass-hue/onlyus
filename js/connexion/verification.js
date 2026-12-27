@@ -4,12 +4,15 @@
 // la base de données qui décide si la session est autorisée.
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
-import { $, afficherEcran, toast, bloquer, heure } from "../outils/ui.js";
+import { $, afficherEcran, toast, bloquer } from "../outils/ui.js";
 import { statutSession } from "../profil/devices.js";
 
 let relancer = () => {};
 let minuteur = null;
 let reactiver = null;
+let parCode = false;     // « Continuer avec un code e-mail » choisi depuis l'écran d'attente
+export const choisiParCode = () => parCode;
+export const oublierChoix = () => { parCode = false; };
 
 const MSG_ENVOI = {
   ok: "Code envoyé à l'adresse e-mail de votre compte (valable 10 minutes).",
@@ -28,7 +31,12 @@ export function init({ relancerEntree, deconnecter }) {
   relancer = relancerEntree;
   $("#btn-code-envoyer").addEventListener("click", envoyerCode);
   $("#form-code").addEventListener("submit", validerCode);
-  $("#btn-code-quitter").addEventListener("click", deconnecter);
+  $("#btn-code-quitter").addEventListener("click", () => { parCode = false; deconnecter(); });
+  $("#btn-appareil-code").addEventListener("click", () => {
+    parCode = true;
+    afficherCode({ status: "pending" });
+    envoyerCode();
+  });
   $("#btn-appareil-verifier").addEventListener("click", () => relancer());
   $("#btn-appareil-quitter").addEventListener("click", deconnecter);
 }
@@ -86,11 +94,12 @@ async function validerCode(e) {
 
 export function afficherCode(reg) {
   arreter();
+  if (document.body.dataset.ecran === "code") return;   // déjà affiché : ne pas réinitialiser la saisie
   $("#code-email").textContent = state.user.email;
   $("#code-contexte").textContent = reg.first_device
     ? "Première connexion de ce compte : cet appareil sera enregistré une fois le code validé."
     : reg.status === "pending"
-      ? "Nouvel appareil : après le code, il faudra le confirmer depuis un appareil déjà autorisé de votre compte."
+      ? "Après le code, vous serez connecté. Votre autre appareil pourra confirmer, ou vous déconnecter, à sa prochaine ouverture."
       : "Appareil reconnu : un code est demandé à chaque nouvelle connexion.";
   $("#btn-code-envoyer").disabled = false;
   $("#btn-code-envoyer").textContent = "Envoyer le code";
@@ -98,14 +107,12 @@ export function afficherCode(reg) {
 }
 
 export function afficherAttente(reg) {
-  $("#appareil-titre").textContent = "Confirmez ce nouvel appareil";
+  $("#appareil-titre").textContent = "En attente de validation";
   $("#appareil-texte").textContent =
-    "Ouvrez OnlyUs sur un appareil déjà autorisé de votre compte, allez dans Profil > Appareils " +
-    "et saisissez ce code pour autoriser cet appareil :";
-  const c = $("#appareil-code");
-  c.textContent = reg.confirm_code || "----";
-  c.hidden = false;
-  $("#appareil-expire").textContent = reg.expires_at ? `Demande valable jusqu'à ${heure(reg.expires_at)}.` : "";
+    "Une demande a été envoyée à votre autre appareil. Dès qu'elle sera validée, vous entrerez directement, même si vous fermez l'application.";
+  $("#appareil-code").hidden = true;
+  $("#btn-appareil-code").hidden = Boolean(reg.email_verified);
+  $("#appareil-expire").textContent = "Demande valable 24 heures.";
   afficherEcran("appareil");
   arreter();
   minuteur = setInterval(async () => {
@@ -113,7 +120,7 @@ export function afficherAttente(reg) {
     if (document.body.dataset.ecran !== "appareil") return arreter();
     try {
       const s = await statutSession();
-      if (s.status !== "pending" || !s.email_verified) { arreter(); relancer(); }
+      if (s.status !== "pending") { arreter(); relancer(); }
     } catch { /* hors ligne : on réessaie */ }
   }, 4000);
 }
@@ -123,8 +130,9 @@ export function afficherRevoque() {
   $("#appareil-titre").textContent = "Appareil non autorisé";
   $("#appareil-texte").textContent =
     "Cet appareil n'a plus accès à OnlyUs. Pour le réautoriser, déconnectez-vous puis reconnectez-vous : " +
-    "une nouvelle demande sera créée (mot de passe, code e-mail, puis confirmation depuis un appareil autorisé).";
+    "une nouvelle demande sera créée (mot de passe, puis validation ou code e-mail).";
   $("#appareil-code").hidden = true;
+  $("#btn-appareil-code").hidden = true;
   $("#appareil-expire").textContent = "";
   afficherEcran("appareil");
 }

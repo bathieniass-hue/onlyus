@@ -9,6 +9,7 @@ import { el, toast, traduireErreur, dateCourte, VERSION, boutonRetour } from "..
 import { creerAvatar, appliquerAvatar } from "./avatar.js";
 import { preparerPhoto } from "./avatar-image.js";
 import { icone, voirPhoto, editerTexte, recadrer } from "./editeurs.js";
+import { creerEcranVerrou } from "./verrou.js";
 import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
 import { lireReglage } from "../discussion/receipts.js";
 import * as reglages from "./reglages.js";
@@ -29,7 +30,7 @@ let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Modifier le profil", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
-  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
+  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["verrouillage", "Verrouillage", "Code et empreinte"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
 // icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
@@ -40,6 +41,7 @@ const TRACES = {
   notifications: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
   theme: '<path d="M12 4c5 0 9 3 9 7.500S17 19 12 19c-1 0-2-.1-3-.4L4 21l1.300-4.300C4 15.300 3 13.500 3 11.500 3 7 7 4 12 4z"/>',
   securite: '<path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6z"/>',
+  verrouillage: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   maj: '<path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/>',
 };
 function pointSecurite(trace, titre, texte) {
@@ -110,6 +112,7 @@ function rendre() {
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
+    verrouillage: () => [creerEcranVerrou()],
     maj: () => [creerEcranMaj()],
     ...Object.fromEntries(Object.entries(ECRANS).map(([id, ecran]) => [id, () => [ecran()]])),
     appareils: () => [

@@ -136,7 +136,12 @@ export function creerEcranTaille() {
   return el("div", { class: "carte" },
     reglage("taille", "Taille du texte", [TAILLE_MIN, TAILLE_MAX]),
     reglage("interligne", "Espacement des lignes", INTERLIGNE),
-    reglage("emoji", "Taille des emojis", EMOJI));
+    reglage("emoji", "Taille des emojis", EMOJI),
+    el("button", { type: "button", class: "btn btn-secondaire", text: "Réinitialiser", onclick: (e) => {
+      for (const c of e.target.parentElement.querySelectorAll("input[type=range]")) {
+        c.value = "100"; c.dispatchEvent(new Event("input")); c.dispatchEvent(new Event("change"));
+      }
+    } }));
 }
 
 // écrans des réglages, utilisés par Profil ET par la fenêtre ⋮ de la discussion. Ajouter ici tout nouvel écran.

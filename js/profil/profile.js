@@ -1,4 +1,5 @@
 // Profil, appareils autorisés, informations de sécurité, déconnexion.
+import { attendre } from "../outils/attente.js";
 import { effacerCompte } from "../outils/local-db.js";
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
@@ -78,7 +79,7 @@ function rendre() {
   if (!racine || !state.me) return;
   const me = state.me;
 
-  const form = el("form", { class: "formulaire", onsubmit: enregistrer },
+  const form = el("form", { class: "formulaire", onsubmit: (e) => { e.preventDefault(); attendre("profil", () => enregistrer(e)); } },
     el("label", {}, "Prénom ou pseudo",
       el("input", { name: "display_name", type: "text", required: true, maxlength: "40", value: me.display_name })),
     el("label", {}, "Statut (visible par votre moitié)",
@@ -147,7 +148,7 @@ function rendre() {
       el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => {
         const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour retrouver la discussion sur cet appareil.", bouton: "Déconnecter" });
         if (!oui) return;
-        await retirerAvantDeconnexion(); sb.auth.signOut({ scope: "local" });
+        await attendre("sortie", async () => { await retirerAvantDeconnexion(); await sb.auth.signOut({ scope: "local" }); });
       } }),
       el("p", { class: "discret version", text: `OnlyUs v${VERSION}` })));
 }
@@ -172,7 +173,7 @@ function majPhoto() {
         el("p", { class: "discret", text: envoi ? "Envoi en cours…" : "Aperçu : voici votre nouvelle photo. Elle sera visible par votre moitié." })),
       envoi ? el("div", { class: "photo-attente", role: "status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("span", { class: "discret", text: "Envoi en cours…" })) : null,
       el("div", { class: "actions" },
-        el("button", { class: "btn btn-principal btn-petit", type: "button", id: "btn-photo-valider", text: "Enregistrer la photo", disabled: envoi, onclick: validerApercu }),
+        el("button", { class: "btn btn-principal btn-petit", type: "button", id: "btn-photo-valider", text: "Enregistrer la photo", disabled: envoi, onclick: () => attendre("photo", validerApercu) }),
         el("button", { class: "btn btn-secondaire btn-petit", type: "button", id: "btn-photo-annuler", text: "Annuler", disabled: envoi, onclick: annulerApercu })),
       champ].filter(Boolean));
     return;
@@ -182,7 +183,7 @@ function majPhoto() {
     el("div", { class: "actions" },
       el("button", { class: "btn btn-secondaire btn-petit", type: "button", id: "btn-photo-choisir", disabled: envoi,
         text: aPhoto ? "Changer la photo" : "Ajouter une photo", onclick: () => champ.click() }),
-      aPhoto ? el("button", { class: "btn btn-danger btn-petit", type: "button", id: "btn-photo-supprimer", disabled: envoi, text: "Supprimer la photo", onclick: retirerPhoto }) : null),
+      aPhoto ? el("button", { class: "btn btn-danger btn-petit", type: "button", id: "btn-photo-supprimer", disabled: envoi, text: "Supprimer la photo", onclick: () => attendre("photo", retirerPhoto) }) : null),
     champ].filter(Boolean));
 }
 
@@ -317,8 +318,8 @@ function ligneAppareil(a) {
 
   if (attente) {
     return el("li", { class: "appareil" }, entete, el("div", { class: "actions" },
-      el("button", { class: "btn btn-principal btn-petit", type: "button", text: "Valider", onclick: () => repondre(a, true) }),
-      el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Refuser", onclick: () => repondre(a, false) })));
+      el("button", { class: "btn btn-principal btn-petit", type: "button", text: "Valider", onclick: () => attendre("appareil", () => repondre(a, true)) }),
+      el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Refuser", onclick: () => attendre("appareil", () => repondre(a, false)) })));
   }
   return el("li", { class: "appareil" }, entete,
     el("span", { class: "discret", text: `vu ${dateCourte(a.last_seen_at)}` }),
@@ -340,7 +341,8 @@ async function retirer(a, refus) {
     : moi ? "Révoquer CET appareil ? Vous serez déconnecté·e." : "Révoquer cet appareil ?";
   if (!confirm(question)) return;
   try {
-    const r = await revoquer(a.id);
+    const r = await attendre("appareil", () => revoquer(a.id));
+    if (r === undefined) return;
     if (r === "last_device") return toast("Impossible : c'est le dernier appareil autorisé de ce compte.", "erreur");
     if (r === "revoked" && moi) {   // appareil révoqué = raison explicite d'effacer ses données locales
       await effacerCompte(state.user.id, "appareil révoqué");

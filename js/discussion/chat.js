@@ -214,7 +214,7 @@ async function chargerRecents() {
     .order("created_at", { ascending: false }).limit(PAGE));
   if (error) throw error;
   data.forEach(fusionner);
-  partage.plusAnciens = partage.plusAnciens || data.length === PAGE;
+  partage.plusAnciens = data.length === PAGE;
   rendre({ versBas: true });
   notifier();
   signalerDistribution();

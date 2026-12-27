@@ -59,7 +59,7 @@ export const partage = {
   distribRelance: false,
   canal: null,
   demarre: false,
-  plusAnciens: true,
+  plusAnciens: false,
   initDone: false,
   reponseA: null,   // id du message auquel on est en train de répondre
   actionsEnCours: false,

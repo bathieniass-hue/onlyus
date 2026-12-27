@@ -101,7 +101,7 @@ async function chargerCache() {
     if (a.media && a.fichier) photos.retenir(a.media.path, a.fichier);
     n++;
   }
-  if (n) { partage.plusAnciens = true; rendre({ versBas: true }); notifier(); }
+  if (n) { partage.plusAnciens = n >= PAGE; rendre({ versBas: true }); notifier(); }
   return cache.length;
 }
 

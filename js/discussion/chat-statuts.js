@@ -10,7 +10,7 @@ import { renvoyerAttente } from "./chat-envoi.js";
 import { traiterActions } from "./chat-actions.js";
 
 // ---------- Lecture : « Lu » seulement si la discussion est ouverte, l'écran visible et le message affiché ----------
-const discussionOuverte = () => conversationOuverte() && Boolean(ui.fil) && !ui.fil.closest(".vue").hidden && document.visibilityState === "visible";
+const discussionOuverte = () => conversationOuverte() && Boolean(ui.fil) && !ui.fil.closest(".vue").hidden && document.visibilityState === "visible" && !document.body.classList.contains("verrouille");
 
 // Dernier message de l'AUTRE dont le bas est réellement visible dans la zone de discussion.
 function dernierEntrantVisible() {

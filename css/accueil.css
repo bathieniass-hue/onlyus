@@ -223,3 +223,5 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .liste-securite .pr-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--c100); color: var(--c700); }
 .liste-securite .pr-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 #vue-profil .note-securite { background: #fff4d6; color: #6b4a00; border: 1px solid #f0c45a; border-radius: 12px; padding: 12px; }
+
+.pr-inter { flex: none; margin: 0 0 0 auto; }

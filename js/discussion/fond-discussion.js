@@ -92,7 +92,7 @@ function apercu(blob, fiche, apres) {
     else if (!(await enregistrer(blob, { ...fiche, noir, ...(fiche.diapo ? { source: blob, apercu: blob, diapo: { photos: fiche.diapo.photos, duree } } : {}) }))) { valider.disabled = false; return toast("Le fond n'a pas pu être enregistré sur cet appareil.", "erreur"); }
     fermer(); apres();
   } });
-  const scene = el("div", { class: blob ? "fond-scene" : "fond-scene fond-blanc" }, u ? el("img", { class: "fond-image", src: u, alt: "" }) : null, ombre, bulles(), blob ? el("div", { class: "fond-noir" }, curseur) : null);
+  const scene = el("div", { class: blob ? "fond-scene" : "fond-scene fond-blanc" }, u ? el("img", { class: "fond-image", src: u, alt: "" }) : null, ombre, bulles(), blob ? el("div", { class: "fond-noir" }, el("span", { text: "Assombrir" }), curseur) : null);
   const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Aperçu du fond" },
     el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, valider)), reglage, scene);
   teinter();
@@ -101,12 +101,27 @@ function apercu(blob, fiche, apres) {
   addEventListener("hashchange", fermer);
 }
 
+// Teintes douces proposées, et conversions pour les curseurs (teinte, intensité, clarté).
+const TEINTES = ["#8ec5fc", "#a8d8ea", "#b5e8d5", "#cdeac0", "#fff1a8", "#ffd6a5", "#f6b8c8", "#e7c6ff", "#bdb2ff", "#f3ece2", "#34495e", "#1f2a44"];
+function versHex(t, i, c) {
+  const s = i / 100, l = c / 100, a = s * Math.min(l, 1 - l);
+  const canal = (n) => { const k = (n + t / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); };
+  return `#${canal(0)}${canal(8)}${canal(4)}`;
+}
+function versTsl(hex) {
+  const [r, v, b] = [1, 3, 5].map((n) => parseInt(hex.slice(n, n + 2), 16) / 255);
+  const max = Math.max(r, v, b), min = Math.min(r, v, b), d = max - min, l = (max + min) / 2;
+  const t = !d ? 0 : max === r ? ((v - b) / d + 6) % 6 : max === v ? (b - r) / d + 2 : (r - v) / d + 4;
+  return [Math.round(t * 60), Math.round(d ? (d / (1 - Math.abs(2 * l - 1))) * 100 : 0), Math.round(l * 100)];
+}
+
 // Palette : une ou deux couleurs, avec aperçu. dessin(a, b, forme) pour les fonds animés personnalisés.
 function palette(nombre, suite, dessin, formes = []) {
-  const champs = ["#8ec5fc", "#f6b8c8"].slice(0, nombre).map((v, i) => el("input", { type: "color", class: "fond-couleur", value: v, "aria-label": `Couleur ${i + 1}` }));
+  const couleurs = ["#8ec5fc", "#f6b8c8"].slice(0, nombre);
+  let actif = 0;
   const choixForme = formes.length ? el("select", { class: "fond-forme", "aria-label": "Forme" }, ...formes.map((f) => el("option", { value: f, text: f }))) : null;
   const vue = el("div", { class: "fond-apercu" });
-  const valeurs = () => [champs[0].value, champs[1]?.value ?? champs[0].value, choixForme?.value];
+  const valeurs = () => [couleurs[0], couleurs[1] ?? couleurs[0], choixForme?.value];
   let u = null;
   const peindre = () => {
     const [a, b, f] = valeurs();
@@ -114,14 +129,36 @@ function palette(nombre, suite, dessin, formes = []) {
     u = dessin ? URL.createObjectURL(new Blob([dessin(a, b, f)], { type: "image/svg+xml" })) : null;
     vue.style.background = u ? `url("${u}") center / cover` : `linear-gradient(170deg, ${a}, ${b})`;
   };
-  champs.forEach((c) => c.addEventListener("input", peindre));
   choixForme?.addEventListener("change", peindre);
+
+  const onglets = couleurs.map((_, n) => el("button", { type: "button", class: "coul-onglet", onclick: () => { actif = n; refleter(); } },
+    el("i"), el("span", { text: nombre > 1 ? `Couleur ${n + 1}` : "Couleur" })));
+  const teintes = TEINTES.map((c) => {
+    const b = el("button", { type: "button", class: "coul-pastille", "aria-label": `Teinte ${c}`, onclick: () => { couleurs[actif] = c; refleter(); } });
+    b.style.background = c;
+    return b;
+  });
+  const curseurs = [["Teinte", 360], ["Intensité", 100], ["Clarté", 100]].map(([nom, max]) =>
+    el("input", { type: "range", class: "coul-curseur", min: "0", max: String(max), "aria-label": nom,
+      oninput: () => { couleurs[actif] = versHex(...curseurs.map((c) => Number(c.value))); refleter(false); } }));
+  const fins = el("div", { class: "coul-fins", hidden: true }, ...curseurs.map((c) => el("label", {}, el("span", { text: c.getAttribute("aria-label") }), c)));
+  function refleter(replacer = true) {
+    onglets.forEach((o, n) => { o.setAttribute("aria-pressed", String(n === actif)); o.firstChild.style.background = couleurs[n]; });
+    teintes.forEach((b, n) => b.setAttribute("aria-pressed", String(TEINTES[n] === couleurs[actif])));
+    if (replacer) versTsl(couleurs[actif]).forEach((v, n) => { curseurs[n].value = String(v); });
+    const [t, i, c] = curseurs.map((x) => Number(x.value));
+    curseurs[0].style.background = `linear-gradient(90deg, ${[0, 60, 120, 180, 240, 300, 360].map((h) => versHex(h, 70, 70)).join(",")})`;
+    curseurs[1].style.background = `linear-gradient(90deg, ${versHex(t, 0, c)}, ${versHex(t, 100, c)})`;
+    curseurs[2].style.background = `linear-gradient(90deg, #000, ${versHex(t, i, 50)}, #fff)`;
+    peindre();
+  }
   const fermer = () => { boite.remove(); if (u) URL.revokeObjectURL(u); removeEventListener("hashchange", fermer); };
   const boite = el("div", { class: "fond-palette", role: "dialog", "aria-modal": "true", "aria-label": "Choisir des couleurs" },
-    el("div", {}, vue, el("div", { class: "fond-champs" }, ...champs), choixForme,
+    el("div", {}, vue, el("div", { class: "coul-onglets" }, ...onglets), el("div", { class: "coul-grille" }, ...teintes),
+      el("button", { type: "button", class: "lien", text: "Personnalisé", onclick: () => { fins.hidden = !fins.hidden; } }), fins, choixForme,
       el("button", { type: "button", class: "btn btn-principal", text: "Suivant", onclick: () => { const v = valeurs(); fermer(); suite(...v); } }),
       el("button", { type: "button", class: "btn btn-secondaire", text: "Annuler", onclick: fermer })));
-  peindre();
+  refleter();
   zone().append(boite);
   couche(fermer, () => boite.isConnected);
   addEventListener("hashchange", fermer);
@@ -317,10 +354,10 @@ function editer(image, apres, fiche) {
   const curseur = el("input", { type: "range", min: "0", max: "100", value: String(Math.round(noir * 100)), "aria-label": "Assombrir le fond",
     oninput: () => { noir = curseur.value / 100; dessiner(); } });
   // « Pivoter » et « Valider » en haut à droite ; en bas, seulement le curseur posé sur la photo.
-  const pivoter = el("button", { type: "button", class: "btn btn-secondaire", text: "⟳", "aria-label": "Pivoter", onclick: () => { quarts = (quarts + 1) % 4; x = y = 0; dessiner(); } });
+  const pivoter = el("button", { type: "button", class: "btn btn-secondaire", text: "⟳ Pivoter", onclick: () => { quarts = (quarts + 1) % 4; x = y = 0; dessiner(); } });
   const ecran = el("div", { class: "fond-editeur", role: "dialog", "aria-modal": "true", "aria-label": "Fond de discussion" },
     el("header", { class: "fond-tete" }, boutonRetour("Quitter sans enregistrer", () => fermer()), el("div", { class: "fond-boutons" }, pivoter, valider)),
-    el("div", { class: "fond-scene" }, toile, el("ul", { class: "msgs", "aria-hidden": "true" }, ...exemples), el("div", { class: "fond-noir" }, curseur)));
+    el("div", { class: "fond-scene" }, toile, el("ul", { class: "msgs", "aria-hidden": "true" }, ...exemples), el("div", { class: "fond-noir" }, el("span", { text: "Assombrir" }), curseur)));
   zone().append(ecran);
   couche(fermer, () => ecran.isConnected);
   addEventListener("resize", dessiner);

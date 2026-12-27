@@ -91,6 +91,7 @@ body[data-vue="profil"]:has(#vue-profil .page.pr) .topbar { background: var(--c-
 .page.pr .entree strong { color: var(--c-052a7a); }
 .pr-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; background: linear-gradient(160deg, #3fb0ff, #0866ee); }
 .pr-ico svg { width: 22px; height: 22px; fill: none; stroke: var(--c-fff); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.entree-appareils .pr-ico { background: linear-gradient(160deg, #3fd9a4, #0a9e6e); }
 .entree-confidentialite .pr-ico, .entree-maj .pr-ico { background: linear-gradient(160deg, #a66bff, #6a22e8); }
 .entree-notifications .pr-ico { background: linear-gradient(160deg, #ff6f86, #ee1f55); }
 .entree-theme .pr-ico { background: linear-gradient(160deg, #ff6cc0, #e4128c); }
@@ -130,7 +131,6 @@ body[data-ecran="app"][data-vue="profil"]:has(#vue-profil .page.pr),
 body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { background: var(--c-dcecff); }
 
 /* invitation */
-.invitation-creer { display: block; margin: 16px auto; }
 .invitation-carte { position: fixed; left: 16px; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 140; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: var(--c-fff); color: #10212b; text-align: center; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
 .invitation-carte strong { font-size: 1.6rem; letter-spacing: 2px; user-select: all; }
 

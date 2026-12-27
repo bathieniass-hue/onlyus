@@ -56,7 +56,7 @@ body.sans-nav #vue-profil .page { padding-bottom: calc(28px + env(safe-area-inse
 .entree span { display: flex; flex-direction: column; }
 .entree small { color: var(--gris); }
 .entree i { font-style: normal; font-size: 1.5rem; color: var(--gris); }
-body:has(#pastille-profil:not([hidden])) .entree-securite strong::after { content: " •"; color: #dc2626; }
+body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { content: " •"; color: #dc2626; }
 .version { text-align: center; margin-top: 16px; }
 /* discussion compacte / développée */
 #vue-discussion:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }

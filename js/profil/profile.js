@@ -5,9 +5,10 @@ import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
 import { chargerProfils } from "./profiles.js";
 import { listerAppareils, repondreAcces, revoquer, estCetAppareil } from "./devices.js";
-import { el, toast, bloquer, traduireErreur, dateCourte, VERSION, boutonRetour } from "../outils/ui.js";
+import { el, toast, traduireErreur, dateCourte, VERSION, boutonRetour } from "../outils/ui.js";
 import { creerAvatar, appliquerAvatar } from "./avatar.js";
 import { preparerPhoto } from "./avatar-image.js";
+import { icone, voirPhoto, editerTexte, recadrer } from "./editeurs.js";
 import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
 import { lireReglage } from "../discussion/receipts.js";
 import * as reglages from "./reglages.js";
@@ -24,7 +25,6 @@ let zoneAppareils;
 let champReglage, texteReglage;
 let avatarMoi = null;     // pastille ronde en haut de la carte
 let zonePhoto = null;     // boutons / aperçu de la photo de profil
-let apercu = null;        // photo préparée (réduite, carrée) en attente de validation : { blob, url, taille }
 let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Modifier le profil", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
@@ -48,8 +48,15 @@ function iconeEntree(id) {
   return b;
 }
 
+// Barre du crayon : elle reste en haut et devient un bloc quand les réglages l'atteignent.
+function majBarre() {
+  const barre = racine?.querySelector(".pr-barre"), bloc = racine?.querySelector(".pr-bloc");
+  if (barre && bloc) barre.classList.toggle("colle", bloc.getBoundingClientRect().top <= barre.getBoundingClientRect().bottom);
+}
+
 export function init(r) {
   racine = r;
+  document.addEventListener("scroll", majBarre, { capture: true, passive: true });
   rendre();
   majChange(() => { if (!sous && racine.isConnected && !racine.hidden) rendre(); });   // « Nouvelle version disponible » dans la liste
   // l'état d'envoi des réglages (« en attente » / « enregistré ») suit en direct, sans redessiner la page.
@@ -79,13 +86,6 @@ function rendre() {
   if (!racine || !state.me) return;
   const me = state.me;
 
-  const form = el("form", { class: "formulaire", onsubmit: (e) => { e.preventDefault(); attendre("profil", () => enregistrer(e)); } },
-    el("label", {}, "Prénom ou pseudo",
-      el("input", { name: "display_name", type: "text", required: true, maxlength: "40", value: me.display_name })),
-    el("label", {}, "Statut (visible par votre moitié)",
-      el("input", { name: "status_text", type: "text", maxlength: "80", value: me.status_text || "", placeholder: "Ex. : en route pour le travail" })),
-    el("button", { class: "btn btn-principal", type: "submit", text: "Enregistrer" }));
-
   avatarMoi = creerAvatar(me, "pr-photo");
   zonePhoto = el("div", { class: "photo-bloc" });
   majPhoto();
@@ -96,11 +96,13 @@ function rendre() {
 
   const contenus = {
     infos: () => [
+      el("div", { class: "pr-modif-photo" },
+        el("button", { type: "button", class: "pr-grand", "aria-label": "Photo de profil", onclick: toucherPhoto },
+          avatarMoi, el("span", { class: "pr-dans" }, icone(ICONE_PHOTO)))),
       zonePhoto,
-      el("div", { class: "pr-modif-photo" }, avatarMoi,
-        boutonIcone("pr-voir", "Voir la photo en plein écran", ICONE_PHOTO, voirPhoto)),
-      el("article", { class: "carte" }, form,
-        el("p", { class: "discret", text: state.user.email + (me.role === "owner" ? " · propriétaire" : "") }))],
+      el("div", { class: "carte pr-champs" },
+        ligneChamp(ICONE_NOM, "Nom", me.display_name, () => modifierChamp("display_name", "Nom", 40, true)),
+        ligneChamp(ICONE_STATUT, "Statut", me.status_text || "Ajouter un statut", () => modifierChamp("status_text", "Statut", 80, false)))],
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
@@ -139,8 +141,9 @@ function rendre() {
   const modifier = () => { location.hash = "#/profil/infos"; };
   racine.replaceChildren(
     el("div", { class: "page pr" },
+      el("div", { class: "pr-barre" },
+        el("button", { type: "button", class: "pr-crayon", "aria-label": "Modifier le profil", onclick: modifier }, icone(ICONE_CRAYON))),
       el("header", { class: "pr-tete" },
-        boutonIcone("pr-crayon", "Modifier le profil", ICONE_CRAYON, modifier),
         el("button", { type: "button", class: "pr-identite", "aria-label": "Modifier le profil", onclick: modifier },
           creerAvatar(me, "pr-photo"), el("strong", { text: me.display_name }))),
       el("div", { class: "pr-bloc" },
@@ -152,96 +155,57 @@ function rendre() {
         await attendre("sortie", async () => { await retirerAvantDeconnexion(); await sb.auth.signOut({ scope: "local" }); });
       } }),
       el("p", { class: "discret version", text: `OnlyUs v${VERSION}` }))));
+  majBarre();
 }
 
 const ICONE_CRAYON = '<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>';
-const ICONE_PHOTO = '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.500" cy="10" r="1.500"/><path d="m21 16-5-5-8 8"/>';
-function boutonIcone(classe, libelle, trace, surClic) {
-  const b = el("button", { type: "button", class: `pr-bouton ${classe}`, "aria-label": libelle, onclick: surClic });
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
-  return b;
+const ICONE_PHOTO = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>';
+const ICONE_NOM = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
+const ICONE_STATUT = '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.1"/>';
+const champPhoto = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", onchange: choisirFichier });
+
+const ligneChamp = (trace, nom, valeur, faire) => el("button", { type: "button", class: "pr-champ", onclick: faire },
+  icone(trace), el("span", {}, el("small", { text: nom }), el("strong", { text: valeur })));
+
+function modifierChamp(colonne, titre, max, obligatoire) {
+  editerTexte({ titre, valeur: state.me[colonne] || "", max, obligatoire, enregistrer: (v) => attendre("profil", () => enregistrer(colonne, v)) });
 }
 
-// Photo de profil en plein écran ; toucher ou revenir en arrière la ferme.
-function voirPhoto() {
+function toucherPhoto() {
+  if (envoi) return;
   const source = avatarMoi?.querySelector("img")?.src;
-  if (!source) return toast("Aucune photo de profil.", "info");
-  const fermer = () => { window.removeEventListener("hashchange", fermer); vue.remove(); };
-  const vue = el("div", { class: "pr-plein", role: "dialog", "aria-modal": "true", "aria-label": "Photo de profil", onclick: fermer },
-    el("img", { src: source, alt: "Votre photo de profil" }),
-    el("button", { type: "button", class: "pr-fermer", text: "✕", "aria-label": "Fermer" }));
-  window.addEventListener("hashchange", fermer);
-  couche(fermer, () => vue.isConnected);
-  document.body.append(vue);
+  if (!source) return champPhoto.click();
+  voirPhoto(source, { changer: () => champPhoto.click(), supprimer: () => attendre("photo", retirerPhoto) });
 }
 
 // ---------- Photo de profil ----------
-function libererApercu() {
-  if (apercu) URL.revokeObjectURL(apercu.url);
-  apercu = null;
-}
-
-// Redessine la zone photo selon l'état : aperçu en attente, envoi en cours, ou simples boutons.
+// Indique l'envoi ou la suppression en cours sous la photo.
 function majPhoto() {
   if (!zonePhoto || !state.me) return;
   appliquerAvatar(avatarMoi, state.me);
-  if (avatarMoi.parentElement) avatarMoi.parentElement.hidden = Boolean(apercu);
-  const aPhoto = Boolean(state.me.avatar_path);
-  const champ = el("input", { type: "file", id: "champ-photo", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: choisirFichier });
-
-  if (apercu) {
-    zonePhoto.replaceChildren(...[
-      el("div", { class: "photo-apercu" },
-        el("img", { src: apercu.url, alt: "Aperçu de votre nouvelle photo de profil", class: "photo-ronde" }),
-        el("p", { class: "discret", text: envoi ? "Envoi en cours…" : "Aperçu : voici votre nouvelle photo. Elle sera visible par votre moitié." })),
-      envoi ? el("div", { class: "photo-attente", role: "status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("span", { class: "discret", text: "Envoi en cours…" })) : null,
-      el("div", { class: "actions" },
-        el("button", { class: "btn btn-principal btn-petit", type: "button", id: "btn-photo-valider", text: "Enregistrer la photo", disabled: envoi, onclick: () => attendre("photo", validerApercu) }),
-        el("button", { class: "btn btn-secondaire btn-petit", type: "button", id: "btn-photo-annuler", text: "Annuler", disabled: envoi, onclick: annulerApercu })),
-      champ].filter(Boolean));
-    return;
-  }
-  zonePhoto.replaceChildren(...[
-    envoi ? el("div", { class: "photo-attente", role: "status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("span", { class: "discret", text: "Suppression en cours…" })) : null,
-    el("div", { class: "actions" },
-      el("button", { class: "btn btn-secondaire btn-petit", type: "button", id: "btn-photo-choisir", disabled: envoi,
-        text: aPhoto ? "Changer de photo" : "Ajouter une photo", onclick: () => champ.click() }),
-      aPhoto ? el("button", { class: "btn btn-danger btn-petit", type: "button", id: "btn-photo-supprimer", disabled: envoi, text: "Supprimer la photo", onclick: () => attendre("photo", retirerPhoto) }) : null),
-    champ].filter(Boolean));
+  zonePhoto.replaceChildren(...(envoi ? [el("p", { class: "discret pr-etat", role: "status", text: "Mise à jour de la photo…" })] : []));
 }
 
 async function choisirFichier(e) {
   const fichier = e.target.files && e.target.files[0];
   e.target.value = "";                         // permet de rechoisir le même fichier
   if (!fichier || envoi) return;
+  recadrer(fichier, (blob) => attendre("photo", () => envoyerCadrage(blob)));
+}
+
+async function envoyerCadrage(blob) {
+  if (envoi) return;
+  envoi = true; majPhoto();
+  let ok = false, prete = null;
   try {
-    const prete = await preparerPhoto(fichier);   // vérifications + recadrage + compression, sur le téléphone
-    libererApercu();
-    apercu = prete;
+    prete = await preparerPhoto(blob);         // vérifications + compression, sur le téléphone
+    await envoyerPhoto(prete.blob);
+    await chargerProfils();                    // la base fait foi : on relit avatar_path
+    ok = true;
   } catch (err) {
     toast(traduireErreur(err), "erreur");
   }
-  majPhoto();
-}
-
-function annulerApercu() {
-  if (envoi) return;
-  libererApercu();
-  majPhoto();
-}
-
-async function validerApercu() {
-  if (!apercu || envoi) return;
-  envoi = true; majPhoto();
-  let ok = false;
-  try {
-    await envoyerPhoto(apercu.blob);
-    await chargerProfils();                    // la base fait foi : on relit avatar_path
-    libererApercu();
-    ok = true;
-  } catch (err) {
-    toast(traduireErreur(err), "erreur");      // l'aperçu est conservé pour réessayer
-  }
+  if (prete) URL.revokeObjectURL(prete.url);
   envoi = false; majPhoto();
   if (ok) toast("Photo de profil mise à jour.", "succes");
 }
@@ -304,23 +268,16 @@ function basculerReglage(e) {
   majReglage();
 }
 
-async function enregistrer(e) {
-  e.preventDefault();
-  const f = e.target;
-  const nom = f.display_name.value.trim();
-  if (!nom) return toast("Le nom ne peut pas être vide.", "erreur");
-  bloquer(f, true);
-  const { error } = await sb.from("profiles")
-    .update({ display_name: nom, status_text: f.status_text.value.trim() || null })
-    .eq("id", state.user.id);
-  bloquer(f, false);
-  if (error) return toast(traduireErreur(error), "erreur");
+async function enregistrer(colonne, valeur) {
+  const { error } = await sb.from("profiles").update({ [colonne]: valeur || null }).eq("id", state.user.id);
+  if (error) { toast(traduireErreur(error), "erreur"); return false; }
   try { await chargerProfils(); } catch { /* ignore */ }
   rendre();
   chargerAppareils();
   chargerReglage();
   if (carteNotif) carteNotif.actualiser();
   toast("Profil mis à jour.", "succes");
+  return true;
 }
 
 async function chargerAppareils() {

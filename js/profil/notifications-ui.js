@@ -23,7 +23,7 @@ export function creerCarteNotifications() {
 
   // ----- Notifications du téléphone -----
   const tel = ligne("Notifications du téléphone", "");
-  const btnTel = el("button", { type: "button", class: "pr-bascule", onclick: basculerTel });
+  const btnTel = el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Notifications du téléphone", onchange: basculerTel });
   tel.noeud.append(btnTel);
 
   const menu = el("div", { class: "pr-menu", role: "menu", hidden: true });
@@ -44,7 +44,7 @@ export function creerCarteNotifications() {
 
   // ----- Notifications dans l'application -----
   const app = ligne("Notifications dans l'application", "");
-  const btnApp = el("button", { type: "button", class: "pr-bascule", onclick: () => { notif.ecrireAlertesApp(!notif.alertesApp()); dessiner(); } });
+  const btnApp = el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Notifications dans l'application", onchange: () => { notif.ecrireAlertesApp(btnApp.checked); dessiner(); } });
   app.noeud.append(btnApp);
   const son = ligne("Son", nomSon(), () => ouvrirSons(() => { son.sous.textContent = nomSon(); }));
   const valeur = el("output", { class: "volume-valeur", for: "notif-volume" });
@@ -69,7 +69,7 @@ export function creerCarteNotifications() {
 
   function dessiner() {
     const actif = etat === "actif" && notif.modeCourant() !== "off";
-    btnTel.textContent = actif ? "Désactiver" : "Activer";
+    btnTel.checked = actif;
     btnTel.disabled = occupe || etat === "chargement" || Boolean(BLOQUE[etat]);
     tel.sous.textContent = BLOQUE[etat] || (etat === "chargement" ? "Vérification…" : actif ? "Vous êtes prévenu·e." : "Aucune alerte hors de l'application.");
     corpsTel.hidden = !actif;
@@ -77,7 +77,7 @@ export function creerCarteNotifications() {
     contenu.sous.textContent = MODES.find(([id]) => id === notif.modeCourant())?.[1] || "";
     btnTest.disabled = occupe;
     const dedans = notif.alertesApp();
-    btnApp.textContent = dedans ? "Désactiver" : "Activer";
+    btnApp.checked = dedans;
     app.sous.textContent = dedans ? "Alertes quand l'application est ouverte." : "Aucune alerte dans l'application.";
     corpsApp.hidden = !dedans;
     synchro.hidden = !notif.reglagesEnAttente();

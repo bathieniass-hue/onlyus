@@ -82,7 +82,7 @@ export function creerMenuTheme(options = {}) {
   const v = lire();
   const entree = (id, titre, detail) => el("a", { class: "entree", href: `#/profil/${id}` },
     el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), el("i", { text: "›" }));
-  const reinit = el("button", { type: "button", class: "btn btn-secondaire", text: "Rétablir le thème d'origine",
+  const reinit = el("button", { type: "button", class: "lien th-retablir", text: "Rétablir le thème d'origine",
     disabled: v.taille === TAILLE_DEFAUT && v.police === "defaut" && v.interligne === 100 && v.emoji === 100 && !aUnFond(),
     onclick: async () => {
       const oui = await confirmer({ titre: "Rétablir le thème d'origine ?", bouton: "Rétablir",

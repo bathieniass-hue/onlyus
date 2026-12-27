@@ -140,3 +140,5 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .installation h1 { margin: 0; }
 .installation p { margin: 0; max-width: 22rem; line-height: 1.5; }
 .installation .btn[hidden] { display: none; }
+.invitation-fenetre { position: fixed; inset: 0; z-index: 305; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, .6); }
+.invitation-fenetre > div { width: min(100%, 360px); display: flex; flex-direction: column; gap: 12px; padding: 22px; border-radius: 18px; background: var(--c-fff); color: #10212b; text-align: center; }

@@ -9,7 +9,7 @@ import * as photos from "./photos.js";
 import { images } from "./coupe.js";
 import { messageDePhoto, ouvrirPhoto, auteurDe, ligneApercu, apercuDe, miniature, messagesPhotos, cheminDe } from "./chat-bulles.js";
 import { envoyerPhotos } from "./chat-envoi.js";
-import { selectionner, supprimerSelection, quitterSelection, elementsEpingles, allerAuMessage } from "./chat-actions.js";
+import { selectionner, supprimerSelection, quitterSelection, elementsEpingles, allerAuMessage, basculerEpingle } from "./chat-actions.js";
 
 // photos déjà dans la discussion (les plus récentes d'abord), proposées dans l'écran de sélection.
 // ----- Volets des trois boutons -----
@@ -127,7 +127,13 @@ function grillePhotos(corps, fermer) {
     const chemins = photosDeLaDiscussion();
     for (const c of [...choisies]) if (!chemins.includes(c)) choisies.delete(c);   // photos supprimées entre-temps
     if (!chemins.length) return fermer();
-    grille.replaceChildren(...chemins.map(tuile));
+    let dernier = "";
+    grille.replaceChildren(...chemins.flatMap((c) => {
+      const periode = periodeDe(messageDePhoto(c)?.created_at);
+      const titre = periode !== dernier ? el("h3", { class: "vg-periode", text: periode }) : null;
+      dernier = periode;
+      return titre ? [titre, tuile(c)] : [tuile(c)];
+    }));
     maj();
   }
 
@@ -166,16 +172,34 @@ function grillePhotos(corps, fermer) {
   dessiner();
 }
 
+function periodeDe(quand) {
+  if (!quand) return "Plus anciennes";
+  const d = new Date(quand), ici = new Date();
+  if (d.toDateString() === ici.toDateString()) return "Aujourd'hui";
+  if (d.getMonth() === ici.getMonth() && d.getFullYear() === ici.getFullYear()) return "Ce mois-ci";
+  return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+}
+
 function voletEpingles() {
   const { corps } = ouvrirVolet("Épinglés");
   const liste = elementsEpingles();
   if (!liste.length) return corps.append(volet_vide("Aucun message épinglé. Appuyez longuement sur un message pour l'épingler."));
-  corps.append(...liste.map(({ id, m }) => el("button", { type: "button", class: "volet-ligne", onclick: () => ouvrirPuis(() => allerAuMessage(id)) },
+  corps.append(...liste.map(({ id, m }) => { const voir = el("button", { type: "button", class: "volet-ligne", onclick: () => ouvrirPuis(() => allerAuMessage(id)) },
     el("span", { class: "epingle-corps" },
       el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
       ligneApercu(m ? apercuDe(m) : { texte: "Chargement…" }, 140),
-      el("small", { text: m ? heure(m.created_at) : "" })),
-    m && m.media ? miniature(m, "miniature grande") : null)));
+      el("small", { text: m ? `${heure(m.created_at)} · Voir le message ›` : "" })),
+    m && m.media ? miniature(m, "miniature grande") : null);
+    const rang = el("div", { class: "vg-epingle" }, voir, el("button", { type: "button", class: "vg-retirer", text: "Désépingler", onclick: async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      await basculerEpingle(id);
+      if (elementsEpingles().some((x) => x.id === id)) { b.disabled = false; return toast("Impossible de désépingler pour le moment.", "info"); }
+      rang.remove();
+      if (!corps.querySelector(".vg-epingle")) corps.append(volet_vide("Aucun message épinglé."));
+    } }));
+    return rang;
+  }));
 }
 
 async function voletStickers() {

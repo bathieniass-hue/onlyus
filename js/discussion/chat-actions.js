@@ -418,4 +418,4 @@ function oublierPhotoDe(m) {
   if (chemin) photos.oublier(chemin);
 }
 
-export { fermerNotification, oublierPhotoDe, allerAuMessage, selectionner, supprimerSelection, quitterSelection, majSelection, majBandeauEpingles, majApercuReponse, resoudreInconnus, ouvrirListeEpingles, annulerReponse, copierSelection, epinglerSelection, repondreSelection, demarrerReponse, synchroEtats, appliquerSuppression, traiterActions, elementsEpingles };
+export { basculerEpingle, fermerNotification, oublierPhotoDe, allerAuMessage, selectionner, supprimerSelection, quitterSelection, majSelection, majBandeauEpingles, majApercuReponse, resoudreInconnus, ouvrirListeEpingles, annulerReponse, copierSelection, epinglerSelection, repondreSelection, demarrerReponse, synchroEtats, appliquerSuppression, traiterActions, elementsEpingles };

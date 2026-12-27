@@ -1,5 +1,6 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
+import { attendre } from "../outils/attente.js";
 import * as ecrit from "./ecrit.js";
 import { ouvrirFenetreTheme } from "./fenetre-theme.js";
 import { creerSelecteur } from "./emoji.js";
@@ -58,7 +59,7 @@ export function init(racine) {
     el("div", { class: "apercu-corps" }, ui.apercuTitre, ui.apercuTexte), ui.apercuMini,
     el("button", { type: "button", class: "apercu-annuler", "aria-label": "Annuler la réponse", text: "✕", onclick: () => annulerReponse() }));
   // V0.10.2 (style WhatsApp) : l'aperçu de la réponse est DANS le bloc de saisie, au-dessus du texte.
-  ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: envoyerSticker }) });
+  ui.emojis = creerSelecteur(ui.saisie, { autocollants: stickers.creerPanneau({ envoyer: (s) => attendre("sticker", () => envoyerSticker(s), 700) }) });
   setTimeout(() => video.nettoyer(), 8000);   // vidéos de plus de 7 jours
   ui.pieces = creerPieces(ui.saisie, { surPhotos: envoyerPhotos, recentes: photosDeLaDiscussion, galerie: grillePhotos,
     ouvrirPhoto: (chemin, avant) => { const m = messageDePhoto(chemin); if (m && m.media) ouvrirPhoto(m, avant, true); else photos.ouvrirVisionneuse({ chemin }); } });   // photos dans la discussion

@@ -22,11 +22,14 @@ import * as chat from "./discussion/chat.js";
 import * as profil from "./profil/profile.js";
 import { initPWA } from "./outils/pwa.js";
 import { viderPhotos } from "./profil/avatar.js";
+import { demarrerVerrou } from "./profil/verrou.js";
 import * as notif from "./profil/notifications.js";
 import * as presence from "./discussion/presence.js";
 import { actualiserPhotoNotif, effacerPhotoNotif } from "./profil/notif-photo.js";
 import { initViewport } from "./outils/viewport.js";
 import { confirmer } from "./discussion/message-menu.js";
+
+demarrerVerrou();
 
 window.__onlyusPret = true;   // tous les fichiers sont chargés (sinon js/secours.js propose la réparation)
 initViewport();   // mise en page suivant la zone réellement visible (clavier iPhone)

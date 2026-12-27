@@ -207,8 +207,4 @@ h2.grand { font-size: 1.9rem; line-height: 1.15; color: var(--c700); margin: 0; 
 .envoyer { flex: none; width: 44px; height: 44px; box-shadow: 0 2px 8px rgba(2, 132, 199, .30); border-radius: 50%; border: 0; background: var(--c600); color: var(--c-fff); display: grid; place-items: center; cursor: pointer; }
 .envoyer:active { background: var(--c700); }
 .envoyer svg { width: 23px; height: 23px; fill: currentColor; }
-/* attente plein écran : au-dessus de tout, elle bloque les touchers ; le bandeau reste lisible */
-.attente { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: rgba(8, 47, 73, .35); touch-action: none; }
-.attente .spinner { width: 52px; height: 52px; border-width: 4px; }
-.toast { z-index: 10001; }
 .btn-invitation { background: #fff; color: var(--c700); border: 1.5px solid var(--c200); box-shadow: 0 2px 10px rgba(12, 74, 110, .12); }

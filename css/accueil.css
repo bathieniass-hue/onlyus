@@ -236,3 +236,13 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 .vr-points i.plein { background: var(--c600); }
 .vr-touches { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px; }
 .vr-touches button { height: 72px; border: 0; border-radius: 50%; background: var(--c50); color: var(--texte); font: inherit; font-size: 1.5rem; }
+
+/* --- Retouches après essais --- */
+#vue-profil .page:not(.pr) { min-height: 100%; background: var(--c-fff); }
+#vue-profil .page:not(.pr) .sous-entete { margin: 0; }
+#vue-profil .page:not(.pr) .pr-suite { background: var(--c-fff); }
+.pr-champ > span.pr-choisi { flex: none; margin-left: auto; color: var(--gris); }
+#vue-profil .maj > p { margin: 8px 0 0; }
+#vue-profil .maj > .btn-secondaire { margin-top: 28px; }
+#vue-profil .th-retablir { display: block; width: 100%; margin: 14px 0; background: none; border: 0; text-align: center; }
+#vue-profil .maj > p:empty { display: none; }

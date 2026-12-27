@@ -14,7 +14,7 @@ import { state, reinitialiser } from "./outils/state.js";
 import { chargerProfils, chargerProfilsLocaux } from "./profil/profiles.js";
 import * as local from "./outils/local-db.js";
 import * as reglages from "./profil/reglages.js";
-import { enregistrerSession, statutSession, signalerPresence, listerAppareils } from "./profil/devices.js";
+import { enregistrerSession, statutSession, signalerPresence, listerAppareils, estCetAppareil } from "./profil/devices.js";
 import * as auth from "./connexion/auth.js";
 import * as verification from "./connexion/verification.js";
 import * as home from "./outils/home.js";
@@ -224,16 +224,15 @@ async function entrer(user, forcer = false) {
     if (!reg.email_verified && reg.status === "pending" && await rattacher()) reg = await enregistrerSession();
     state.device = reg;
     if (reg.status === "revoked") { arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
-    // 2. Code e-mail (obligatoire à chaque nouvelle session)
-    if (!reg.email_verified) { arreterApp(); return verification.afficherCode(reg); }
-    // 3. Nouvel appareil : approbation depuis un appareil déjà autorisé
+    // 2. Code e-mail : appareil déjà connu, tout premier appareil, ou choisi depuis l'écran d'attente
+    if (!reg.email_verified && (reg.status !== "pending" || reg.first_device || verification.choisiParCode())) { arreterApp(); return verification.afficherCode(reg); }
+    // 3. Nouvel appareil : validation depuis un appareil déjà autorisé
     if (reg.status !== "approved") { arreterApp(); verification.afficherAttente(reg);
-      if (localStorage.getItem("onlyus-invitee")) { $("#appareil-titre").textContent = "En attente de validation"; $("#appareil-texte").textContent = "Votre demande est envoyée. Dès qu'elle sera validée, vous entrerez directement, même si vous fermez l'application.";
-        $("#appareil-code").hidden = true;
-        $("#appareil-expire").textContent = "Demande valable 24 heures."; }
+      if (localStorage.getItem("onlyus-invitee")) $("#appareil-texte").textContent = "Votre demande est envoyée. Dès qu'elle sera validée, vous entrerez directement, même si vous fermez l'application.";
       return; }
     // 4. Session autorisée : la base accepte enfin de lire les profils
     verification.arreter();
+    verification.oublierChoix();
     localStorage.removeItem("onlyus-invitee");   // validée : le texte d'attente redevient normal
     const moi = await chargerProfils();
     if (!moi) {
@@ -395,7 +394,8 @@ async function verifierAppareil() {
 async function verifierDemandes(force = false) {
   if (entre === null || (!force && document.visibilityState !== "visible")) return;
   try {
+    if ((await statutSession()).status === "revoked") return entrer(state.user, true);   // refusé ou retiré : on sort
     const liste = await listerAppareils();
-    $("#pastille-profil").hidden = !liste.some((a) => a.status === "pending");
+    $("#pastille-profil").hidden = !liste.some((a) => !estCetAppareil(a.id) && (a.status === "pending" || a.a_revoir));
   } catch { /* ignore */ }
 }

@@ -42,6 +42,9 @@ const TRACES = {
   securite: '<path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6z"/>',
   maj: '<path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/>',
 };
+function pointSecurite(trace, titre, texte) {
+  return el("li", {}, iconeEntree(trace), el("span", {}, el("strong", { text: titre }), el("small", { text: texte })));
+}
 function iconeEntree(id) {
   const b = el("b", { class: "pr-ico", "aria-hidden": "true" });
   b.innerHTML = `<svg viewBox="0 0 24 24">${TRACES[id]}</svg>`;
@@ -117,15 +120,14 @@ function rendre() {
       el("div", { id: "place-invitation", class: "formulaire" })],
     securite: () => [
       el("article", { class: "carte" },
-        el("h2", { text: "Sécurité" }),
         el("ul", { class: "liste-securite" },
-          el("li", { text: "Connexion : mot de passe, puis code à 6 chiffres reçu par e-mail pour un appareil déjà connu." }),
-          el("li", { text: "Invitation : code à 4 chiffres, à usage unique et valable 24 h, puis Valider par le propriétaire. Ni mot de passe ni code e-mail." }),
-          el("li", { text: "Nouvel appareil : mot de passe, puis validation depuis un appareil autorisé. Sinon code e-mail, à confirmer ensuite par cet appareil." }),
-          el("li", { text: "Les accès sont contrôlés par la base de données : une session non autorisée ne reçoit aucune donnée." })),
+          pointSecurite("appareils", "Connexion", "Mot de passe, puis code par e-mail sur un appareil connu."),
+          pointSecurite("notifications", "Invitation", "Code à 4 chiffres, unique, valable 24 h, validé par le propriétaire."),
+          pointSecurite("appareils", "Nouvel appareil", "Mot de passe, puis validation d'un appareil autorisé, ou code e-mail."),
+          pointSecurite("securite", "Accès", "La base de données refuse toute session non autorisée.")),
         el("div", { class: "note-securite", text:
-          "Chiffrement de bout en bout : NON activé. Les messages sont protégés pendant le transport (HTTPS) et réservés aux deux comptes, " +
-          "mais le service d'hébergement technique peut techniquement les lire." }))],
+          "Chiffrement de bout en bout : NON activé. Les messages sont protégés pendant le transport (HTTPS), " +
+          "mais le service d'hébergement peut techniquement les lire." }))],
   };
 
   if (sous) {
@@ -233,7 +235,6 @@ function construireConfidentialite() {
   texteReglage = el("small", { class: "discret" });
   majReglage();
   return el("article", { class: "carte" },
-    el("h2", { text: "Confidentialité" }),
     el("label", { class: "reglage", for: "reglage-lu" },
       el("span", { class: "reglage-texte" }, el("strong", { text: "Confirmations de lecture" }), texteReglage),
       champReglage));
@@ -246,8 +247,8 @@ function majReglage() {
   champReglage.disabled = false;
   texteReglage.textContent =
     (actif
-      ? "Activées : votre moitié voit quand vous avez lu ses messages, et vous voyez quand elle a lu les vôtres."
-      : "Désactivées : vos nouvelles confirmations ne sont plus transmises, et vous ne voyez plus celles de votre moitié. Aucun message n'est supprimé.")
+      ? "Chacun voit quand l'autre a lu ses messages."
+      : "Personne ne voit plus quand l'autre a lu.")
     + (reglages.enAttente() ? " (Enregistré sur cet appareil, envoi à votre compte en attente.)" : "");
 }
 
@@ -287,7 +288,11 @@ async function chargerAppareils() {
   try {
     const liste = await listerAppareils();
     const autres = liste.filter((a) => !estCetAppareil(a.id));
-    zoneAppareils.replaceChildren(...(autres.length ? autres.map(ligneAppareil) : [el("li", { class: "discret", text: "Aucun autre appareil connecté." })]));
+    const ici = liste.find((a) => estCetAppareil(a.id));
+    zoneAppareils.replaceChildren(
+      el("li", { class: "appareil" }, el("div", { class: "haut" }, el("strong", { text: ici?.label || "Cet appareil" }), el("span", { class: "badge ok", text: "Cet appareil" })),
+        el("span", { class: "discret", text: "Actif maintenant" })),
+      ...(autres.length ? autres.map(ligneAppareil) : [el("li", { class: "appareil discret", text: "Aucun autre appareil connecté." })]));
   } catch (e) {
     zoneAppareils.replaceChildren(el("li", { class: "discret", text: traduireErreur(e) }));
   }

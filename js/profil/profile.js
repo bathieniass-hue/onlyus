@@ -12,7 +12,7 @@ import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
 import { lireReglage } from "../discussion/receipts.js";
 import * as reglages from "./reglages.js";
 import * as chat from "../discussion/chat.js";
-import { retour } from "../outils/navigation.js";
+import { retour, couche } from "../outils/navigation.js";
 import { confirmer } from "../discussion/message-menu.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
 import { creerEcranMaj, disponible as majDispo, onChange as majChange } from "./maj.js";
@@ -27,7 +27,7 @@ let zonePhoto = null;     // boutons / aperçu de la photo de profil
 let apercu = null;        // photo préparée (réduite, carrée) en attente de validation : { blob, url, taille }
 let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // sous-écran affiché ("" = Profil principal)
-const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
+const ENTREES = [["infos", "Modifier le profil", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
   ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
@@ -86,7 +86,7 @@ function rendre() {
       el("input", { name: "status_text", type: "text", maxlength: "80", value: me.status_text || "", placeholder: "Ex. : en route pour le travail" })),
     el("button", { class: "btn btn-principal", type: "submit", text: "Enregistrer" }));
 
-  avatarMoi = creerAvatar(me, "moyen");
+  avatarMoi = creerAvatar(me, "pr-photo");
   zonePhoto = el("div", { class: "photo-bloc" });
   majPhoto();
 
@@ -95,13 +95,12 @@ function rendre() {
   carteNotif = creerCarteNotifications();
 
   const contenus = {
-    infos: () => [el("article", { class: "carte" },
-      el("div", { class: "ligne" },
-        avatarMoi,
-        el("div", {}, el("strong", { text: me.display_name }),
-          el("span", { class: "discret", text: state.user.email + (me.role === "owner" ? " · propriétaire" : "") }))),
+    infos: () => [
       zonePhoto,
-      form)],
+      el("div", { class: "pr-modif-photo" }, avatarMoi,
+        boutonIcone("pr-voir", "Voir la photo en plein écran", ICONE_PHOTO, voirPhoto)),
+      el("article", { class: "carte" }, form,
+        el("p", { class: "discret", text: state.user.email + (me.role === "owner" ? " · propriétaire" : "") }))],
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
@@ -137,20 +136,43 @@ function rendre() {
       el("div", { class: "page" }, ...contenus[sous]()));
     return;
   }
-  const pastille = creerAvatar(me, "moyen");
-  appliquerAvatar(pastille, me);
+  const modifier = () => { location.hash = "#/profil/infos"; };
   racine.replaceChildren(
     el("div", { class: "page pr" },
-      el("article", { class: "carte ligne" }, pastille,
-        el("div", {}, el("strong", { text: me.display_name }), el("span", { class: "discret", text: state.user.email }))),
-      el("nav", { class: "carte entrees", "aria-label": "Réglages du profil" }, ...ENTREES.map(([id, titre, detail]) =>
+      el("header", { class: "pr-tete" },
+        boutonIcone("pr-crayon", "Modifier le profil", ICONE_CRAYON, modifier),
+        el("button", { type: "button", class: "pr-identite", "aria-label": "Modifier le profil", onclick: modifier },
+          creerAvatar(me, "pr-photo"), el("strong", { text: me.display_name }))),
+      el("div", { class: "pr-bloc" },
+      el("nav", { class: "entrees", "aria-label": "Réglages du profil" }, ...ENTREES.filter(([id]) => id !== "infos").map(([id, titre, detail]) =>
         el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, iconeEntree(id), el("span", {}, el("strong", { text: titre }), el("small", { text: id === "maj" && majDispo() ? "Nouvelle version disponible" : detail })), el("i", { text: "›" })))),
       el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => {
         const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour retrouver la discussion sur cet appareil.", bouton: "Déconnecter" });
         if (!oui) return;
         await attendre("sortie", async () => { await retirerAvantDeconnexion(); await sb.auth.signOut({ scope: "local" }); });
       } }),
-      el("p", { class: "discret version", text: `OnlyUs v${VERSION}` })));
+      el("p", { class: "discret version", text: `OnlyUs v${VERSION}` }))));
+}
+
+const ICONE_CRAYON = '<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>';
+const ICONE_PHOTO = '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="8.500" cy="10" r="1.500"/><path d="m21 16-5-5-8 8"/>';
+function boutonIcone(classe, libelle, trace, surClic) {
+  const b = el("button", { type: "button", class: `pr-bouton ${classe}`, "aria-label": libelle, onclick: surClic });
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
+  return b;
+}
+
+// Photo de profil en plein écran ; toucher ou revenir en arrière la ferme.
+function voirPhoto() {
+  const source = avatarMoi?.querySelector("img")?.src;
+  if (!source) return toast("Aucune photo de profil.", "info");
+  const fermer = () => { window.removeEventListener("hashchange", fermer); vue.remove(); };
+  const vue = el("div", { class: "pr-plein", role: "dialog", "aria-modal": "true", "aria-label": "Photo de profil", onclick: fermer },
+    el("img", { src: source, alt: "Votre photo de profil" }),
+    el("button", { type: "button", class: "pr-fermer", text: "✕", "aria-label": "Fermer" }));
+  window.addEventListener("hashchange", fermer);
+  couche(fermer, () => vue.isConnected);
+  document.body.append(vue);
 }
 
 // ---------- Photo de profil ----------
@@ -163,6 +185,7 @@ function libererApercu() {
 function majPhoto() {
   if (!zonePhoto || !state.me) return;
   appliquerAvatar(avatarMoi, state.me);
+  if (avatarMoi.parentElement) avatarMoi.parentElement.hidden = Boolean(apercu);
   const aPhoto = Boolean(state.me.avatar_path);
   const champ = el("input", { type: "file", id: "champ-photo", accept: "image/jpeg,image/png,image/webp", hidden: true, onchange: choisirFichier });
 
@@ -182,7 +205,7 @@ function majPhoto() {
     envoi ? el("div", { class: "photo-attente", role: "status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("span", { class: "discret", text: "Suppression en cours…" })) : null,
     el("div", { class: "actions" },
       el("button", { class: "btn btn-secondaire btn-petit", type: "button", id: "btn-photo-choisir", disabled: envoi,
-        text: aPhoto ? "Changer la photo" : "Ajouter une photo", onclick: () => champ.click() }),
+        text: aPhoto ? "Changer de photo" : "Ajouter une photo", onclick: () => champ.click() }),
       aPhoto ? el("button", { class: "btn btn-danger btn-petit", type: "button", id: "btn-photo-supprimer", disabled: envoi, text: "Supprimer la photo", onclick: () => attendre("photo", retirerPhoto) }) : null),
     champ].filter(Boolean));
 }

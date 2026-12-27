@@ -1,3 +1,6 @@
-# OnlyUs V0.19.82 (différentiel, à installer par-dessus la 0.19.77 à 0.19.81)
-Envoyer les fichiers en gardant les mêmes dossiers. SQL supabase/ecran_maj.sql : déjà appliqué, ne pas relancer.
-Profil > Mise à jour après la mise en ligne.
+# OnlyUs v0.19.83
+1. Remplacez sur GitHub les fichiers de ce ZIP (mêmes dossiers). `js/outils/attente.js` est nouveau.
+2. Aucun changement Supabase.
+3. Ouvrez l'app et mettez-la à jour.
+
+À vérifier sur téléphone : bouton « Créer une invitation » blanc, roue plein écran, double appui sur un sticker, mode avion.

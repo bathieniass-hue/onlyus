@@ -53,16 +53,16 @@ export async function signalerPresence() {
 // Mes appareils actifs (lecture soumise à la RLS : session autorisée uniquement)
 export async function listerAppareils() {
   const { data, error } = await sb.from("devices")
-    .select("id, label, status, created_at, last_seen_at")
+    .select("id, label, status, a_revoir, created_at, last_seen_at")
     .neq("status", "revoked")
     .order("created_at", { ascending: true });
   if (error) throw error;
   return data;
 }
 
-// Retourne : approved | wrong_code | locked | not_found | not_pending | email_not_verified
-export async function approuver(idAppareil, code) {
-  const { data, error } = await sb.rpc("approve_device", { p_device_id: idAppareil, p_confirm_code: code });
+// Valider ou refuser un appareil (en attente, ou déjà entré par code e-mail). false : demande plus valable.
+export async function repondreAcces(idAppareil, accepter) {
+  const { data, error } = await sb.rpc("repondre_acces", { p_device_id: idAppareil, p_accepter: accepter });
   if (error) throw error;
   return data;
 }

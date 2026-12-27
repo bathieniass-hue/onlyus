@@ -3,7 +3,7 @@ import { effacerCompte } from "../outils/local-db.js";
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
 import { chargerProfils } from "./profiles.js";
-import { listerAppareils, approuver, revoquer, estCetAppareil } from "./devices.js";
+import { listerAppareils, repondreAcces, revoquer, estCetAppareil } from "./devices.js";
 import { el, toast, bloquer, traduireErreur, dateCourte, VERSION, boutonRetour } from "../outils/ui.js";
 import { creerAvatar, appliquerAvatar } from "./avatar.js";
 import { preparerPhoto } from "./avatar-image.js";
@@ -28,11 +28,12 @@ let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Informations personnelles", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
-  ["securite", "Sécurité", "Appareils et protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
+  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
 // icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
 const TRACES = {
+  appareils: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
   infos: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   confidentialite: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   notifications: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
@@ -105,18 +106,19 @@ function rendre() {
     theme: () => [creerMenuTheme()],
     maj: () => [creerEcranMaj()],
     ...Object.fromEntries(Object.entries(ECRANS).map(([id, ecran]) => [id, () => [ecran()]])),
-    securite: () => [
+    appareils: () => [
       el("article", { class: "carte" },
-        el("h2", { text: "Appareils" }),
         el("p", { class: "discret", text:
-          "5 appareils maximum par compte (10 au total). Un nouvel appareil doit être confirmé depuis un appareil déjà autorisé de votre compte." }),
+          "5 appareils maximum par compte (10 au total). Pour quitter cet appareil-ci, utilisez « Se déconnecter » dans le Profil." }),
         zoneAppareils),
+      el("div", { id: "place-invitation", class: "formulaire" })],
+    securite: () => [
       el("article", { class: "carte" },
         el("h2", { text: "Sécurité" }),
         el("ul", { class: "liste-securite" },
-          el("li", { text: "Connexion : mot de passe, puis code à 6 chiffres reçu par e-mail." }),
-          el("li", { text: "Invitation : code à 4 chiffres, à usage unique et valable 24 h, puis validation par le propriétaire. Ni mot de passe ni code e-mail." }),
-          el("li", { text: "Nouvel appareil : confirmation depuis un appareil déjà autorisé." }),
+          el("li", { text: "Connexion : mot de passe, puis code à 6 chiffres reçu par e-mail pour un appareil déjà connu." }),
+          el("li", { text: "Invitation : code à 4 chiffres, à usage unique et valable 24 h, puis Valider par le propriétaire. Ni mot de passe ni code e-mail." }),
+          el("li", { text: "Nouvel appareil : mot de passe, puis validation depuis un appareil autorisé. Sinon code e-mail, à confirmer ensuite par cet appareil." }),
           el("li", { text: "Les accès sont contrôlés par la base de données : une session non autorisée ne reçoit aucune donnée." })),
         el("div", { class: "note-securite", text:
           "Chiffrement de bout en bout : NON activé. Les messages sont protégés pendant le transport (HTTPS) et réservés aux deux comptes, " +
@@ -301,27 +303,22 @@ async function chargerAppareils() {
   if (!zoneAppareils) return;
   try {
     const liste = await listerAppareils();
-    zoneAppareils.replaceChildren(...liste.map(ligneAppareil));
+    const autres = liste.filter((a) => !estCetAppareil(a.id));
+    zoneAppareils.replaceChildren(...(autres.length ? autres.map(ligneAppareil) : [el("li", { class: "discret", text: "Aucun autre appareil connecté." })]));
   } catch (e) {
     zoneAppareils.replaceChildren(el("li", { class: "discret", text: traduireErreur(e) }));
   }
 }
 
 function ligneAppareil(a) {
-  const moi = estCetAppareil(a.id);
-  const entete = el("div", { class: "haut" }, el("strong", { text: a.label + (moi ? " (cet appareil)" : "") }),
-    el("span", { class: `badge ${a.status}`, text: LIBELLES[a.status] || a.status }));
+  const attente = a.status === "pending" || a.a_revoir;
+  const entete = el("div", { class: "haut" }, el("strong", { text: a.label }),
+    el("span", { class: `badge ${attente ? "pending" : a.status}`, text: a.a_revoir ? "À confirmer" : LIBELLES[a.status] || a.status }));
 
-  if (a.status === "pending") {
-    const champ = el("input", { class: "champ-code", name: "code", type: "text", inputmode: "numeric", pattern: "[0-9]{4}",
-      maxlength: "4", required: true, autocomplete: "off", "aria-label": "Code à 4 chiffres affiché sur le nouvel appareil", placeholder: "0000" });
-    const form = el("form", { class: "demande", onsubmit: (e) => { e.preventDefault(); valider(a, champ.value, form); } },
-      el("span", { class: "discret", text: "Saisissez le code affiché sur le nouvel appareil pour l'autoriser." }),
-      champ,
-      el("div", { class: "actions" },
-        el("button", { class: "btn btn-principal btn-petit", type: "submit", text: "Autoriser" }),
-        el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Refuser", onclick: () => retirer(a, true) })));
-    return el("li", { class: "appareil" }, entete, form);
+  if (attente) {
+    return el("li", { class: "appareil" }, entete, el("div", { class: "actions" },
+      el("button", { class: "btn btn-principal btn-petit", type: "button", text: "Valider", onclick: () => repondre(a, true) }),
+      el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Refuser", onclick: () => repondre(a, false) })));
   }
   return el("li", { class: "appareil" }, entete,
     el("span", { class: "discret", text: `vu ${dateCourte(a.last_seen_at)}` }),
@@ -329,23 +326,11 @@ function ligneAppareil(a) {
       el("button", { class: "btn btn-danger btn-petit", type: "button", text: "Révoquer", onclick: () => retirer(a, false) })));
 }
 
-const MSG_APPROB = {
-  wrong_code: "Code incorrect.",
-  locked: "Trop d'essais : la demande est annulée.",
-  not_found: "Demande introuvable ou expirée.",
-  not_pending: "Cette demande n'est plus en attente.",
-  email_not_verified: "Le code e-mail du nouvel appareil n'est pas encore validé.",
-};
-
-async function valider(a, code, form) {
-  bloquer(form, true);
+async function repondre(a, accepter) {
   try {
-    const r = await approuver(a.id, code.trim());
-    if (r === "approved") toast("Appareil autorisé.", "succes");
-    else toast(MSG_APPROB[r] || "Réponse inattendue.", "erreur");
-  } catch (e) {
-    toast(traduireErreur(e), "erreur");
-  }
+    const fait = await repondreAcces(a.id, accepter);
+    toast(!fait ? "Cette demande n'est plus valable." : accepter ? "Appareil validé." : "Appareil refusé.", fait ? "succes" : "erreur");
+  } catch (e) { toast(traduireErreur(e), "erreur"); }
   chargerAppareils();
 }
 

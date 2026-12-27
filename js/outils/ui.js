@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.19.82";
+export const VERSION = "0.19.83";
 export const $ = (sel) => document.querySelector(sel);
 export const couleurBarre = (c) => $('meta[name="theme-color"]')?.setAttribute("content", c);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
@@ -45,7 +45,7 @@ let minuteur;
 export function toast(texte, type = "info", duree = type === "erreur" ? 4000 : 2000) {   // une erreur reste plus longtemps, le temps de la lire
   const t = $("#toast");
   t.style.translate = "";
-  t.textContent = texte;
+  t.textContent = type === "erreur" && !navigator.onLine ? "Vérifiez votre connexion." : texte;
   t.className = `toast ${type}`;
   t.hidden = false;
   clearTimeout(minuteur);

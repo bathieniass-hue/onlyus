@@ -14,7 +14,7 @@
 // « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/discussion/chat.js, js/discussion/selection.js, js/outils/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.19.84";
+const VERSION = "onlyus-v0.19.85";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/profil/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
@@ -26,7 +26,7 @@ const COQUILLE = [
   "css/couleurs.css", "css/base.css", "css/profil.css", "css/messages.css", "css/photos.css", "css/stickers.css", "css/theme.css", "css/accueil.css", "css/finitions.css",
   "css/intro.css", "css/intro-lecteur.css",
   "js/intro/lecteur.js", "js/intro/lettre.js", "js/intro/ecran-1.js", "js/intro/ecran-2.js", "js/intro/ecran-3.js", "js/intro/ecran-4.js", "js/intro/ecran-5.js", "js/intro/ecran-6.js",
-  "js/main.js", "js/connexion/invitation.js", "js/outils/chargement.js", "js/outils/attente.js", "img/accueil-logo.webp", "img/accueil-couple.webp", "js/outils/installation.js",
+  "js/main.js", "js/connexion/invitation.js", "js/outils/chargement.js", "js/outils/attente.js", "js/profil/editeurs.js", "img/accueil-logo.webp", "img/accueil-couple.webp", "js/outils/installation.js",
   "js/outils/supabase.js",
   "js/outils/ui.js",
   "js/outils/state.js",

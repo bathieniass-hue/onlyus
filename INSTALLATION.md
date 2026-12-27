@@ -1,6 +1,6 @@
-# OnlyUs v0.19.84
-1. Remplacez sur GitHub les fichiers de ce ZIP (mêmes dossiers). `js/outils/attente.js` est nouveau.
+# OnlyUs v0.19.85
+1. Remplacez sur GitHub les fichiers de ce ZIP (mêmes dossiers). `js/outils/attente.js` et `js/profil/editeurs.js` sont nouveaux.
 2. Aucun changement Supabase.
 3. Ouvrez l'app et mettez-la à jour.
 
-Ce ZIP remplace celui de la v0.19.83. À vérifier sur téléphone : page Profil, crayon, photo en plein écran, double appui sur un sticker.
+Ce ZIP remplace celui de la v0.19.84. À vérifier sur téléphone : défilement du Profil, pincement et rotation de la photo, nom et statut.

@@ -228,7 +228,9 @@ async function entrer(user, forcer = false) {
     if (!reg.email_verified) { arreterApp(); return verification.afficherCode(reg); }
     // 3. Nouvel appareil : approbation depuis un appareil déjà autorisé
     if (reg.status !== "approved") { arreterApp(); verification.afficherAttente(reg);
-      if (localStorage.getItem("onlyus-invitee")) { $("#appareil-titre").textContent = "En attente de validation"; $("#appareil-texte").textContent = "Lisez ce code à la personne qui vous a invitée, puis patientez :"; }
+      if (localStorage.getItem("onlyus-invitee")) { $("#appareil-titre").textContent = "En attente de validation"; $("#appareil-texte").textContent = "Votre demande est envoyée. Dès qu'elle sera validée, vous entrerez directement, même si vous fermez l'application.";
+        $("#appareil-code").hidden = true;
+        $("#appareil-expire").textContent = "Demande valable 24 heures."; }
       return; }
     // 4. Session autorisée : la base accepte enfin de lire les profils
     verification.arreter();

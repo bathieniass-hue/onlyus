@@ -225,3 +225,14 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 #vue-profil .note-securite { background: #fff4d6; color: #6b4a00; border: 1px solid #f0c45a; border-radius: 12px; padding: 12px; }
 
 .pr-inter { flex: none; margin: 0 0 0 auto; }
+
+/* --- Verrouillage --- */
+.vr-ecran { position: fixed; inset: 0; z-index: 9000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 16px; overflow-y: auto; background: var(--c-fff); color: var(--texte); text-align: center; }
+.vr-ecran h1 { font-size: 1.25rem; }
+.vr-ecran p { min-height: 1.4em; margin: 0; color: #b42318; }
+.vr-haut { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 12px; }
+.vr-points { display: flex; gap: 16px; }
+.vr-points i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--c600); }
+.vr-points i.plein { background: var(--c600); }
+.vr-touches { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px; }
+.vr-touches button { height: 72px; border: 0; border-radius: 50%; background: var(--c50); color: var(--texte); font: inherit; font-size: 1.5rem; }

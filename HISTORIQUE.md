@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.19.82
+
+- Profil : écran « Appareils connectés » (autres appareils, invitation), séparé de « Sécurité ».
+- Nouvel appareil : mot de passe puis Valider/Refuser, sans code à 4 chiffres. Sinon code e-mail, confirmé ou refusé ensuite par le premier appareil.
+
 ## V0.19.81
 
 - Invitation simplifiée : un code, puis Valider ou Refuser dans une fenêtre visible partout, avec notification (fonction `push-invitation`). Demande valable 24 h.

@@ -100,9 +100,10 @@ function rendre() {
         el("button", { type: "button", class: "pr-grand", "aria-label": "Photo de profil", onclick: toucherPhoto },
           avatarMoi, el("span", { class: "pr-dans" }, icone(ICONE_PHOTO)))),
       zonePhoto,
-      el("div", { class: "carte pr-champs" },
+      el("div", { class: "pr-liste" },
         ligneChamp(ICONE_NOM, "Nom", me.display_name, () => modifierChamp("display_name", "Nom", 40, true)),
-        ligneChamp(ICONE_STATUT, "Statut", me.status_text || "Ajouter un statut", () => modifierChamp("status_text", "Statut", 80, false)))],
+        ligneChamp(ICONE_STATUT, "Statut", me.status_text || "Ajouter un statut", () => modifierChamp("status_text", "Statut", 80, false)),
+        el("div", { class: "pr-champ pr-fixe" }, icone(ICONE_EMAIL), el("span", {}, el("small", { text: "E-mail" }), el("strong", { text: state.user.email }))))],
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
@@ -135,7 +136,7 @@ function rendre() {
     // Écrans du thème : titre + aperçu dans un bloc fixe, le réglage défile dessous.
     racine.replaceChildren(
       leTheme ? el("div", { class: "theme-fixe" }, entete, creerApercu()) : entete,
-      el("div", { class: "page" }, ...contenus[sous]()));
+      el("div", { class: ["infos", "notifications"].includes(sous) ? "page pr-plat" : "page" }, ...contenus[sous]()));
     return;
   }
   const modifier = () => { location.hash = "#/profil/infos"; };
@@ -162,6 +163,7 @@ const ICONE_CRAYON = '<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>';
 const ICONE_PHOTO = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.500"/>';
 const ICONE_NOM = '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>';
 const ICONE_STATUT = '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.1"/>';
+const ICONE_EMAIL = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>';
 const champPhoto = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", onchange: choisirFichier });
 
 const ligneChamp = (trace, nom, valeur, faire) => el("button", { type: "button", class: "pr-champ", onclick: faire },

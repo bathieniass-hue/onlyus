@@ -31,6 +31,10 @@ const ecrire = (k, v) => { try { v == null ? localStorage.removeItem(k) : localS
 
 export const lireSon = () => { const s = lire(CLE_SON); return sons.SONS.some((x) => x.id === s) ? s : sons.SON_DEFAUT; };
 export const ecrireSon = (id) => { if (sons.SONS.some((x) => x.id === id)) ecrire(CLE_SON, id); };
+// Alertes dans l'application : réglage propre à cet appareil.
+const CLE_APP = "onlyus-alertes-app";
+export const alertesApp = () => { const v = lire(CLE_APP); return v ? v === "1" : modeCourant() !== "off"; };
+export const ecrireAlertesApp = (oui) => ecrire(CLE_APP, oui ? "1" : "0");
 export const modeCourant = () => reglages.lire("mode");
 export const volumeCourant = () => reglages.lire("volume");
 export const reglagesEnAttente = () => reglages.enAttente();
@@ -252,7 +256,7 @@ function masquerBandeau() { if (bandeau) bandeau.hidden = true; clearTimeout(min
 // - application masquée : le Push s'en charge (ici seulement un repère dans le titre de l'onglet).
 export function messageEntrant(msg, vueDiscussion) {
   const mode = modeCourant(), volume = volumeCourant();
-  if (mode === "off") return;
+  if (!alertesApp()) return;
   if (document.visibilityState !== "visible") { document.title = "● OnlyUs"; return; }
   if (vueDiscussion) return;
   if (Date.now() - new Date(msg.created_at).getTime() > FRAICHEUR_MS) return;

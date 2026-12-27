@@ -15,7 +15,7 @@ const VALIDER = '<path d="m5 12.500 5 5 9-10"/>';
 const bouton = (classe, nom, trace, faire, texte) =>
   el("button", { type: "button", class: classe, "aria-label": nom, onclick: faire }, icone(trace), texte ? el("span", { text: texte }) : null);
 
-function ecran(classe, nom, liberer = () => {}) {
+export function ecran(classe, nom, liberer = () => {}) {
   const fermer = () => { window.removeEventListener("hashchange", fermer); vue.remove(); liberer(); };
   const vue = el("div", { class: `pr-ecran ${classe}`, role: "dialog", "aria-modal": "true", "aria-label": nom },
     el("div", { class: "pr-haut" }, boutonRetour("Retour", () => fermer())));

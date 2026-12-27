@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.19.81
+
+- Invitation simplifiée : un code, puis Valider ou Refuser dans une fenêtre visible partout, avec notification (fonction `push-invitation`). Demande valable 24 h.
+
 ## V0.19.80
 
 - Appareils autorisés : 5 par compte, 10 au total (déjà appliqué dans Supabase).

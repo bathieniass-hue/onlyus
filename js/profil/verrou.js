@@ -4,7 +4,10 @@ import { el, toast, boutonRetour } from "../outils/ui.js";
 import { sb } from "../outils/supabase.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
-const CLE = "onlyus-verrou", DELAI = 60000;
+const CLE = "onlyus-verrou";
+const DELAIS = [[0, "Immédiatement"], [60000, "1 minute"], [300000, "5 minutes"], [1800000, "30 minutes"]];
+const delai = (c) => (DELAIS.some(([v]) => v === c?.delai) ? c.delai : 60000);
+let choixFichier = 0;   // sélecteur de photo ouvert : ce n'est pas une absence
 const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } };
 const ecrire = (v) => { try { v ? localStorage.setItem(CLE, JSON.stringify(v)) : localStorage.removeItem(CLE); return true; } catch { return false; } };
 const b64 = (o) => btoa(String.fromCharCode(...new Uint8Array(o)));
@@ -111,9 +114,15 @@ async function oublie() {
 export function demarrerVerrou() {
   verrouiller();
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") parti = Date.now();
-    else if (parti) { const absent = Date.now() - parti; parti = 0; if (absent >= DELAI) verrouiller(); }
+    if (document.visibilityState === "hidden") parti = Date.now() - choixFichier < 300000 ? 0 : Date.now();
+    else if (parti) { const absent = Date.now() - parti; parti = 0; choixFichier = 0; if (absent >= delai(lire())) verrouiller(); }
   }, true);
+  document.addEventListener("click", (e) => { if (e.target.matches?.('input[type="file"]')) choixFichier = Date.now(); }, true);
+  // Le sélecteur refermé sans que l'application ait été cachée : on oublie.
+  window.addEventListener("focus", () => setTimeout(() => { choixFichier = 0; }, 1000));
+  // Un sélecteur détaché de la page ne remonte pas jusqu'au document.
+  const clic = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () { if (this.type === "file") choixFichier = Date.now(); return clic.call(this); };
   // Déconnexion (quelle qu'en soit la raison) : le code de ce compte est effacé.
   sb?.auth.onAuthStateChange((evenement) => { if (evenement === "SIGNED_OUT") { ecrire(null); if (ecran) deverrouiller(); } });
 }
@@ -147,11 +156,12 @@ export function creerEcranVerrou() {
   async function dessiner() {
     const c = lire(), doigt = c && await empreinteDisponible();
     page.replaceChildren(...[
-      ligne("Verrouillage", c ? "Demandé à l'ouverture et après 1 minute." : "L'application s'ouvre sans code.",
+      ligne("Verrouillage", c ? "Demandé à l'ouverture de l'application." : "L'application s'ouvre sans code.",
         inter("Verrouillage", Boolean(c), (e) => {
           e.target.checked = Boolean(c);
           if (c) demanderCode(() => { ecrire(null); dessiner(); }); else choisirCode(dessiner);
         })),
+      c ? choixDelai(c) : null,
       doigt ? ligne("Empreinte", "Déverrouiller avec le doigt.", inter("Empreinte", Boolean(c.cred), async (e) => {
         try { ecrire({ ...lire(), cred: e.target.checked ? await creerEmpreinte() : null }); }
         catch { toast("Empreinte non activée.", "info"); }
@@ -159,6 +169,15 @@ export function creerEcranVerrou() {
       })) : null,
       c ? el("button", { type: "button", class: "pr-champ pr-test", text: "Changer le code", onclick: () => demanderCode(() => choisirCode(dessiner)) }) : null,
     ].filter(Boolean));
+  }
+  function choixDelai(c) {
+    const menu = el("div", { class: "pr-menu", role: "menu", hidden: true }, ...DELAIS.map(([v, nom]) =>
+      el("button", { type: "button", class: "pr-champ", role: "menuitemradio", "aria-checked": String(v === delai(c)),
+        onclick: () => { ecrire({ ...lire(), delai: v }); dessiner(); } }, el("span", {}, el("strong", { text: nom })), el("i", { text: v === delai(c) ? "✓" : "" }))));
+    return el("div", { class: "pr-ancre" },
+      el("button", { type: "button", class: "pr-champ", onclick: () => { menu.hidden = !menu.hidden; } },
+        el("span", {}, el("strong", { text: "Délai" })), el("span", { class: "pr-choisi", text: `${DELAIS.find(([v]) => v === delai(c))[1]} ›` })),
+      menu);
   }
   dessiner();
   return page;

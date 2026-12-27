@@ -46,7 +46,10 @@ export function creerCarteNotifications() {
   const app = ligne("Notifications dans l'application", "");
   const btnApp = el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Notifications dans l'application", onchange: () => { notif.ecrireAlertesApp(btnApp.checked); dessiner(); } });
   app.noeud.append(btnApp);
-  const son = ligne("Son", nomSon(), () => ouvrirSons(() => { son.sous.textContent = nomSon(); }));
+  const son = ligne("Son", "", () => ouvrirSons(() => { choisiSon.textContent = `${nomSon()} ›`; }));
+  son.sous.remove();
+  const choisiSon = el("span", { class: "pr-choisi", text: `${nomSon()} ›` });
+  son.noeud.append(choisiSon);
   const valeur = el("output", { class: "volume-valeur", for: "notif-volume" });
   const curseur = el("input", { type: "range", id: "notif-volume", min: "0", max: "100", step: "5", class: "volume-curseur",
     "aria-label": "Volume des sons", oninput: () => afficherVolume(Number(curseur.value)), onchange: enregistrerVolume });

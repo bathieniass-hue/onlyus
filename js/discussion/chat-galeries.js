@@ -89,29 +89,54 @@ const stickersDeLaDiscussion = () => [...msgs.values()]
   .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && stickers.formeDe(cheminDe(m)))
   .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(cheminDe);
 
+const svg = (trace) => `<svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
+const ICONES = {
+  Favori: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  Renvoyer: '<path d="m14 5 6 6-6 6M20 11h-9a7 7 0 0 0-7 7v1"/>',
+  Partager: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  Supprimer: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
+};
+
+// Fond un peu sombre + panneau : toucher à côté ferme seulement (rien d'autre ne réagit).
+function surcouche(hote, classe, contenu) {
+  const panneau = el("div", { class: classe }, ...contenu);
+  const fond = el("div", { class: "vg-fond" }, panneau);
+  let ouvert = true;
+  const fermer = () => { if (!ouvert) return; ouvert = false; fond.classList.remove("ouvert"); setTimeout(() => fond.remove(), 220); };
+  for (const n of ["pointerdown", "pointerup", "wheel"]) fond.addEventListener(n, (e) => e.stopPropagation());
+  fond.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === fond) fermer(); });
+  hote.append(fond);
+  fond.offsetHeight;
+  fond.classList.add("ouvert");
+  couche(fermer, () => ouvert && fond.isConnected);
+  return fermer;
+}
+
 // Recherche (pas encore active) et trois points : « Tout sélectionner » et « Trier par ».
 function outilsEntete(tete, courant) {
+  const hote = tete.parentElement;
+  let mode = "recent";
+  const trier = () => courant()?.trier(mode);
   const trait = (classe, libelle, trace, auClic) => {
     const b = el("button", { type: "button", class: classe, "aria-label": libelle, onclick: auClic });
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
+    b.innerHTML = svg(trace);
     return b;
   };
-  const choix = (texte, faire) => el("button", { type: "button", text: texte, onclick: () => { menuPlus.hidden = true; faire(); } });
-  const recents = choix("Plus récents d'abord", () => trier(false));
-  const anciens = choix("Plus anciens d'abord", () => trier(true));
-  function trier(inverse) {
-    recents.setAttribute("aria-pressed", String(!inverse)); anciens.setAttribute("aria-pressed", String(inverse));
-    courant()?.trier(inverse);
+  function feuilleTri() {
+    const choix = [["recent", "Plus récents"], ["ancien", "Moins récents"],
+      ...(courant()?.parTaille ? [["gros", "Plus volumineux"], ["petit", "Moins volumineux"]] : [])];
+    const fermer = surcouche(hote, "vg-tri", [el("h4", { text: "Trier par" }), ...choix.map(([cle, nom]) =>
+      el("button", { type: "button", "aria-pressed": String(cle === mode), onclick: () => { mode = cle; fermer(); trier(); } },
+        el("span", { text: nom }), el("b", { "aria-hidden": "true", text: cle === mode ? "✓" : "" })))]);
   }
-  recents.setAttribute("aria-pressed", "true");
-  const menuPlus = el("div", { class: "vg-menu", hidden: true },
-    choix("Tout sélectionner", () => courant()?.tout()), el("small", { text: "Trier par" }), recents, anciens);
+  function menuPlus() {
+    const choix = (texte, faire) => el("button", { type: "button", text: texte, onclick: () => { fermer(); faire(); } });
+    const fermer = surcouche(hote, "vg-menu", [choix("Tout sélectionner", () => courant()?.tout()), choix("Trier par", feuilleTri)]);
+  }
   tete.append(
     trait("vg-outil vg-loupe", "Rechercher", '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', () => toast("Recherche : bientôt disponible", "info")),
-    trait("vg-outil", "Plus d'options", '<path d="M12 5h.01M12 12h.01M12 19h.01"/>', () => { menuPlus.hidden = !menuPlus.hidden; }),
-    menuPlus);
-  tete.parentElement.addEventListener("pointerdown", (e) => { if (!e.target.closest(".vg-menu, .vg-outil")) menuPlus.hidden = true; });
-  return () => trier(anciens.getAttribute("aria-pressed") === "true");   // réapplique le tri après un changement d'onglet
+    trait("vg-outil vg-plus", "Plus d'options", '<path d="M12 5h.01M12 12h.01M12 19h.01"/>', menuPlus));
+  return trier;   // réapplique le tri après un changement d'onglet
 }
 
 // Toucher = ouvrir ; appui long (ou sélection en cours) = sélectionner.
@@ -127,7 +152,7 @@ function touchable(t, ouvrir, basculer, enCours) {
 const envoyerDepuisVolet = (fermer, s) => () => { fermer(); ouvrirPuis(() => envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour })); };
 
 function voletPhotos() {
-  const { corps, fermer, tete } = ouvrirVolet("Photos", { plein: true });
+  const { corps, fermer, tete } = ouvrirVolet("Photos", { plein: true, entier: true });
   let api = null;
   outilsEntete(tete, () => api);
   api = grillePhotos(corps, fermer, { tete });
@@ -136,7 +161,8 @@ function voletPhotos() {
 // Grille avec sélection (appui long), partagée par le volet « Photos » et l'écran d'envoi (« Dans la discussion »).
 function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "tout", onglets = true } = {}) {
   const source = sticker ? stickersDeLaDiscussion : photosDeLaDiscussion;
-  let onglet = depart, inverse = false;
+  let onglet = depart, mode = "recent";
+  const tailles = new Map();   // chemin -> octets
   const choisies = new Set();      // chemins sélectionnés
   const fichiers = new Map();      // chemin -> File, préparé d'avance : le partage exige un geste direct
   let avale = false, couchePosee = false;
@@ -148,6 +174,7 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     tete ? boutonRetour("Annuler la sélection", () => quitter()) : el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: "✕", onclick: () => quitter() }), nb,
     ...(tete ? [el("button", { type: "button", class: "vg-btn", "aria-label": "Favori", text: "☆", onclick: () => favori() })] : []),
     ...(sticker ? [] : [bouton("renvoyer", "Renvoyer", () => renvoyer()), bouton("partager", "Partager", () => partager())]), bouton("supprimer", "Supprimer", () => supprimer()));
+  for (const b of barre.querySelectorAll(".vg-btn")) if (ICONES[b.getAttribute("aria-label")]) b.innerHTML = svg(ICONES[b.getAttribute("aria-label")]);
   if (tete) {   // sélection : la barre remplace le titre, sur la même bande
     tete.append(barre);
     if (onglets) corps.append(barreOnglets((o) => { onglet = o; choisies.clear(); dessiner(); }));
@@ -159,6 +186,7 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     barre.hidden = n === 0;
     nb.textContent = String(n); nb.setAttribute("aria-label", `${n} sélectionnée${n > 1 ? "s" : ""}`);
     grille.classList.toggle("en-choix", n > 0);
+    if (!sticker) barre.querySelector('[aria-label="Favori"]')?.setAttribute("aria-pressed", String(n > 0 && [...choisies].every((c) => lireFavoris().has(c))));
     for (const t of grille.children) t.classList.toggle("choisie", choisies.has(t.dataset.chemin));
     if (n && !couchePosee) { couchePosee = true; couche(quitter, () => choisies.size > 0); }   // Retour du téléphone : d'abord quitter la sélection
     if (!n) couchePosee = false;
@@ -212,8 +240,10 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     for (const c of [...choisies]) if (!tous.includes(c)) choisies.delete(c);   // éléments supprimés entre-temps
     if (!tete && !tous.length) return fermer();
     const chemins = tous.filter((c) => garde(onglet, messageDePhoto(c), c));
-    if (inverse) chemins.reverse();
-    grille.replaceChildren(...parJour(chemins, (c) => messageDePhoto(c)?.created_at, tuile));
+    const parTaille = mode === "gros" || mode === "petit";
+    if (parTaille) chemins.sort((a, b) => (mode === "gros" ? 1 : -1) * ((tailles.get(b) || 0) - (tailles.get(a) || 0)));
+    else if (mode === "ancien") chemins.reverse();
+    grille.replaceChildren(...(parTaille ? chemins.map(tuile) : parJour(chemins, (c) => messageDePhoto(c)?.created_at, tuile)));   // par taille : sans les dates
     if (!chemins.length) grille.append(volet_vide(sticker ? "Aucun sticker ici." : "Aucune photo ici."));
     maj();
   }
@@ -264,7 +294,17 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
   dessiner();
   return {
     tout: () => { for (const t of grille.querySelectorAll(".vg-tuile")) basculer(t.dataset.chemin, true); },
-    trier: (i) => { inverse = i; dessiner(); },
+    parTaille: !sticker,
+    trier: async (m) => {
+      mode = m;
+      if (m === "gros" || m === "petit") {
+        const manquants = source().filter((c) => !tailles.has(c));
+        if (manquants.length) toast("Calcul des tailles…", "info");
+        await Promise.all(manquants.map((c) => photos.blobPhoto(c).then((b) => { if (b) tailles.set(c, b.size); }).catch(() => {})));
+        if (mode !== m) return;
+      }
+      dessiner();
+    },
   };
 }
 
@@ -296,7 +336,7 @@ function voletEpingles() {
       for (const id of ids) choisies.add(id);
       dessiner();
     },
-    trier: (i) => { inverse = i; dessiner(); },
+    trier: (m) => { inverse = m === "ancien"; dessiner(); },
   }));
   tete.append(barre);
   corps.append(barreOnglets((o) => { onglet = o; quitter(); }), liste);
@@ -405,7 +445,7 @@ async function voletStickers() {
     charger();
     return {
       tout: () => { for (const s of liste) basculer(s.id, true); },
-      trier: (i) => { if (i !== inverse) { inverse = i; charger(); } },
+      trier: (m) => { const i = m === "ancien"; if (i !== inverse) { inverse = i; charger(); } },
     };
   }
   montrer("tout");

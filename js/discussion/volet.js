@@ -1,13 +1,13 @@
 // Volet qui monte du bas jusqu'au milieu, s'agrandit en glissant vers le haut, et se ferme.
 // le volet garde toujours la même hauteur (92 % de l'écran) et ne fait que se DÉPLACER (transform) :
 // plus de recalcul de la mise en page à chaque mouvement du doigt, le glissement reste fluide.
-import { el, boutonRetour } from "../outils/ui.js";
+import { el, boutonRetour, couleurBarre } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
 
 let fermerCourant = null;
 export const fermerVolet = () => fermerCourant?.();
 
-export function ouvrirVolet(titre, { plein = false } = {}) {
+export function ouvrirVolet(titre, { plein = false, entier = false } = {}) {
   fermerVolet();
   const corps = el("div", { class: "volet-corps" });
   const croix = el("button", { type: "button", class: "volet-fermer", "aria-label": "Fermer", text: "✕" });
@@ -19,6 +19,8 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
     tete.prepend(boutonRetour("Retour", () => fermer(), "volet-retour"));
   }
 
+  let couleurAvant = null;
+  if (entier) feuille.classList.add("entier");
   const haut = () => feuille.offsetHeight;                                   // hauteur du volet
   const yDemi = () => Math.max(0, haut() - Math.round(innerHeight * 0.5));   // position « à moitié » (le haut du volet à mi-écran)
   const aller = (y) => { feuille.style.transform = `translateY(${y}px)`; };
@@ -30,6 +32,7 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
     fermerCourant = null;
     window.removeEventListener("hashchange", fermer);
     document.removeEventListener("keydown", echap);
+    if (couleurAvant) couleurBarre(couleurAvant);
     voile.classList.remove("visible");
     feuille.classList.remove("glisse");
     feuille.style.transform = "translateY(100%)";
@@ -65,7 +68,7 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   feuille.addEventListener("pointerup", fin);
   feuille.addEventListener("pointercancel", fin);
   feuille.addEventListener("click", (e) => { if (avale) { avale = false; e.stopPropagation(); e.preventDefault(); } }, true);
-  feuille.addEventListener("wheel", (e) => { if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
+  feuille.addEventListener("wheel", (e) => { if (entier) return; if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
 
   // Agrandi et tout en haut du contenu : tirer vers le bas suit le doigt puis ferme le volet ; sinon le contenu défile normalement.
   let t0 = null, tdy = 0;
@@ -96,6 +99,10 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   document.body.append(voile);
   voile.offsetHeight;   // déclenche l'animation d'entrée
   voile.classList.add("visible");
-  aller(yDemi());
+  if (entier) {   // plein écran d'emblée, barre du téléphone blanche elle aussi
+    agrandir(true);
+    couleurAvant = document.querySelector('meta[name="theme-color"]')?.content;
+    couleurBarre(getComputedStyle(feuille).backgroundColor);
+  } else aller(yDemi());
   return { corps, fermer, tete };
 }

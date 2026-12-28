@@ -14,7 +14,7 @@ import { envoyerPhoto, supprimerPhoto } from "./avatar-api.js";
 import { lireReglage } from "../discussion/receipts.js";
 import * as reglages from "./reglages.js";
 import * as chat from "../discussion/chat.js";
-import { retour, couche } from "../outils/navigation.js";
+import { retour, couche, naviguer } from "../outils/navigation.js";
 import { confirmer } from "../discussion/message-menu.js";
 import { creerCarteNotifications } from "./notifications-ui.js";
 import { creerEcranMaj, disponible as majDispo, onChange as majChange } from "./maj.js";
@@ -182,7 +182,7 @@ function rendre() {
       el("div", { class: ["infos", "notifications"].includes(sous) ? "page pr-plat" : "page" }, ...contenus[sous]()));
     return;
   }
-  const modifier = () => { location.hash = "#/profil/infos"; };
+  const modifier = () => naviguer("#/profil/infos");
   racine.replaceChildren(
     el("div", { class: "page pr" },
       el("div", { class: "pr-barre" },

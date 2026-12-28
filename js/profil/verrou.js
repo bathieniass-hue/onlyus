@@ -9,6 +9,9 @@ import { retirerAvantDeconnexion } from "./notifications.js";
 const CLE = "onlyus-verrou";
 const DELAIS = [[0, "Immédiatement"], [30000, "30 secondes"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"], [1800000, "30 minutes"]];
 const delai = (c) => (DELAIS.some(([v]) => v === c?.delai) ? c.delai : 60000);
+const INACTIFS = [[0, "Jamais"], [30000, "30 secondes"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"], [1800000, "30 minutes"]];
+const inactif = (c) => (INACTIFS.some(([v]) => v === c?.inactif) ? c.inactif : 120000);
+let dernierToucher = Date.now();
 let choixFichier = 0;   // sélecteur de photo ouvert : ce n'est pas une absence
 const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } };
 const ecrire = (v) => { try { v ? localStorage.setItem(CLE, JSON.stringify(v)) : localStorage.removeItem(CLE); return true; } catch { return false; } };
@@ -79,6 +82,7 @@ function clavier({ titre, saisie, retour, longueur = 4, beau = false, doigt, ext
     beau ? el("span", { class: "vr-cadenas" }, icone(CADENAS)) : null,
     h, points, message, el("div", { class: "vr-touches" }, ...touches), ...extras);
   document.body.append(vue);
+  couche(retour ? () => vue.remove() : () => {}, () => vue.isConnected);
   return { vue, titre: (t) => { h.textContent = t; }, dire: (t) => { message.textContent = t; } };
 }
 
@@ -87,6 +91,7 @@ let ecran = null, geles = [], parti = 0;
 
 function deverrouiller() {
   ecran?.vue.remove(); ecran = null;
+  dernierToucher = Date.now();
   geles.forEach((n) => { n.inert = false; });
   document.body.classList.remove("verrouille");
   document.dispatchEvent(new Event("visibilitychange"));   // la discussion peut de nouveau marquer « lu »
@@ -121,6 +126,13 @@ async function oublie() {
 
 export function demarrerVerrou() {
   verrouiller();
+  const touche = () => { dernierToucher = Date.now(); };
+  for (const ev of ["pointerdown", "touchmove", "keydown", "wheel", "input"]) document.addEventListener(ev, touche, { capture: true, passive: true });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") touche(); });   // l'absence a son propre délai
+  setInterval(() => {
+    const limite = inactif(lire());
+    if (limite && document.visibilityState === "visible" && Date.now() - dernierToucher >= limite) verrouiller();
+  }, 5000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") parti = Date.now() - choixFichier < 300000 ? 0 : Date.now();
     else if (parti) { const absent = Date.now() - parti; parti = 0; choixFichier = 0; if (absent >= delai(lire())) verrouiller(); }
@@ -174,12 +186,12 @@ function typesDeCode(fini) {
     }))));
 }
 
-function choixDelai(fini) {
+function choixDelai(titre, cle, liste, actuel, fini) {
   const fermer = () => { window.removeEventListener("hashchange", fermer); fond.remove(); };
   const fond = el("div", { class: "vr-dlg", onclick: (e) => { if (e.target === fond) fermer(); } },
-    el("div", { role: "dialog", "aria-modal": "true", "aria-label": "Délai" }, el("h2", { text: "Délai de verrouillage" }),
-      ...DELAIS.map(([v, nom]) => el("button", { type: "button", class: "pr-champ", onclick: () => { ecrire({ ...lire(), delai: v }); fermer(); fini(); } },
-        el("span", {}, el("strong", { text: nom })), coche(v === delai(lire()))))));
+    el("div", { role: "dialog", "aria-modal": "true", "aria-label": titre }, el("h2", { text: titre }),
+      ...liste.map(([v, nom]) => el("button", { type: "button", class: "pr-champ", onclick: () => { ecrire({ ...lire(), [cle]: v }); fermer(); fini(); } },
+        el("span", {}, el("strong", { text: nom })), coche(v === actuel(lire()))))));
   window.addEventListener("hashchange", fermer);
   couche(fermer, () => fond.isConnected);
   document.body.append(fond);
@@ -193,7 +205,10 @@ export function creerEcranVerrou() {
     page.replaceChildren(...[
       rangee(CADENAS, "Code", "Protège l'ouverture de l'application.", el("span", { class: "pr-choisi vr-roue" }, el("small", { text: type }), icone(ROUE), el("b", { text: "›" })),
         () => (lire() ? demanderCode(() => typesDeCode(dessiner)) : typesDeCode(dessiner))),
-      c ? rangee(HORLOGE, "Délai", "Temps d'absence avant de redemander le code.", el("span", { class: "pr-choisi", text: `${DELAIS.find(([v]) => v === delai(c))[1]} ›` }), () => choixDelai(dessiner)) : null,
+      c ? rangee(HORLOGE, "Après avoir quitté", "Temps hors de l'application avant le code.", el("span", { class: "pr-choisi", text: `${DELAIS.find(([v]) => v === delai(c))[1]} ›` }),
+        () => choixDelai("Après avoir quitté", "delai", DELAIS, delai, dessiner)) : null,
+      c ? rangee(HORLOGE, "Sans toucher l'écran", "Temps d'inactivité avant le code.", el("span", { class: "pr-choisi", text: `${INACTIFS.find(([v]) => v === inactif(c))[1]} ›` }),
+        () => choixDelai("Sans toucher l'écran", "inactif", INACTIFS, inactif, dessiner)) : null,
       doigt ? rangee(DOIGT, "Empreinte", "Déverrouiller avec le doigt.", el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Empreinte", checked: Boolean(c.cred), onchange: async (e) => {
         try { ecrire({ ...lire(), cred: e.target.checked ? await creerEmpreinte() : null }); }
         catch { toast("Empreinte non activée.", "info"); }

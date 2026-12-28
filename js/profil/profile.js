@@ -77,28 +77,43 @@ function rebond() {
   let y0 = null;
   racine.addEventListener("touchstart", () => { y0 = null; }, { passive: true });
   racine.addEventListener("touchmove", (e) => {
-    const page = racine.firstElementChild, y = e.touches[0].clientY;
+    const blocs = [...racine.children], y = e.touches[0].clientY;
     const bas = racine.scrollHeight > racine.clientHeight + 2 && racine.scrollTop + racine.clientHeight >= racine.scrollHeight - 2;
-    if (!page || !bas) { y0 = null; return; }
+    if (!blocs.length || !bas) { y0 = null; return; }
     y0 ??= y;
-    page.style.transition = "none";
-    page.style.transform = y < y0 ? `translateY(${Math.max(-60, (y - y0) * 0.3)}px)` : "";
+    for (const b of blocs) { b.style.transition = "none"; b.style.transform = y < y0 ? `translateY(${Math.max(-60, (y - y0) * 0.3)}px)` : ""; }
   }, { passive: true });
   for (const ev of ["touchend", "touchcancel"]) racine.addEventListener(ev, () => {
-    const page = racine.firstElementChild;
-    if (page?.style.transform) { page.style.transition = "transform .25s ease-out"; page.style.transform = ""; }
+    for (const b of racine.children) if (b.style.transform) { b.style.transition = "transform .25s ease-out"; b.style.transform = ""; }
   }, { passive: true });
+}
+
+// L'écran ENTIER glisse (bandeau compris) : l'ancien sort pendant que le nouveau entre.
+function glisser(sens, dessiner) {
+  const racineDoc = document.documentElement;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return dessiner();
+  if (!document.startViewTransition) {          // navigateur ancien : seul le nouvel écran entre
+    dessiner();
+    racine.animate([{ transform: `translateX(${sens === "entree" ? 100 : -100}%)` }, { transform: "none" }], { duration: 200, easing: "ease-out" });
+    return;
+  }
+  racineDoc.dataset.glisse = sens;
+  const t = document.startViewTransition(dessiner);
+  t.finished.finally(() => { delete racineDoc.dataset.glisse; });
 }
 
 export function show(ecran = "") {
   const avantSous = sous, niveau = (s) => (!s ? 0 : s.startsWith("theme-") ? 2 : 1);
   sous = [...ENTREES, ...SOUS_THEME].some(([id]) => id === ecran) ? ecran : "";
-  rendre();
-  racine.scrollTop = 0;
-  if (avantSous !== sous) racine.firstElementChild?.classList.add(niveau(sous) >= niveau(avantSous) ? "glisse-entree" : "glisse-retour");
-  chargerAppareils();
-  chargerReglage();
-  if (carteNotif) carteNotif.actualiser();
+  const dessiner = () => {
+    rendre();
+    racine.scrollTop = 0;
+    chargerAppareils();
+    chargerReglage();
+    if (carteNotif) carteNotif.actualiser();
+  };
+  if (avantSous !== sous) glisser(niveau(sous) >= niveau(avantSous) ? "entree" : "retour", dessiner);
+  else dessiner();
   const avant = JSON.stringify(state.me);
   chargerProfils().then(() => {
     if (JSON.stringify(state.me) === avant) return;

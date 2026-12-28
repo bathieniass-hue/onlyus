@@ -258,12 +258,19 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 #vue-profil .pr-bloc { min-height: 0; flex: 1 0 auto; }
 #vue-profil .page { box-sizing: border-box; }
 #vue-profil .page:not(.pr) { padding-bottom: 0; }
-/* --- Glissement entre écrans --- */
-.glisse-entree { animation: glisse-entree .2s ease-out; }
-.glisse-retour { animation: glisse-retour .2s ease-out; }
-@keyframes glisse-entree { from { transform: translateX(100%); } }
-@keyframes glisse-retour { from { transform: translateX(-100%); } }
-@media (prefers-reduced-motion: reduce) { .glisse-entree, .glisse-retour { animation: none; } }
+/* --- Glissement entre écrans : tout l'écran Profil bouge d'un bloc --- */
+html[data-glisse] #vue-profil { view-transition-name: profil; }
+html[data-glisse]::view-transition-old(root), html[data-glisse]::view-transition-new(root) { animation: none; }
+html[data-glisse]::view-transition-group(profil) { overflow: hidden; }
+html[data-glisse]::view-transition-old(profil), html[data-glisse]::view-transition-new(profil) { animation: .22s ease-out both; mix-blend-mode: normal; }
+html[data-glisse="entree"]::view-transition-old(profil) { animation-name: sortie-gauche; }
+html[data-glisse="entree"]::view-transition-new(profil) { animation-name: entree-droite; }
+html[data-glisse="retour"]::view-transition-old(profil) { animation-name: sortie-droite; }
+html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree-gauche; }
+@keyframes sortie-gauche { to { transform: translateX(-100%); } }
+@keyframes sortie-droite { to { transform: translateX(100%); } }
+@keyframes entree-droite { from { transform: translateX(100%); } }
+@keyframes entree-gauche { from { transform: translateX(-100%); } }
 /* --- Code et délai --- */
 .vr-roue { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; }
 .vr-dlg { position: fixed; inset: 0; z-index: 305; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .45); }

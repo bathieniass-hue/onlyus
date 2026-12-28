@@ -174,7 +174,7 @@ async function garderEtEnvoyer(s, champs = {}) {
 }
 
 let fermerFiche = null;
-export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pack = null } = {}) {
+export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pack = null, envoyer = null, surChange = null } = {}) {
   fermerFiche?.();
   let id, garde;
   try { id = await empreinte(blob); garde = await base("readonly", (s) => s.get(id)); }
@@ -183,7 +183,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
   const url = URL.createObjectURL(blob), ouverte = Date.now();
   const liste = el("div", { class: "stk-menu" });
   const fermer = () => { window.removeEventListener("hashchange", fermer); racine.remove(); URL.revokeObjectURL(url); fermerFiche = null; };
-  const terminer = async (champs, message) => { fermer(); await noter({ blob, forme, contour }, champs); rafraichir(); toast(message, "info"); };
+  const terminer = async (champs, message) => { fermer(); await noter({ blob, forme, contour }, champs); rafraichir(); surChange?.(); toast(message, "info"); };
 
   const choisirPack = () => feuillePacks((c) => {
     viser = { id, cle: sectionDe(c, garde ? packsDe(garde) : []) };
@@ -213,6 +213,11 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
       el("button", { type: "button", class: "stk-fermer", text: "✕", "aria-label": "Fermer", onclick: fermer }),
       el("img", { class: `stk-apercu stk-${forme}${contour ? " stk-contour" : ""}`, src: url, alt: "Sticker" })),
     liste);
+  if (envoyer) {
+    const b = el("button", { type: "button", class: "stk-envoyer", "aria-label": "Envoyer le sticker", onclick: () => { fermer(); envoyer(); } });
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l17-8L4 4v6l11 2-11 2z"/></svg>';
+    feuille.append(b);
+  }
   const racine = el("div", { class: "stk-fiche", role: "dialog", "aria-modal": "true", "aria-label": "Sticker" }, feuille);
   // Le relâchement de l'appui long ne doit pas refermer la fiche.
   racine.addEventListener("click", (e) => { if (e.target === racine && Date.now() - ouverte > 500) fermer(); });
@@ -551,3 +556,7 @@ export async function envoyerEnregistre(s) {
   envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour });
   await marquerEnvoye(s.id);
 }
+
+// Bibliothèque : fiches des images données, favoris et suppression (fenêtre « Stickers »).
+export const fichesDe = async (blobs) => Promise.all(blobs.map(async (b) => { const id = await empreinte(b); return base("readonly", (s) => s.get(id)); }));
+export const retirerDeLaBibliotheque = (ids) => Promise.all(ids.map((id) => base("readwrite", (s) => s.delete(id))));

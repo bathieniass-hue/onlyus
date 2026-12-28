@@ -1,7 +1,7 @@
 // Volet qui monte du bas jusqu'au milieu, s'agrandit en glissant vers le haut, et se ferme.
 // le volet garde toujours la même hauteur (92 % de l'écran) et ne fait que se DÉPLACER (transform) :
 // plus de recalcul de la mise en page à chaque mouvement du doigt, le glissement reste fluide.
-import { el } from "../outils/ui.js";
+import { el, boutonRetour } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
 
 let fermerCourant = null;
@@ -16,7 +16,7 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   const voile = el("div", { class: "volet" }, feuille);
   if (plein) {
     feuille.classList.add("plein");
-    tete.prepend(el("button", { type: "button", class: "volet-retour", "aria-label": "Retour", text: "←", onclick: () => fermer() }));
+    tete.prepend(boutonRetour("Retour", () => fermer(), "volet-retour"));
   }
 
   const haut = () => feuille.offsetHeight;                                   // hauteur du volet

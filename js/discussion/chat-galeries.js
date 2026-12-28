@@ -2,7 +2,8 @@
 import { ouvrirVolet } from "./volet.js";
 import * as stickers from "./stickers.js";
 import { CONVERSATION, naviguer, couche } from "../outils/navigation.js";
-import { el, toast, heure } from "../outils/ui.js";
+import { el, toast, heure, boutonRetour } from "../outils/ui.js";
+import { envoyerSticker } from "./chat-envoi.js";
 import * as local from "../outils/local-db.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
@@ -88,15 +89,54 @@ const stickersDeLaDiscussion = () => [...msgs.values()]
   .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && stickers.formeDe(cheminDe(m)))
   .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(cheminDe);
 
+// Recherche (pas encore active) et trois points : « Tout sélectionner » et « Trier par ».
+function outilsEntete(tete, courant) {
+  const trait = (classe, libelle, trace, auClic) => {
+    const b = el("button", { type: "button", class: classe, "aria-label": libelle, onclick: auClic });
+    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
+    return b;
+  };
+  const choix = (texte, faire) => el("button", { type: "button", text: texte, onclick: () => { menuPlus.hidden = true; faire(); } });
+  const recents = choix("Plus récents d'abord", () => trier(false));
+  const anciens = choix("Plus anciens d'abord", () => trier(true));
+  function trier(inverse) {
+    recents.setAttribute("aria-pressed", String(!inverse)); anciens.setAttribute("aria-pressed", String(inverse));
+    courant()?.trier(inverse);
+  }
+  recents.setAttribute("aria-pressed", "true");
+  const menuPlus = el("div", { class: "vg-menu", hidden: true },
+    choix("Tout sélectionner", () => courant()?.tout()), el("small", { text: "Trier par" }), recents, anciens);
+  tete.append(
+    trait("vg-outil vg-loupe", "Rechercher", '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', () => toast("Recherche : bientôt disponible", "info")),
+    trait("vg-outil", "Plus d'options", '<path d="M12 5h.01M12 12h.01M12 19h.01"/>', () => { menuPlus.hidden = !menuPlus.hidden; }),
+    menuPlus);
+  tete.parentElement.addEventListener("pointerdown", (e) => { if (!e.target.closest(".vg-menu, .vg-outil")) menuPlus.hidden = true; });
+  return () => trier(anciens.getAttribute("aria-pressed") === "true");   // réapplique le tri après un changement d'onglet
+}
+
+// Toucher = ouvrir ; appui long (ou sélection en cours) = sélectionner.
+function touchable(t, ouvrir, basculer, enCours) {
+  let minuteur = 0, avale = false, x = 0, y = 0;
+  const lacher = () => clearTimeout(minuteur);
+  t.addEventListener("pointerdown", (e) => { avale = false; x = e.clientX; y = e.clientY; lacher(); minuteur = setTimeout(() => { avale = true; navigator.vibrate?.(15); basculer(); }, 450); });
+  t.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) lacher(); });
+  for (const n of ["pointerup", "pointercancel", "pointerleave"]) t.addEventListener(n, lacher);
+  t.addEventListener("contextmenu", (e) => e.preventDefault());
+  t.addEventListener("click", () => { if (avale) { avale = false; return; } if (enCours()) basculer(); else ouvrir(); });
+}
+const envoyerDepuisVolet = (fermer, s) => () => { fermer(); ouvrirPuis(() => envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour })); };
+
 function voletPhotos() {
   const { corps, fermer, tete } = ouvrirVolet("Photos", { plein: true });
-  grillePhotos(corps, fermer, { tete });
+  let api = null;
+  outilsEntete(tete, () => api);
+  api = grillePhotos(corps, fermer, { tete });
 }
 
 // Grille avec sélection (appui long), partagée par le volet « Photos » et l'écran d'envoi (« Dans la discussion »).
 function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "tout", onglets = true } = {}) {
   const source = sticker ? stickersDeLaDiscussion : photosDeLaDiscussion;
-  let onglet = depart;
+  let onglet = depart, inverse = false;
   const choisies = new Set();      // chemins sélectionnés
   const fichiers = new Map();      // chemin -> File, préparé d'avance : le partage exige un geste direct
   let avale = false, couchePosee = false;
@@ -105,8 +145,8 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
   const ordre = () => source().filter((c) => choisies.has(c)).reverse();   // du plus ancien au plus récent
   const bouton = (icone, libelle, auClic) => el("button", { type: "button", class: "vg-btn", "aria-label": libelle, title: libelle, onclick: auClic }, menu.icone(icone, 22));
   const barre = el("div", { class: "vg-barre", hidden: true },
-    el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: tete ? "←" : "✕", onclick: () => quitter() }), nb,
-    ...(tete ? [el("button", { type: "button", class: "vg-btn", "aria-label": "Favori", text: "☆", onclick: () => { basculerFavoris([...choisies]); quitter(); dessiner(); } })] : []),
+    tete ? boutonRetour("Annuler la sélection", () => quitter()) : el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: "✕", onclick: () => quitter() }), nb,
+    ...(tete ? [el("button", { type: "button", class: "vg-btn", "aria-label": "Favori", text: "☆", onclick: () => favori() })] : []),
     ...(sticker ? [] : [bouton("renvoyer", "Renvoyer", () => renvoyer()), bouton("partager", "Partager", () => partager())]), bouton("supprimer", "Supprimer", () => supprimer()));
   if (tete) {   // sélection : la barre remplace le titre, sur la même bande
     tete.append(barre);
@@ -159,7 +199,8 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
       if (choisies.size) return basculer(chemin);
       if (sticker) return photos.blobPhoto(chemin).then((blob) => {
         if (!blob) return toast("Sticker pas encore disponible.", "info");
-        fermer(); stickers.ouvrirFiche({ blob, forme: stickers.formeDe(chemin), contour: stickers.contourDe(chemin) });
+        const s = { blob, forme: stickers.formeDe(chemin), contour: stickers.contourDe(chemin) };
+        stickers.ouvrirFiche(s, { envoyer: envoyerDepuisVolet(fermer, s) });
       });
       const m = messageDePhoto(chemin);
       if (m && m.media) ouvrirPhoto(m, fermer, true); else photos.ouvrirVisionneuse({ chemin });
@@ -171,9 +212,21 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     for (const c of [...choisies]) if (!tous.includes(c)) choisies.delete(c);   // éléments supprimés entre-temps
     if (!tete && !tous.length) return fermer();
     const chemins = tous.filter((c) => garde(onglet, messageDePhoto(c), c));
+    if (inverse) chemins.reverse();
     grille.replaceChildren(...parJour(chemins, (c) => messageDePhoto(c)?.created_at, tuile));
     if (!chemins.length) grille.append(volet_vide(sticker ? "Aucun sticker ici." : "Aucune photo ici."));
     maj();
+  }
+
+  async function favori() {
+    if (!sticker) { basculerFavoris([...choisies]); quitter(); return dessiner(); }
+    const blobs = (await Promise.all([...choisies].map(async (c) => ({ c, blob: await photos.blobPhoto(c) })))).filter((x) => x.blob);
+    if (!blobs.length) return toast("Sticker pas encore disponible.", "info");
+    const fiches = await stickers.fichesDe(blobs.map((x) => x.blob));
+    const ajouter = fiches.some((f) => !f?.favori);
+    for (const { c, blob } of blobs) await stickers.noter({ blob, forme: stickers.formeDe(c), contour: stickers.contourDe(c) }, { favori: ajouter, favoriLe: Date.now() });
+    toast(ajouter ? "Ajouté aux favoris" : "Retiré des favoris", "info");
+    quitter();
   }
 
   async function supprimer() {
@@ -209,6 +262,10 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     } catch (e) { if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
   }
   dessiner();
+  return {
+    tout: () => { for (const t of grille.querySelectorAll(".vg-tuile")) basculer(t.dataset.chemin, true); },
+    trier: (i) => { inverse = i; dessiner(); },
+  };
 }
 
 function periodeDe(quand) {
@@ -223,14 +280,24 @@ function periodeDe(quand) {
 function voletEpingles() {
   const { corps, tete } = ouvrirVolet("Épinglés", { plein: true });
   const choisies = new Set();
-  let onglet = "tout", avale = false;
+  let onglet = "tout", avale = false, inverse = false;
   const liste = el("div");
   const nb = el("span", { class: "vg-nb" });
   const bouton = (libelle, texte, auClic) => el("button", { type: "button", class: "vg-btn", "aria-label": libelle, title: libelle, onclick: auClic }, texte);
   const barre = el("div", { class: "vg-barre", hidden: true },
-    bouton("Annuler la sélection", "←", () => quitter()), nb,
+    boutonRetour("Annuler la sélection", () => quitter()), nb,
     bouton("Favori", "☆", () => { basculerFavoris([...choisies]); quitter(); }),
-    bouton("Désépingler", menu.icone("supprimer", 22), async () => { for (const id of [...choisies]) await basculerEpingle(id); quitter(); }));
+    bouton("Désépingler", menu.icone("desepingler", 22), async () => { for (const id of [...choisies]) await basculerEpingle(id); quitter(); }));
+  outilsEntete(tete, () => ({
+    tout: () => {
+      const ids = [...liste.querySelectorAll(".vg-epingle")].map((r) => r.dataset.id);
+      if (!ids.length) return;
+      if (!choisies.size) couche(quitter, () => choisies.size > 0);
+      for (const id of ids) choisies.add(id);
+      dessiner();
+    },
+    trier: (i) => { inverse = i; dessiner(); },
+  }));
   tete.append(barre);
   corps.append(barreOnglets((o) => { onglet = o; quitter(); }), liste);
   function quitter() { choisies.clear(); dessiner(); }
@@ -257,13 +324,16 @@ function voletEpingles() {
     voir.addEventListener("contextmenu", (e) => e.preventDefault());
     const epingle = el("button", { type: "button", class: "vg-punaise", "aria-label": "Désépingler", onclick: async () => { await basculerEpingle(id); dessiner(); } });
     epingle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6"/></svg>';
-    return el("div", { class: choisies.has(id) ? "vg-epingle choisie" : "vg-epingle" }, voir, epingle);
+    const rang = el("div", { class: choisies.has(id) ? "vg-epingle choisie" : "vg-epingle" }, voir, epingle);
+    rang.dataset.id = id;
+    return rang;
   }
   function dessiner() {
     barre.hidden = !choisies.size;
     nb.textContent = String(choisies.size);
     const l = elementsEpingles().filter(({ id, m }) => garde(onglet, m, id))
       .sort((a, b) => new Date(b.m?.created_at || 0) - new Date(a.m?.created_at || 0));
+    if (inverse) l.reverse();
     liste.replaceChildren(...parJour(l, (x) => x.m?.created_at, ligne));
     if (!l.length) liste.append(volet_vide(onglet === "tout" ? "Aucun message épinglé. Appuyez longuement sur un message pour l'épingler." : "Rien ici."));
   }
@@ -273,29 +343,70 @@ function voletEpingles() {
 async function voletStickers() {
   const { corps, fermer, tete } = ouvrirVolet("Stickers", { plein: true });
   const zone = el("div");
-  const favoris = el("div", { class: "volet-grille" });
-  corps.append(barreOnglets(montrer), zone);
-  // Favoris : la bibliothèque de stickers favoris (envoi d'un toucher) et la création.
+  let api = null;
+  const retrier = outilsEntete(tete, () => api);
+  corps.append(barreOnglets((o) => { montrer(o); }), zone);
+
   async function montrer(o) {
+    api = null;
     zone.replaceChildren();
-    tete.querySelector(".vg-barre")?.remove();
-    if (o !== "favoris") {
-      const bloc = el("div");
-      zone.append(bloc);
-      grillePhotos(bloc, fermer, { tete, sticker: true, depart: o, onglets: false });
-      return;
+    for (const b of tete.querySelectorAll(".vg-barre")) b.remove();
+    const bloc = el("div");
+    zone.append(bloc);
+    api = o === "favoris" ? grilleFavoris(bloc) : grillePhotos(bloc, fermer, { tete, sticker: true, depart: o, onglets: false });
+    retrier();
+  }
+
+  // Favoris : la bibliothèque de stickers favoris, avec la création.
+  function grilleFavoris(bloc) {
+    const choisis = new Set();   // identifiants de la bibliothèque
+    let liste = [], inverse = false;
+    const grille = el("div", { class: "volet-grille" }, ...[0, 1, 2].map(() => el("span", { class: "vg-attente" })));
+    const nb = el("span", { class: "vg-nb" });
+    const barre = el("div", { class: "vg-barre", hidden: true },
+      boutonRetour("Annuler la sélection", () => quitter()), nb,
+      el("button", { type: "button", class: "vg-btn", "aria-label": "Retirer des favoris", text: "★", onclick: async () => {
+        for (const s of liste.filter((x) => choisis.has(x.id))) await stickers.noter(s, { favori: false });
+        quitter(); charger();
+      } }),
+      el("button", { type: "button", class: "vg-btn", "aria-label": "Supprimer de mes stickers", onclick: async () => {
+        await stickers.retirerDeLaBibliotheque([...choisis]);
+        quitter(); charger();
+      } }, menu.icone("supprimer", 22)));
+    tete.append(barre);
+    bloc.append(grille);
+    function quitter() { choisis.clear(); dessiner(); }
+    function basculer(id, forcer = false) {
+      if (!choisis.size) couche(quitter, () => choisis.size > 0);
+      if (forcer || !choisis.has(id)) choisis.add(id); else choisis.delete(id);
+      dessiner();
     }
-    favoris.replaceChildren(el("button", { type: "button", class: "volet-creer", text: "+ Créer", onclick: () => { fermer(); ouvrirPuis(stickers.creerNouveau); } }),
-      ...[0, 1].map(() => el("span", { class: "vg-attente" })));
-    zone.append(favoris);
-    let l;
-    try { l = (await stickers.lister()).filter((s) => s.favori); } catch { return zone.replaceChildren(volet_vide("Stickers indisponibles sur cet appareil.")); }
-    for (const x of favoris.querySelectorAll(".vg-attente")) x.remove();
-    for (const s of l) {
-      const url = URL.createObjectURL(s.blob);
-      favoris.append(el("button", { type: "button", "aria-label": "Envoyer le sticker", onclick: () => { fermer(); ouvrirPuis(() => stickers.envoyerEnregistre(s)); } },
-        el("img", { src: url, alt: "", onload: () => URL.revokeObjectURL(url) })));
+    function dessiner() {
+      barre.hidden = !choisis.size;
+      nb.textContent = String(choisis.size);
+      grille.classList.toggle("en-choix", choisis.size > 0);
+      for (const b of grille.querySelectorAll(".vg-tuile")) b.classList.toggle("choisie", choisis.has(b.dataset.id));
     }
+    async function charger() {
+      try { liste = (await stickers.lister()).filter((s) => s.favori); } catch { return grille.replaceChildren(volet_vide("Stickers indisponibles sur cet appareil.")); }
+      if (inverse) liste.reverse();
+      grille.replaceChildren(el("button", { type: "button", class: "volet-creer", text: "+ Créer", onclick: () => { fermer(); ouvrirPuis(stickers.creerNouveau); } }),
+        ...liste.map((s) => {
+          const url = URL.createObjectURL(s.blob);
+          const b = el("button", { type: "button", class: "vg-tuile contenir", "aria-label": "Voir le sticker" },
+            el("img", { src: url, alt: "", draggable: "false", onload: () => { URL.revokeObjectURL(url); b.classList.add("prete"); } }),
+            el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
+          b.dataset.id = s.id;
+          touchable(b, () => stickers.ouvrirFiche(s, { envoyer: envoyerDepuisVolet(fermer, s), surChange: charger }), () => basculer(s.id), () => choisis.size > 0);
+          return b;
+        }));
+      dessiner();
+    }
+    charger();
+    return {
+      tout: () => { for (const s of liste) basculer(s.id, true); },
+      trier: (i) => { if (i !== inverse) { inverse = i; charger(); } },
+    };
   }
   montrer("tout");
 }

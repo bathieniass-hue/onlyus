@@ -318,3 +318,25 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 #vue-profil:has(.sous-entete) { background: var(--c-fff); }
 #vue-profil .page:not(.pr) { min-height: 0; }
 #vue-profil { overscroll-behavior: none; }
+
+/* --- Mise à jour : « Personnaliser l'écran » tout en bas --- */
+#vue-profil:has(.maj) { display: flex; flex-direction: column; }
+#vue-profil .page:has(> .maj) { flex: 1 0 auto; display: flex; flex-direction: column; }
+#vue-profil .maj { flex: 1; display: flex; flex-direction: column; }
+#vue-profil .maj > .btn-secondaire { margin-top: auto; }
+/* --- Thème : interrupteur aligné, textes explicatifs rapprochés --- */
+#vue-profil .page-theme .partage-theme { justify-content: flex-start; }
+#vue-profil .page-theme .partage-theme > .pr-trait { margin-right: 2px; }
+#vue-profil .page-theme .partage-theme .interrupteur { margin-left: auto; }
+#vue-profil .th-retablir { margin: 8px 0 0; min-height: 32px; padding-bottom: 0; }
+#vue-profil .pr-liste .pr-test { min-height: 36px; padding-top: 6px; padding-bottom: 0; }
+#vue-profil .th-retablir + .pr-aide, #vue-profil .pr-test + .pr-aide { margin-top: 0; }
+/* --- Notifications : chaque texte sur une seule ligne --- */
+#carte-notifications .pr-champ { gap: 12px; padding-left: 14px; padding-right: 14px; }
+#carte-notifications .pr-champ strong { font-size: min(.9rem, 3.8vw); white-space: nowrap; }
+#carte-notifications .pr-champ small { font-size: min(.8rem, 3.4vw); white-space: nowrap; }
+#carte-notifications .pr-champ > span:not(.pr-trait):not(.pr-choisi) { overflow: hidden; }
+#carte-notifications .pr-champ small { text-overflow: ellipsis; overflow: hidden; }
+/* --- Son choisi : encadré --- */
+.pr-ecran .pr-liste .pr-champ[role="radio"] { margin: 2px 12px; width: auto; border: 2px solid transparent !important; border-radius: 14px; }
+.pr-ecran .pr-liste .pr-champ[role="radio"][aria-checked="true"] { border-color: var(--c500) !important; background: var(--c50); }

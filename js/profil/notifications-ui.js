@@ -47,21 +47,21 @@ export function creerCarteNotifications() {
   });
   const zoneContenu = el("div", { class: "pr-ancre" }, contenu.noeud, menu);
   const btnTest = el("button", { type: "button", class: "pr-champ pr-test", text: "Envoyer une notification de test", onclick: lancerTest });
-  const corpsTel = el("div", { class: "pr-suite" }, zoneContenu, btnTest);
+  const corpsTel = el("div", { class: "pr-suite" }, zoneContenu, btnTest,
+    el("p", { class: "pr-aide", text: "Vérifie que ce téléphone reçoit bien les alertes." }));
 
   // ----- Notifications dans l'application -----
   const app = ligne("Notifications dans l'application", "");
   const btnApp = el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Notifications dans l'application", onchange: () => { notif.ecrireAlertesApp(btnApp.checked); dessiner(); } });
   app.noeud.append(btnApp);
-  const son = ligne("Son", "", () => ouvrirSons(() => { choisiSon.textContent = `${nomSon()} ›`; }));
-  son.sous.remove();
+  const son = ligne("Son", "Son joué à chaque alerte.", () => ouvrirSons(() => { choisiSon.textContent = `${nomSon()} ›`; }));
   const choisiSon = el("span", { class: "pr-choisi", text: `${nomSon()} ›` });
   son.noeud.append(choisiSon);
   const valeur = el("output", { class: "volume-valeur", for: "notif-volume" });
   const curseur = el("input", { type: "range", id: "notif-volume", min: "0", max: "100", step: "5", class: "volume-curseur",
     "aria-label": "Volume des sons", oninput: () => afficherVolume(Number(curseur.value)), onchange: enregistrerVolume });
   const corpsApp = el("div", { class: "pr-suite" }, son.noeud,
-    el("div", { class: "pr-volume" }, el("div", {}, el("strong", { text: "Volume" }), valeur), curseur));
+    el("div", { class: "pr-volume" }, el("div", {}, el("strong", { text: "Volume" }), valeur), curseur, el("small", { class: "pr-aide", text: "Le son se joue quand vous relâchez." })));
 
   function afficherVolume(v) {
     curseur.value = String(v);
@@ -84,7 +84,7 @@ export function creerCarteNotifications() {
     tel.sous.textContent = BLOQUE[etat] || (etat === "chargement" ? "Vérification…" : actif ? "Vous êtes prévenu·e." : "Aucune alerte hors de l'application.");
     corpsTel.hidden = !actif;
     if (!actif) fermerMenu();
-    contenu.sous.textContent = MODES.find(([id]) => id === notif.modeCourant())?.[1] || "";
+    contenu.sous.textContent = (MODES.find(([id]) => id === notif.modeCourant()) || []).slice(1).join(" : ");
     btnTest.disabled = occupe;
     const dedans = notif.alertesApp();
     btnApp.checked = dedans;

@@ -161,15 +161,15 @@ function demanderCode(fini) {
 }
 
 const coche = (oui) => el("i", { text: oui ? "✓" : "" });
-const rangee = (trace, titre, fin, faire) => el(faire ? "button" : "div", { type: faire ? "button" : null, class: "pr-champ", onclick: faire },
-  icone(trace), el("span", {}, el("strong", { text: titre })), fin);
+const rangee = (trace, titre, detail, fin, faire) => el(faire ? "button" : "div", { type: faire ? "button" : null, class: "pr-champ", onclick: faire },
+  icone(trace), el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), fin);
 
 function typesDeCode(fini) {
   const { vue, haut, fermer } = pleinEcran("pr-texte", "Code", fini);
   haut.append(el("h1", { text: "Code" }));
   const actuel = lire() ? lire().n || 4 : 0;
-  vue.append(el("div", { class: "pr-liste" }, ...[[0, "Aucun"], [4, "Code à 4 chiffres"], [6, "Code à 6 chiffres"]].map(([n, nom]) =>
-    rangee(CADENAS, nom, coche(n === actuel), () => {
+  vue.append(el("div", { class: "pr-liste" }, ...[[0, "Aucun", "L'application s'ouvre sans code."], [4, "Code à 4 chiffres", "Rapide à saisir."], [6, "Code à 6 chiffres", "Plus difficile à deviner."]].map(([n, nom, detail]) =>
+    rangee(CADENAS, nom, detail, coche(n === actuel), () => {
       if (!n) { ecrire(null); fermer(); } else choisirCode(n, fermer);
     }))));
 }
@@ -191,10 +191,10 @@ export function creerEcranVerrou() {
     const c = lire(), doigt = c && await empreinteDisponible();
     const type = c ? `${c.n || 4} chiffres` : "Aucun";
     page.replaceChildren(...[
-      rangee(CADENAS, "Code", el("span", { class: "pr-choisi vr-roue" }, el("small", { text: type }), icone(ROUE), el("b", { text: "›" })),
+      rangee(CADENAS, "Code", "Protège l'ouverture de l'application.", el("span", { class: "pr-choisi vr-roue" }, el("small", { text: type }), icone(ROUE), el("b", { text: "›" })),
         () => (lire() ? demanderCode(() => typesDeCode(dessiner)) : typesDeCode(dessiner))),
-      c ? rangee(HORLOGE, "Délai", el("span", { class: "pr-choisi", text: `${DELAIS.find(([v]) => v === delai(c))[1]} ›` }), () => choixDelai(dessiner)) : null,
-      doigt ? rangee(DOIGT, "Empreinte", el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Empreinte", checked: Boolean(c.cred), onchange: async (e) => {
+      c ? rangee(HORLOGE, "Délai", "Temps d'absence avant de redemander le code.", el("span", { class: "pr-choisi", text: `${DELAIS.find(([v]) => v === delai(c))[1]} ›` }), () => choixDelai(dessiner)) : null,
+      doigt ? rangee(DOIGT, "Empreinte", "Déverrouiller avec le doigt.", el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Empreinte", checked: Boolean(c.cred), onchange: async (e) => {
         try { ecrire({ ...lire(), cred: e.target.checked ? await creerEmpreinte() : null }); }
         catch { toast("Empreinte non activée.", "info"); }
         dessiner();

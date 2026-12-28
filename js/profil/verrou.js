@@ -1,11 +1,13 @@
 // Verrouillage de l'application sur CET appareil : code PIN à 4 chiffres, empreinte en option.
 // C'est un verrou d'écran : il ne chiffre pas les messages.
 import { el, toast, boutonRetour } from "../outils/ui.js";
+import { couche } from "../outils/navigation.js";
+import { ecran as pleinEcran, icone } from "./editeurs.js";
 import { sb } from "../outils/supabase.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
 const CLE = "onlyus-verrou";
-const DELAIS = [[0, "Immédiatement"], [60000, "1 minute"], [300000, "5 minutes"], [1800000, "30 minutes"]];
+const DELAIS = [[0, "Immédiatement"], [30000, "30 secondes"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"], [1800000, "30 minutes"]];
 const delai = (c) => (DELAIS.some(([v]) => v === c?.delai) ? c.delai : 60000);
 let choixFichier = 0;   // sélecteur de photo ouvert : ce n'est pas une absence
 const lire = () => { try { return JSON.parse(localStorage.getItem(CLE)); } catch { return null; } };
@@ -48,26 +50,33 @@ async function lireEmpreinte(id) {
 }
 
 // Écran à clavier numérique. `saisie(code)` rend un message d'erreur, ou "" si c'est accepté.
-function clavier({ titre, saisie, retour, extras = [] }) {
+const DOIGT = '<path d="M5 11a7 7 0 0 1 14 0v3M8 20c1-2 1-5 1-9a3 3 0 0 1 6 0c0 5 0 7-1 10M12 11c0 5 0 7-2 10M17 18v-4"/>';
+const CADENAS = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
+const LETTRES = { 2: "ABC", 3: "DEF", 4: "GHI", 5: "JKL", 6: "MNO", 7: "PQRS", 8: "TUV", 9: "WXYZ" };
+function clavier({ titre, saisie, retour, longueur = 4, beau = false, doigt, extras = [] }) {
   let code = "", occupe = false;
   const h = el("h1", { text: titre }), message = el("p", { role: "status" });
-  const points = el("div", { class: "vr-points", "aria-hidden": "true" }, el("i"), el("i"), el("i"), el("i"));
+  const points = el("div", { class: "vr-points", "aria-hidden": "true" }, ...Array.from({ length: longueur }, () => el("i")));
   const peindre = () => [...points.children].forEach((p, n) => p.classList.toggle("plein", n < code.length));
   async function taper(t) {
     if (occupe) return;
-    code = t === "⌫" ? code.slice(0, -1) : (code + t).slice(0, 4);
+    code = t === "⌫" ? code.slice(0, -1) : (code + t).slice(0, longueur);
     message.textContent = "";
     peindre();
-    if (code.length < 4) return;
+    if (code.length < longueur) return;
     occupe = true;
     const erreur = await saisie(code);
     code = ""; occupe = false; peindre();
     message.textContent = erreur || "";
   }
-  const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"].map((t) =>
-    t ? el("button", { type: "button", text: t, "aria-label": t === "⌫" ? "Effacer" : t, onclick: () => taper(t) }) : el("span"));
-  const vue = el("div", { class: "vr-ecran", role: "dialog", "aria-modal": "true", "aria-label": titre },
+  const touches = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "D", "0", "⌫"].map((t) => {
+    if (t === "D") return doigt ? el("button", { type: "button", "aria-label": "Utiliser l'empreinte", onclick: doigt }, icone(DOIGT)) : el("span");
+    return el("button", { type: "button", "aria-label": t === "⌫" ? "Effacer" : t, onclick: () => taper(t) },
+      el("b", { text: t }), LETTRES[t] ? el("small", { text: LETTRES[t] }) : null);
+  });
+  const vue = el("div", { class: beau ? "vr-ecran vr-beau" : "vr-ecran", role: "dialog", "aria-modal": "true", "aria-label": titre },
     retour ? el("div", { class: "vr-haut" }, boutonRetour("Retour", retour)) : null,
+    beau ? el("span", { class: "vr-cadenas" }, icone(CADENAS)) : null,
     h, points, message, el("div", { class: "vr-touches" }, ...touches), ...extras);
   document.body.append(vue);
   return { vue, titre: (t) => { h.textContent = t; }, dire: (t) => { message.textContent = t; } };
@@ -93,10 +102,9 @@ function verrouiller() {
   const avecDoigt = async () => {
     try { if (await lireEmpreinte(c.cred)) deverrouiller(); } catch { ecran?.dire("Utilisez votre code."); }
   };
-  ecran = clavier({ titre: "OnlyUs est verrouillé",
+  ecran = clavier({ titre: "Entrez votre code", longueur: c.n || 4, beau: true, doigt: c.cred ? avecDoigt : null,
     saisie: async (code) => { const erreur = await verifier(code); if (!erreur) deverrouiller(); return erreur; },
-    extras: [c.cred ? el("button", { type: "button", class: "lien", text: "Utiliser l'empreinte", onclick: avecDoigt }) : null,
-      el("button", { type: "button", class: "lien", text: "Code oublié", onclick: oublie })].filter(Boolean) });
+    extras: [el("button", { type: "button", class: "vr-oubli", text: "Code oublié", onclick: oublie })] });
   if (c.cred) avecDoigt();
 }
 
@@ -128,13 +136,16 @@ export function demarrerVerrou() {
 }
 
 // ----- Page Profil > Verrouillage -----
-function choisirCode(fini) {
+const ROUE = '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900 7 7M17 17l2.100 2.100M19.100 4.900 17 7M7 17l-2.100 2.100"/>';
+const HORLOGE = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+
+function choisirCode(n, fini) {
   let premier = "";
-  const c = clavier({ titre: "Créez un code", retour: () => c.vue.remove(), saisie: async (code) => {
+  const c = clavier({ titre: `Créez un code à ${n} chiffres`, longueur: n, retour: () => c.vue.remove(), saisie: async (code) => {
     if (!premier) { premier = code; c.titre("Confirmez le code"); return ""; }
-    if (code !== premier) { premier = ""; c.titre("Créez un code"); return "Les codes sont différents."; }
+    if (code !== premier) { premier = ""; c.titre(`Créez un code à ${n} chiffres`); return "Les codes sont différents."; }
     const sel = b64(hasard(16));
-    const ok = ecrire({ ...(lire() || {}), sel, hash: await empreinteCode(code, sel), essais: 0, bloque: 0 });
+    const ok = ecrire({ ...(lire() || {}), n, sel, hash: await empreinteCode(code, sel), essais: 0, bloque: 0 });
     c.vue.remove();
     if (!ok) toast("Impossible d'enregistrer le code sur cet appareil.", "erreur");
     fini();
@@ -142,42 +153,53 @@ function choisirCode(fini) {
   } });
 }
 function demanderCode(fini) {
-  const c = clavier({ titre: "Entrez votre code", retour: () => c.vue.remove(), saisie: async (code) => {
+  const c = clavier({ titre: "Code actuel", longueur: lire()?.n || 4, retour: () => c.vue.remove(), saisie: async (code) => {
     const erreur = await verifier(code);
     if (!erreur) { c.vue.remove(); fini(); }
     return erreur;
   } });
 }
 
+const coche = (oui) => el("i", { text: oui ? "✓" : "" });
+const rangee = (trace, titre, fin, faire) => el(faire ? "button" : "div", { type: faire ? "button" : null, class: "pr-champ", onclick: faire },
+  icone(trace), el("span", {}, el("strong", { text: titre })), fin);
+
+function typesDeCode(fini) {
+  const { vue, haut, fermer } = pleinEcran("pr-texte", "Code", fini);
+  haut.append(el("h1", { text: "Code" }));
+  const actuel = lire() ? lire().n || 4 : 0;
+  vue.append(el("div", { class: "pr-liste" }, ...[[0, "Aucun"], [4, "Code à 4 chiffres"], [6, "Code à 6 chiffres"]].map(([n, nom]) =>
+    rangee(CADENAS, nom, coche(n === actuel), () => {
+      if (!n) { ecrire(null); fermer(); } else choisirCode(n, fermer);
+    }))));
+}
+
+function choixDelai(fini) {
+  const fermer = () => { window.removeEventListener("hashchange", fermer); fond.remove(); };
+  const fond = el("div", { class: "vr-dlg", onclick: (e) => { if (e.target === fond) fermer(); } },
+    el("div", { role: "dialog", "aria-modal": "true", "aria-label": "Délai" }, el("h2", { text: "Délai de verrouillage" }),
+      ...DELAIS.map(([v, nom]) => el("button", { type: "button", class: "pr-champ", onclick: () => { ecrire({ ...lire(), delai: v }); fermer(); fini(); } },
+        el("span", {}, el("strong", { text: nom })), coche(v === delai(lire()))))));
+  window.addEventListener("hashchange", fermer);
+  couche(fermer, () => fond.isConnected);
+  document.body.append(fond);
+}
+
 export function creerEcranVerrou() {
   const page = el("div", { class: "pr-liste" });
-  const inter = (nom, coche, onchange) => el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": nom, checked: coche, onchange });
-  const ligne = (titre, detail, controle) => el("div", { class: "pr-champ" }, el("span", {}, el("strong", { text: titre }), el("small", { text: detail })), controle);
   async function dessiner() {
     const c = lire(), doigt = c && await empreinteDisponible();
+    const type = c ? `${c.n || 4} chiffres` : "Aucun";
     page.replaceChildren(...[
-      ligne("Verrouillage", c ? "Demandé à l'ouverture de l'application." : "L'application s'ouvre sans code.",
-        inter("Verrouillage", Boolean(c), (e) => {
-          e.target.checked = Boolean(c);
-          if (c) demanderCode(() => { ecrire(null); dessiner(); }); else choisirCode(dessiner);
-        })),
-      c ? choixDelai(c) : null,
-      doigt ? ligne("Empreinte", "Déverrouiller avec le doigt.", inter("Empreinte", Boolean(c.cred), async (e) => {
+      rangee(CADENAS, "Code", el("span", { class: "pr-choisi vr-roue" }, el("small", { text: type }), icone(ROUE), el("b", { text: "›" })),
+        () => (lire() ? demanderCode(() => typesDeCode(dessiner)) : typesDeCode(dessiner))),
+      c ? rangee(HORLOGE, "Délai", el("span", { class: "pr-choisi", text: `${DELAIS.find(([v]) => v === delai(c))[1]} ›` }), () => choixDelai(dessiner)) : null,
+      doigt ? rangee(DOIGT, "Empreinte", el("input", { type: "checkbox", role: "switch", class: "interrupteur pr-inter", "aria-label": "Empreinte", checked: Boolean(c.cred), onchange: async (e) => {
         try { ecrire({ ...lire(), cred: e.target.checked ? await creerEmpreinte() : null }); }
         catch { toast("Empreinte non activée.", "info"); }
         dessiner();
-      })) : null,
-      c ? el("button", { type: "button", class: "pr-champ pr-test", text: "Changer le code", onclick: () => demanderCode(() => choisirCode(dessiner)) }) : null,
+      } })) : null,
     ].filter(Boolean));
-  }
-  function choixDelai(c) {
-    const menu = el("div", { class: "pr-menu", role: "menu", hidden: true }, ...DELAIS.map(([v, nom]) =>
-      el("button", { type: "button", class: "pr-champ", role: "menuitemradio", "aria-checked": String(v === delai(c)),
-        onclick: () => { ecrire({ ...lire(), delai: v }); dessiner(); } }, el("span", {}, el("strong", { text: nom })), el("i", { text: v === delai(c) ? "✓" : "" }))));
-    return el("div", { class: "pr-ancre" },
-      el("button", { type: "button", class: "pr-champ", onclick: () => { menu.hidden = !menu.hidden; } },
-        el("span", {}, el("strong", { text: "Délai" })), el("span", { class: "pr-choisi", text: `${DELAIS.find(([v]) => v === delai(c))[1]} ›` })),
-      menu);
   }
   dessiner();
   return page;

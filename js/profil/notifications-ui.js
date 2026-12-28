@@ -1,7 +1,14 @@
 // Page « Notifications » du Profil : lignes en pleine largeur, sans cartes.
 import { el, toast, traduireErreur } from "../outils/ui.js";
 import * as notif from "./notifications.js";
-import { ecran } from "./editeurs.js";
+import { ecran, icone } from "./editeurs.js";
+
+const TRACES = {
+  "Notifications du téléphone": '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>',
+  "Notifications dans l'application": '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+  Contenu: '<path d="M4 5h16v11H9l-5 4z"/>',
+  Son: '<path d="M9 18V5l10-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="16" cy="16" r="3"/>',
+};
 
 const MODES = [["full", "Complètes", "Nom et aperçu du message"], ["discreet", "Discrètes", "Sans nom ni texte"]];
 const BLOQUE = {
@@ -14,7 +21,7 @@ const nomSon = () => notif.sons.SONS.find((s) => s.id === notif.lireSon())?.nom 
 function ligne(titre, detail, faire) {
   const sous = el("small", { text: detail });
   const noeud = el(faire ? "button" : "div", { type: faire ? "button" : null, class: "pr-champ", onclick: faire },
-    el("span", {}, el("strong", { text: titre }), sous));
+    TRACES[titre] ? icone(TRACES[titre]) : null, el("span", {}, el("strong", { text: titre }), sous));
   return { noeud, sous };
 }
 
@@ -126,7 +133,7 @@ export function creerCarteNotifications() {
   }
 
   const carte = el("div", { class: "pr-liste", id: "carte-notifications" },
-    synchro, tel.noeud, corpsTel, app.noeud, corpsApp);
+    synchro, tel.noeud, corpsTel, el("hr", { class: "pr-groupe" }), app.noeud, corpsApp);
 
   afficherVolume(notif.volumeCourant());
   dessiner();

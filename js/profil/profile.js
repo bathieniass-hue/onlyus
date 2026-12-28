@@ -56,11 +56,13 @@ function iconeEntree(id) {
 // Barre du crayon : elle reste en haut et devient un bloc quand les réglages l'atteignent.
 function majBarre() {
   const barre = racine?.querySelector(".pr-barre"), bloc = racine?.querySelector(".pr-bloc");
-  if (barre && bloc) barre.classList.toggle("colle", bloc.getBoundingClientRect().top <= barre.getBoundingClientRect().bottom);
+  if (barre && bloc) { const r = bloc.getBoundingClientRect(), defile = racine.scrollTop || document.scrollingElement.scrollTop;
+    barre.classList.toggle("colle", defile > 0 && r.height > 0 && r.top <= barre.getBoundingClientRect().bottom); }
 }
 
 export function init(r) {
   racine = r;
+  rebond();
   document.addEventListener("scroll", majBarre, { capture: true, passive: true });
   rendre();
   majChange(() => { if (!sous && racine.isConnected && !racine.hidden) rendre(); });   // « Nouvelle version disponible » dans la liste
@@ -70,10 +72,30 @@ export function init(r) {
 
 // la page s'affiche TOUT DE SUITE avec ce que l'appareil sait ; le serveur ne fait que la mettre à jour ensuite
 // (une connexion lente ne bloque plus rien).
+// Fin de liste : la page se soulève puis revient (seulement si elle défile).
+function rebond() {
+  let y0 = null;
+  racine.addEventListener("touchstart", () => { y0 = null; }, { passive: true });
+  racine.addEventListener("touchmove", (e) => {
+    const page = racine.firstElementChild, y = e.touches[0].clientY;
+    const bas = racine.scrollHeight > racine.clientHeight + 2 && racine.scrollTop + racine.clientHeight >= racine.scrollHeight - 2;
+    if (!page || !bas) { y0 = null; return; }
+    y0 ??= y;
+    page.style.transition = "none";
+    page.style.transform = y < y0 ? `translateY(${Math.max(-60, (y - y0) * 0.3)}px)` : "";
+  }, { passive: true });
+  for (const ev of ["touchend", "touchcancel"]) racine.addEventListener(ev, () => {
+    const page = racine.firstElementChild;
+    if (page?.style.transform) { page.style.transition = "transform .25s ease-out"; page.style.transform = ""; }
+  }, { passive: true });
+}
+
 export function show(ecran = "") {
+  const avantSous = sous, niveau = (s) => (!s ? 0 : s.startsWith("theme-") ? 2 : 1);
   sous = [...ENTREES, ...SOUS_THEME].some(([id]) => id === ecran) ? ecran : "";
   rendre();
   racine.scrollTop = 0;
+  if (avantSous !== sous) racine.firstElementChild?.classList.add(niveau(sous) >= niveau(avantSous) ? "glisse-entree" : "glisse-retour");
   chargerAppareils();
   chargerReglage();
   if (carteNotif) carteNotif.actualiser();
@@ -238,7 +260,7 @@ function construireConfidentialite() {
   texteReglage = el("small", { class: "discret" });
   majReglage();
   return el("article", { class: "carte" },
-    el("label", { class: "reglage", for: "reglage-lu" },
+    el("label", { class: "reglage", for: "reglage-lu" }, icone('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
       el("span", { class: "reglage-texte" }, el("strong", { text: "Confirmations de lecture" }), texteReglage),
       champReglage));
 }

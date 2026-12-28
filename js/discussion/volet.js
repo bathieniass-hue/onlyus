@@ -7,13 +7,17 @@ import { couche } from "../outils/navigation.js";
 let fermerCourant = null;
 export const fermerVolet = () => fermerCourant?.();
 
-export function ouvrirVolet(titre) {
+export function ouvrirVolet(titre, { plein = false } = {}) {
   fermerVolet();
   const corps = el("div", { class: "volet-corps" });
   const croix = el("button", { type: "button", class: "volet-fermer", "aria-label": "Fermer", text: "✕" });
   const tete = el("div", { class: "volet-tete" }, el("i", { "aria-hidden": "true" }), el("h3", { text: titre }), croix);
   const feuille = el("div", { class: "volet-feuille", role: "dialog", "aria-modal": "true", "aria-label": titre }, tete, corps);
   const voile = el("div", { class: "volet" }, feuille);
+  if (plein) {
+    feuille.classList.add("plein");
+    tete.prepend(el("button", { type: "button", class: "volet-retour", "aria-label": "Retour", text: "←", onclick: () => fermer() }));
+  }
 
   const haut = () => feuille.offsetHeight;                                   // hauteur du volet
   const yDemi = () => Math.max(0, haut() - Math.round(innerHeight * 0.5));   // position « à moitié » (le haut du volet à mi-écran)
@@ -55,7 +59,7 @@ export function ouvrirVolet(titre) {
     avale = true;
     feuille.classList.remove("glisse");
     const dy = y - y0;
-    if (haut() - y < innerHeight * 0.35) return fermer();
+    if (haut() - y < innerHeight * 0.35 || (plein && y0 === 0 && dy > 60)) return fermer();   // en haut : vers le bas = fermer
     agrandir(dy < -40 ? true : dy > 40 ? false : estGrand());
   };
   feuille.addEventListener("pointerup", fin);
@@ -77,7 +81,7 @@ export function ouvrirVolet(titre) {
   const finTouch = () => {
     if (t0 === null) return;
     t0 = null; feuille.classList.remove("glisse");
-    if (tdy > 100) fermer(); else aller(0);
+    if (tdy > (plein ? 70 : 100)) fermer(); else aller(0);
     tdy = 0;
   };
   corps.addEventListener("touchend", finTouch);
@@ -93,5 +97,5 @@ export function ouvrirVolet(titre) {
   voile.offsetHeight;   // déclenche l'animation d'entrée
   voile.classList.add("visible");
   aller(yDemi());
-  return { corps, fermer };
+  return { corps, fermer, tete };
 }

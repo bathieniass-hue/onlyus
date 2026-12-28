@@ -6,6 +6,8 @@ import { el, toast, heure } from "../outils/ui.js";
 import * as local from "../outils/local-db.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
+import { state } from "../outils/state.js";
+import { msgs, masques } from "./chat-partage.js";
 import { images } from "./coupe.js";
 import { messageDePhoto, ouvrirPhoto, auteurDe, ligneApercu, apercuDe, miniature, messagesPhotos, cheminDe } from "./chat-bulles.js";
 import { envoyerPhotos } from "./chat-envoi.js";
@@ -55,25 +57,62 @@ async function creerVignette(chemin) {
     return url;
   } catch { return photos.urlPhoto(chemin); }   // navigateur sans redimensionnement : la photo entière, comme avant
 }
+// Favoris (photos, épingles) : gardés sur ce téléphone.
+const CLE = "onlyus-favoris";
+const lireFavoris = () => { try { return new Set(JSON.parse(localStorage.getItem(CLE)) || []); } catch { return new Set(); } };
+function basculerFavoris(cles) {
+  const f = lireFavoris(), ajouter = cles.some((c) => !f.has(c));
+  for (const c of cles) if (ajouter) f.add(c); else f.delete(c);
+  try { localStorage.setItem(CLE, JSON.stringify([...f])); } catch { return toast("Favoris indisponibles.", "info"); }
+  toast(ajouter ? "Ajouté aux favoris" : "Retiré des favoris", "info");
+}
+const garde = (onglet, m, cle) => onglet === "tout" || (onglet === "favoris" ? lireFavoris().has(cle) : Boolean(m) && (m.sender_id === state.me.id) === (onglet === "envoye"));
+function barreOnglets(choisir) {
+  const boutons = [["tout", "Tout"], ["favoris", "Favoris"], ["recu", "Reçu"], ["envoye", "Envoyé"]].map(([cle, nom], i) =>
+    el("button", { type: "button", role: "tab", "aria-selected": String(!i), text: nom, onclick: (e) => {
+      for (const x of boutons) x.setAttribute("aria-selected", String(x === e.currentTarget));
+      choisir(cle);
+    } }));
+  return el("div", { class: "vg-onglets", role: "tablist" }, ...boutons);
+}
+const parJour = (liste, quand, faire) => {
+  let dernier = "";
+  return liste.flatMap((x) => {
+    const j = periodeDe(quand(x));
+    const titre = j !== dernier ? el("h3", { class: "vg-periode", text: j }) : null;
+    dernier = j;
+    return titre ? [titre, faire(x)] : [faire(x)];
+  });
+};
+const stickersDeLaDiscussion = () => [...msgs.values()]
+  .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && stickers.formeDe(cheminDe(m)))
+  .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(cheminDe);
+
 function voletPhotos() {
-  const { corps, fermer } = ouvrirVolet("Photos");
-  if (!photosDeLaDiscussion().length) return corps.append(volet_vide("Les photos de la discussion apparaîtront ici."));
-  grillePhotos(corps, fermer);
+  const { corps, fermer, tete } = ouvrirVolet("Photos", { plein: true });
+  grillePhotos(corps, fermer, { tete });
 }
 
 // Grille avec sélection (appui long), partagée par le volet « Photos » et l'écran d'envoi (« Dans la discussion »).
-function grillePhotos(corps, fermer) {
+function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "tout", onglets = true } = {}) {
+  const source = sticker ? stickersDeLaDiscussion : photosDeLaDiscussion;
+  let onglet = depart;
   const choisies = new Set();      // chemins sélectionnés
   const fichiers = new Map();      // chemin -> File, préparé d'avance : le partage exige un geste direct
   let avale = false, couchePosee = false;
   const grille = el("div", { class: "volet-grille" });
   const nb = el("span", { class: "vg-nb" });
-  const ordre = () => photosDeLaDiscussion().filter((c) => choisies.has(c)).reverse();   // du plus ancien au plus récent
+  const ordre = () => source().filter((c) => choisies.has(c)).reverse();   // du plus ancien au plus récent
   const bouton = (icone, libelle, auClic) => el("button", { type: "button", class: "vg-btn", "aria-label": libelle, title: libelle, onclick: auClic }, menu.icone(icone, 22));
   const barre = el("div", { class: "vg-barre", hidden: true },
-    el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: "✕", onclick: () => quitter() }), nb,
-    bouton("renvoyer", "Renvoyer", () => renvoyer()), bouton("partager", "Partager", () => partager()), bouton("supprimer", "Supprimer", () => supprimer()));
-  corps.append(barre, grille);
+    el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: tete ? "←" : "✕", onclick: () => quitter() }), nb,
+    ...(tete ? [el("button", { type: "button", class: "vg-btn", "aria-label": "Favori", text: "☆", onclick: () => { basculerFavoris([...choisies]); quitter(); dessiner(); } })] : []),
+    ...(sticker ? [] : [bouton("renvoyer", "Renvoyer", () => renvoyer()), bouton("partager", "Partager", () => partager())]), bouton("supprimer", "Supprimer", () => supprimer()));
+  if (tete) {   // sélection : la barre remplace le titre, sur la même bande
+    tete.append(barre);
+    if (onglets) corps.append(barreOnglets((o) => { onglet = o; choisies.clear(); dessiner(); }));
+    corps.append(grille);
+  } else corps.append(barre, grille);
 
   function maj() {
     const n = choisies.size;
@@ -97,12 +136,12 @@ function grillePhotos(corps, fermer) {
       if (!e.isIntersecting) continue;
       vue.unobserve(e.target);
       const img = e.target.querySelector("img");
-      vignette(e.target.dataset.chemin).then((u) => { if (u) img.src = u; }).catch(() => {});
+      (sticker ? photos.urlPhoto(e.target.dataset.chemin) : vignette(e.target.dataset.chemin)).then((u) => { if (u) img.src = u; }).catch(() => {});
     }
   });
   function tuile(chemin) {
-    const img = el("img", { alt: "", draggable: "false", decoding: "async" });
-    const t = el("button", { type: "button", class: "vg-tuile", "aria-label": "Voir la photo" }, img, el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
+    const img = el("img", { alt: "", draggable: "false", decoding: "async", onload: () => t.classList.add("prete") });
+    const t = el("button", { type: "button", class: sticker ? "vg-tuile contenir" : "vg-tuile", "aria-label": sticker ? "Voir le sticker" : "Voir la photo" }, img, el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
     t.dataset.chemin = chemin;
     if (photos.estVideo(chemin)) t.classList.add("est-video");
     vue.observe(t);
@@ -118,22 +157,22 @@ function grillePhotos(corps, fermer) {
     t.addEventListener("click", () => {
       if (avale) { avale = false; return; }   // le relâchement qui suit l'appui long ne compte pas
       if (choisies.size) return basculer(chemin);
+      if (sticker) return photos.blobPhoto(chemin).then((blob) => {
+        if (!blob) return toast("Sticker pas encore disponible.", "info");
+        fermer(); stickers.ouvrirFiche({ blob, forme: stickers.formeDe(chemin), contour: stickers.contourDe(chemin) });
+      });
       const m = messageDePhoto(chemin);
       if (m && m.media) ouvrirPhoto(m, fermer, true); else photos.ouvrirVisionneuse({ chemin });
     });
     return t;
   }
   function dessiner() {
-    const chemins = photosDeLaDiscussion();
-    for (const c of [...choisies]) if (!chemins.includes(c)) choisies.delete(c);   // photos supprimées entre-temps
-    if (!chemins.length) return fermer();
-    let dernier = "";
-    grille.replaceChildren(...chemins.flatMap((c) => {
-      const periode = periodeDe(messageDePhoto(c)?.created_at);
-      const titre = periode !== dernier ? el("h3", { class: "vg-periode", text: periode }) : null;
-      dernier = periode;
-      return titre ? [titre, tuile(c)] : [tuile(c)];
-    }));
+    const tous = source();
+    for (const c of [...choisies]) if (!tous.includes(c)) choisies.delete(c);   // éléments supprimés entre-temps
+    if (!tete && !tous.length) return fermer();
+    const chemins = tous.filter((c) => garde(onglet, messageDePhoto(c), c));
+    grille.replaceChildren(...parJour(chemins, (c) => messageDePhoto(c)?.created_at, tuile));
+    if (!chemins.length) grille.append(volet_vide(sticker ? "Aucun sticker ici." : "Aucune photo ici."));
     maj();
   }
 
@@ -174,46 +213,91 @@ function grillePhotos(corps, fermer) {
 
 function periodeDe(quand) {
   if (!quand) return "Plus anciennes";
-  const d = new Date(quand), ici = new Date();
-  if (d.toDateString() === ici.toDateString()) return "Aujourd'hui";
-  if (d.getMonth() === ici.getMonth() && d.getFullYear() === ici.getFullYear()) return "Ce mois-ci";
-  return d.toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+  const d = new Date(quand), hier = new Date();
+  if (d.toDateString() === hier.toDateString()) return "Aujourd'hui";
+  hier.setDate(hier.getDate() - 1);
+  if (d.toDateString() === hier.toDateString()) return "Hier";
+  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function voletEpingles() {
-  const { corps } = ouvrirVolet("Épinglés");
-  const liste = elementsEpingles();
-  if (!liste.length) return corps.append(volet_vide("Aucun message épinglé. Appuyez longuement sur un message pour l'épingler."));
-  corps.append(...liste.map(({ id, m }) => { const voir = el("button", { type: "button", class: "volet-ligne", onclick: () => ouvrirPuis(() => allerAuMessage(id)) },
-    el("span", { class: "epingle-corps" },
-      el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
-      ligneApercu(m ? apercuDe(m) : { texte: "Chargement…" }, 140),
-      el("small", { text: m ? `${heure(m.created_at)} · Voir le message ›` : "" })),
-    m && m.media ? miniature(m, "miniature grande") : null);
-    const rang = el("div", { class: "vg-epingle" }, voir, el("button", { type: "button", class: "vg-retirer", text: "Désépingler", onclick: async (e) => {
-      const b = e.currentTarget;
-      b.disabled = true;
-      await basculerEpingle(id);
-      if (elementsEpingles().some((x) => x.id === id)) { b.disabled = false; return toast("Impossible de désépingler pour le moment.", "info"); }
-      rang.remove();
-      if (!corps.querySelector(".vg-epingle")) corps.append(volet_vide("Aucun message épinglé."));
-    } }));
-    return rang;
-  }));
+  const { corps, tete } = ouvrirVolet("Épinglés", { plein: true });
+  const choisies = new Set();
+  let onglet = "tout", avale = false;
+  const liste = el("div");
+  const nb = el("span", { class: "vg-nb" });
+  const bouton = (libelle, texte, auClic) => el("button", { type: "button", class: "vg-btn", "aria-label": libelle, title: libelle, onclick: auClic }, texte);
+  const barre = el("div", { class: "vg-barre", hidden: true },
+    bouton("Annuler la sélection", "←", () => quitter()), nb,
+    bouton("Favori", "☆", () => { basculerFavoris([...choisies]); quitter(); }),
+    bouton("Désépingler", menu.icone("supprimer", 22), async () => { for (const id of [...choisies]) await basculerEpingle(id); quitter(); }));
+  tete.append(barre);
+  corps.append(barreOnglets((o) => { onglet = o; quitter(); }), liste);
+  function quitter() { choisies.clear(); dessiner(); }
+  function basculer(id) {
+    if (!choisies.size) couche(quitter, () => choisies.size > 0);
+    if (!choisies.delete(id)) choisies.add(id);
+    dessiner();
+  }
+  function ligne({ id, m }) {
+    let minuteur = 0;
+    const lacher = () => clearTimeout(minuteur);
+    const voir = el("button", { type: "button", class: "volet-ligne", onclick: () => {
+      if (avale) { avale = false; return; }
+      if (choisies.size) return basculer(id);
+      ouvrirPuis(() => allerAuMessage(id));
+    } },
+      m && m.media ? miniature(m, "miniature grande") : null,
+      el("span", { class: "epingle-corps" },
+        el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
+        ligneApercu(m ? apercuDe(m) : { texte: "Chargement…" }, 140),
+        el("small", { text: m ? heure(m.created_at) : "" })));
+    voir.addEventListener("pointerdown", () => { avale = false; lacher(); minuteur = setTimeout(() => { avale = true; navigator.vibrate?.(15); basculer(id); }, 450); });
+    for (const n of ["pointerup", "pointercancel", "pointerleave"]) voir.addEventListener(n, lacher);
+    voir.addEventListener("contextmenu", (e) => e.preventDefault());
+    const epingle = el("button", { type: "button", class: "vg-punaise", "aria-label": "Désépingler", onclick: async () => { await basculerEpingle(id); dessiner(); } });
+    epingle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6"/></svg>';
+    return el("div", { class: choisies.has(id) ? "vg-epingle choisie" : "vg-epingle" }, voir, epingle);
+  }
+  function dessiner() {
+    barre.hidden = !choisies.size;
+    nb.textContent = String(choisies.size);
+    const l = elementsEpingles().filter(({ id, m }) => garde(onglet, m, id))
+      .sort((a, b) => new Date(b.m?.created_at || 0) - new Date(a.m?.created_at || 0));
+    liste.replaceChildren(...parJour(l, (x) => x.m?.created_at, ligne));
+    if (!l.length) liste.append(volet_vide(onglet === "tout" ? "Aucun message épinglé. Appuyez longuement sur un message pour l'épingler." : "Rien ici."));
+  }
+  dessiner();
 }
 
 async function voletStickers() {
-  const { corps, fermer } = ouvrirVolet("Stickers");
-  let liste = [];
-  try { liste = await stickers.lister(); } catch { return corps.append(volet_vide("Stickers indisponibles sur cet appareil.")); }
-  const grille = el("div", { class: "volet-grille" },
-    el("button", { type: "button", class: "volet-creer", text: "+ Créer", onclick: () => { fermer(); ouvrirPuis(stickers.creerNouveau); } }));
-  for (const s of liste) {
-    const url = URL.createObjectURL(s.blob);
-    grille.append(el("button", { type: "button", "aria-label": "Envoyer le sticker", onclick: () => { fermer(); ouvrirPuis(() => stickers.envoyerEnregistre(s)); } },
-      el("img", { src: url, alt: "", onload: () => URL.revokeObjectURL(url) })));
+  const { corps, fermer, tete } = ouvrirVolet("Stickers", { plein: true });
+  const zone = el("div");
+  const favoris = el("div", { class: "volet-grille" });
+  corps.append(barreOnglets(montrer), zone);
+  // Favoris : la bibliothèque de stickers favoris (envoi d'un toucher) et la création.
+  async function montrer(o) {
+    zone.replaceChildren();
+    tete.querySelector(".vg-barre")?.remove();
+    if (o !== "favoris") {
+      const bloc = el("div");
+      zone.append(bloc);
+      grillePhotos(bloc, fermer, { tete, sticker: true, depart: o, onglets: false });
+      return;
+    }
+    favoris.replaceChildren(el("button", { type: "button", class: "volet-creer", text: "+ Créer", onclick: () => { fermer(); ouvrirPuis(stickers.creerNouveau); } }),
+      ...[0, 1].map(() => el("span", { class: "vg-attente" })));
+    zone.append(favoris);
+    let l;
+    try { l = (await stickers.lister()).filter((s) => s.favori); } catch { return zone.replaceChildren(volet_vide("Stickers indisponibles sur cet appareil.")); }
+    for (const x of favoris.querySelectorAll(".vg-attente")) x.remove();
+    for (const s of l) {
+      const url = URL.createObjectURL(s.blob);
+      favoris.append(el("button", { type: "button", "aria-label": "Envoyer le sticker", onclick: () => { fermer(); ouvrirPuis(() => stickers.envoyerEnregistre(s)); } },
+        el("img", { src: url, alt: "", onload: () => URL.revokeObjectURL(url) })));
+    }
   }
-  corps.append(grille);
+  montrer("tout");
 }
 
 function photosDeLaDiscussion() {

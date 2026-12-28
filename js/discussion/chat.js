@@ -77,12 +77,14 @@ export function init(racine) {
   const action = (nom, trace, faire) => {
     const bloc = el("span", { class: "bloc", "aria-hidden": "true" });
     bloc.innerHTML = `<svg viewBox="0 0 24 24">${trace}</svg>`;
-    return el("button", { type: "button", "aria-haspopup": "dialog", onclick: faire }, bloc, el("small", { text: nom }));
+    return el("button", { type: "button", "aria-haspopup": "dialog", "data-nom": nom, onclick: faire }, bloc, el("small", { text: nom }));
   };
   const actionsHaut = el("div", { class: "chat-actions" },
     action("Photos", '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/>', voletPhotos),
     action("Épinglés", '<path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6"/>', voletEpingles),
-    action("Stickers", '<path d="M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h7l7-7V7a4 4 0 0 0-4-4zM14 21v-3a4 4 0 0 1 4-4h3M8 10h.01M15 10h.01M8.500 14c1 1.200 2.200 1.700 3.500 1.600"/>', voletStickers));
+    action("Stickers", '<path d="M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h7l7-7V7a4 4 0 0 0-4-4zM14 21v-3a4 4 0 0 1 4-4h3M8 10h.01M15 10h.01M8.500 14c1 1.200 2.200 1.700 3.500 1.600"/>', voletStickers),
+    action("Fichier", '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>', () => toast("Fichiers : bientôt disponible", "info")),
+    action("Musique", '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', () => toast("Musique : bientôt disponible", "info")));
   racine.append(
     actionsHaut,
     ui.chat = el("div", { class: "chat compact" },
@@ -198,9 +200,19 @@ let finAnimation = 0;
 export function show(ecran = "") {
   const compact = ecran !== "conversation";
   clearTimeout(finAnimation);
+  const change = ui.chat.classList.contains("compact") !== compact;
+  const avant = ui.chat.getBoundingClientRect();
   ui.chat.classList.add("anime"); ui.chat.parentElement.classList.add("anime");
   ui.chat.classList.toggle("compact", compact);
   ui.chat.parentElement.classList.toggle("compacte", compact);
+  // La mise en page change UNE fois ; seule l'apparence est animée (pas de recalcul à chaque image).
+  if (change && avant.height && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const apres = ui.chat.getBoundingClientRect();
+    ui.chat.animate(compact
+      ? [{ transform: `translateY(${avant.top - apres.top}px)`, opacity: .5 }, { transform: "none", opacity: 1 }]
+      : [{ clipPath: `inset(${Math.max(0, avant.top - apres.top)}px ${Math.max(0, apres.right - avant.right)}px ${Math.max(0, apres.bottom - avant.bottom)}px ${Math.max(0, avant.left - apres.left)}px round 24px)` }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }],
+      { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
   finAnimation = setTimeout(() => { ui.chat.classList.remove("anime"); ui.chat.parentElement.classList.remove("anime"); verifierLecture(); }, 320);
   rendre();
   // La photo de l'autre a pu changer depuis la dernière visite (les profils ne sont pas diffusés en temps réel).

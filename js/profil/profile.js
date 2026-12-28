@@ -143,9 +143,9 @@ function rendre() {
           avatarMoi, el("span", { class: "pr-dans" }, icone(ICONE_PHOTO)))),
       zonePhoto,
       el("div", { class: "pr-liste" },
-        ligneChamp(ICONE_NOM, "Nom", me.display_name, "Toucher pour modifier. Visible par votre moitié.", () => modifierChamp("display_name", "Nom", 40, true)),
-        ligneChamp(ICONE_STATUT, "Statut", me.status_text || "Ajouter un statut", "Une courte phrase sous votre nom.", () => modifierChamp("status_text", "Statut", 80, false)),
-        el("div", { class: "pr-champ pr-fixe" }, icone(ICONE_EMAIL), el("span", {}, el("small", { text: "E-mail" }), el("strong", { text: state.user.email }), el("small", { text: "Adresse de connexion, non modifiable." }))))],
+        ligneChamp(ICONE_NOM, "Nom", me.display_name, () => modifierChamp("display_name", "Nom", 40, true)),
+        ligneChamp(ICONE_STATUT, "Statut", me.status_text || "Ajouter un statut", () => modifierChamp("status_text", "Statut", 80, false)),
+        el("div", { class: "pr-champ pr-fixe" }, icone(ICONE_EMAIL), el("span", {}, el("small", { text: "E-mail" }), el("strong", { text: state.user.email }))))],
     confidentialite: () => [carteConfidentialite],
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
@@ -209,8 +209,8 @@ const ICONE_STATUT = '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v
 const ICONE_EMAIL = '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>';
 const champPhoto = el("input", { type: "file", accept: "image/jpeg,image/png,image/webp", onchange: choisirFichier });
 
-const ligneChamp = (trace, nom, valeur, aide, faire) => el("button", { type: "button", class: "pr-champ", onclick: faire },
-  icone(trace), el("span", {}, el("small", { text: nom }), el("strong", { text: valeur }), el("small", { text: aide })));
+const ligneChamp = (trace, nom, valeur, faire) => el("button", { type: "button", class: "pr-champ", onclick: faire },
+  icone(trace), el("span", {}, el("small", { text: nom }), el("strong", { text: valeur })), el("i", { text: "›", "aria-hidden": "true" }));
 
 function modifierChamp(colonne, titre, max, obligatoire) {
   editerTexte({ titre, valeur: state.me[colonne] || "", max, obligatoire, enregistrer: (v) => attendre("profil", () => enregistrer(colonne, v)) });

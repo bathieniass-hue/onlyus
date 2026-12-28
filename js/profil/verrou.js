@@ -7,9 +7,9 @@ import { sb } from "../outils/supabase.js";
 import { retirerAvantDeconnexion } from "./notifications.js";
 
 const CLE = "onlyus-verrou";
-const DELAIS = [[0, "Immédiatement"], [30000, "30 secondes"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"], [1800000, "30 minutes"]];
-const delai = (c) => (DELAIS.some(([v]) => v === c?.delai) ? c.delai : 60000);
-const INACTIFS = [[0, "Jamais"], [30000, "30 secondes"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"], [1800000, "30 minutes"]];
+const DELAIS = [[0, "Immédiatement"], [15000, "15 secondes"], [30000, "30 secondes"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"], [1800000, "30 minutes"]];
+const delai = (c) => (DELAIS.some(([v]) => v === c?.delai) ? c.delai : 15000);
+const INACTIFS = [[0, "Jamais"], [15000, "15 secondes"], [30000, "30 secondes"], [60000, "1 minute"], [120000, "2 minutes"], [300000, "5 minutes"], [1800000, "30 minutes"]];
 const inactif = (c) => (INACTIFS.some(([v]) => v === c?.inactif) ? c.inactif : 120000);
 let dernierToucher = Date.now();
 let choixFichier = 0;   // sélecteur de photo ouvert : ce n'est pas une absence

@@ -99,7 +99,7 @@ export function creerMenuTheme(options = {}) {
       el("button", { type: "button", class: "entree", onclick: options.fond || (() => ouvrirFonds(rafraichir)) },
         el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Personnalisé (toucher pour changer)" : "Photos et couleurs" })), el("i", { text: "›" })),
       creerPartage()),
-    reinit);
+    reinit, el("p", { class: "pr-aide", text: "Remet la police, les tailles et le fond d'origine." }));
   const traces = ['<path d="M5 20 12 4l7 16M8 14h8"/>', '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
     '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m21 16-5-5-8 8"/>', '<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>'];
   [...page.querySelector("nav").children].forEach((ligne, n) => { if (traces[n]) ligne.prepend(icone(traces[n])); });

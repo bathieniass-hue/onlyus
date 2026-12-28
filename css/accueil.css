@@ -74,6 +74,8 @@ body[data-vue="discussion"]:has(#vue-discussion.compacte) .topbar { background: 
 .chat-actions button:nth-child(3) .bloc { background: linear-gradient(160deg, #3fb0ff, #0866ee); }
 .chat-actions svg { width: 26px; height: 26px; stroke: var(--c-fff); stroke-width: 2; }
 .chat-actions small { font-weight: 700; }
+.chat-actions button[data-nom="Fichier"] .bloc { background: linear-gradient(160deg, #3fd99a, #0a9d62); }
+.chat-actions button[data-nom="Musique"] .bloc { background: linear-gradient(160deg, #ffb347, #f2780c); }
 .chat.compact { border-color: var(--c-fff); border-radius: 26px; box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
 @media (prefers-reduced-motion: reduce) { #vue-discussion.anime, body[data-ecran="app"] .topbar { transition: none; } }
 

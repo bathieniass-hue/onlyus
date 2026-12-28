@@ -1,6 +1,7 @@
 // Thème de discussion (V0.17) : taille et police des messages, réglées dans Profil > Thème de discussion.
 // Chaque réglage a son écran (Police, Taille) avec un aperçu fixe. Réglage PERSONNEL, gardé sur cet appareil (localStorage) : rien n'est envoyé au serveur, et il s'applique tout de suite,
 // même hors connexion. Les polices sont celles du téléphone (aucun téléchargement : l'application reste rapide et privée).
+import { icone } from "../profil/editeurs.js";
 import { el } from "../outils/ui.js";
 import { state } from "../outils/state.js";
 import { elementMessage } from "./chat.js";
@@ -99,6 +100,9 @@ export function creerMenuTheme(options = {}) {
         el("span", {}, el("strong", { text: "Fond" }), el("small", { text: aUnFond() ? "Personnalisé (toucher pour changer)" : "Photos et couleurs" })), el("i", { text: "›" })),
       creerPartage()),
     reinit);
+  const traces = ['<path d="M5 20 12 4l7 16M8 14h8"/>', '<path d="M4 7V5h16v2M12 5v14M9 19h6"/>',
+    '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m21 16-5-5-8 8"/>', '<path d="M12 20s-8-5-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z"/>'];
+  [...page.querySelector("nav").children].forEach((ligne, n) => { if (traces[n]) ligne.prepend(icone(traces[n])); });
   return page;
 }
 

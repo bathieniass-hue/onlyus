@@ -66,8 +66,7 @@ export function creerEcranMaj() {
     el("p", {}, el("strong", { text: `Version installée : ${VERSION}` })), etat, boutonMaj(etat),
     el("p", { class: "pr-aide", text: "Installe la dernière version de l'application." }),
     el("p", { class: "discret", text: "Les messages en cours d'écriture sont conservés par l'appareil. Si rien ne change, fermez puis rouvrez l'application." }),
-    state.me?.role === "owner" && el("button", { type: "button", class: "btn btn-secondaire", text: "Personnaliser l'écran", onclick: personnaliser }),
-    state.me?.role === "owner" && el("p", { class: "pr-aide", text: "Choisit la photo de l'écran de mise à jour." }));
+    state.me?.role === "owner" && el("button", { type: "button", class: "btn btn-secondaire", text: "Personnaliser l'écran", onclick: personnaliser }));
 }
 
 // ---------- Écran plein écran, avec photo de fond facultative ----------

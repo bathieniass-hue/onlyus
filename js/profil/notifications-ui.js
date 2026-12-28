@@ -75,7 +75,6 @@ export function creerCarteNotifications() {
     notif.sons.jouer(s === "aucun" ? notif.sons.SON_DEFAUT : s, Number(curseur.value));   // on entend le nouveau volume
   }
 
-  const synchro = el("p", { class: "discret pr-note", role: "status", text: "En attente de connexion.", hidden: true });
 
   function dessiner() {
     const actif = etat === "actif" && notif.modeCourant() !== "off";
@@ -88,10 +87,9 @@ export function creerCarteNotifications() {
     btnTest.disabled = occupe;
     const dedans = notif.alertesApp();
     btnApp.checked = dedans;
-    app.sous.textContent = dedans ? "Alertes quand l'application est ouverte." : "Aucune alerte dans l'application.";
+    app.sous.textContent = dedans ? "Alertes quand l'app est ouverte." : "Aucune alerte dans l'application.";
     corpsApp.hidden = !dedans;
-    synchro.hidden = !notif.reglagesEnAttente();
-  }
+    }
 
   // l'écran s'affiche tout de suite avec les réglages de l'appareil ; le serveur ne fait que confirmer ensuite.
   async function actualiser() {
@@ -133,12 +131,10 @@ export function creerCarteNotifications() {
   }
 
   const carte = el("div", { class: "pr-liste", id: "carte-notifications" },
-    synchro, tel.noeud, corpsTel, el("hr", { class: "pr-groupe" }), app.noeud, corpsApp);
+    tel.noeud, corpsTel, el("hr", { class: "pr-groupe" }), app.noeud, corpsApp);
 
   afficherVolume(notif.volumeCourant());
   dessiner();
-  // La page est recréée à chaque affichage : on se retire de la liste dès qu'elle n'est plus à l'écran.
-  const quitter = notif.onChange(() => { if (!carte.isConnected) { quitter(); return; } synchro.hidden = !notif.reglagesEnAttente(); });
   return { carte, actualiser };
 }
 

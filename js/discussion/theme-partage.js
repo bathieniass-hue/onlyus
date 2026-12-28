@@ -120,20 +120,20 @@ export function basculer(actif) {
 
 /** Interrupteur affiché dans Profil > Thème de discussion. */
 export function creerPartage() {
-  const champ = el("input", { type: "checkbox", role: "switch", class: "interrupteur", "aria-label": "Même thème que ma moitié" });
+  const champ = el("input", { type: "checkbox", role: "switch", class: "interrupteur", "aria-label": "Thème en commun" });
   const aide = el("small", {});
   const maj = () => {
     champ.checked = Boolean(meta().actif);
     champ.disabled = !disponible;
     aide.textContent = !disponible ? "Pas encore disponible"
-      : champ.checked ? "Activé pour vous deux" : "Désactivé";
+      : champ.checked ? "Le même pour vous deux" : "Chacun le sien";
   };
   champ.onchange = () => {
     basculer(champ.checked);
     maj();
     if (!navigator.onLine) toast("Envoyé à votre moitié au retour de la connexion", "info");
   };
-  const bloc = el("label", { class: "entree partage-theme" }, el("span", {}, el("strong", { text: "Même thème que ma moitié" }), aide), champ);
+  const bloc = el("label", { class: "entree partage-theme" }, el("span", {}, el("strong", { text: "Thème en commun" }), aide), champ);
   const suivre = () => { if (bloc.isConnected) maj(); else window.removeEventListener("onlyus:partage", suivre); };
   window.addEventListener("onlyus:partage", suivre);
   maj();

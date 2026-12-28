@@ -302,3 +302,11 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 #vue-profil .appareil .pr-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
 .pr-aide { margin: 2px 0 8px; padding: 0 18px; color: var(--gris); font-size: .85rem; text-align: center; }
 .pr-volume .pr-aide { margin: 0; padding: 0; text-align: left; }
+
+/* --- Touches étirées sur les côtés, « Code oublié » en texte seul --- */
+.vr-beau { gap: min(8px, 1vh); }
+.vr-beau .vr-touches { grid-template-columns: repeat(3, min(96px, 26vw)); column-gap: min(26px, 6vw); row-gap: min(10px, 1.2vh); }
+.vr-beau .vr-touches button { height: min(66px, 8.2vh); }
+.vr-beau .vr-cadenas { flex: none; width: 44px; height: 44px; }
+.vr-oubli { border: 0; background: none; }
+.vr-beau .vr-haut .btn-retour, .vr-beau .vr-haut button { color: #fff; background: rgba(40, 70, 190, .45); }

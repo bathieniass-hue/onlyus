@@ -141,7 +141,7 @@ const HORLOGE = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
 
 function choisirCode(n, fini) {
   let premier = "";
-  const c = clavier({ titre: `Créez un code à ${n} chiffres`, longueur: n, retour: () => c.vue.remove(), saisie: async (code) => {
+  const c = clavier({ titre: `Créez un code à ${n} chiffres`, longueur: n, beau: true, retour: () => c.vue.remove(), saisie: async (code) => {
     if (!premier) { premier = code; c.titre("Confirmez le code"); return ""; }
     if (code !== premier) { premier = ""; c.titre(`Créez un code à ${n} chiffres`); return "Les codes sont différents."; }
     const sel = b64(hasard(16));
@@ -153,7 +153,7 @@ function choisirCode(n, fini) {
   } });
 }
 function demanderCode(fini) {
-  const c = clavier({ titre: "Code actuel", longueur: lire()?.n || 4, retour: () => c.vue.remove(), saisie: async (code) => {
+  const c = clavier({ titre: "Code actuel", longueur: lire()?.n || 4, beau: true, retour: () => c.vue.remove(), saisie: async (code) => {
     const erreur = await verifier(code);
     if (!erreur) { c.vue.remove(); fini(); }
     return erreur;

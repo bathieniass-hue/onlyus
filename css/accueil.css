@@ -290,3 +290,15 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 .vr-oubli { min-height: 44px; padding: 0 40px; border-radius: 99px; border: 1.5px solid #4f63d8; background: rgba(40, 70, 190, .25); color: #fff; font: inherit; }
 .entrees > * > .pr-trait { flex: none; margin-right: 14px; }
 .entrees > * > i { margin-left: auto; }
+
+/* --- Haut resserré, icônes en blocs comme Sécurité, explications --- */
+#vue-profil .page:not(.pr) { padding-top: 0; }
+#vue-profil .page:not(.pr) .sous-entete + *, #vue-profil .page:not(.pr) > :first-child, #vue-profil .page:not(.pr) .carte:first-child { margin-top: 0; padding-top: 4px; }
+#vue-profil .liste-securite { margin-top: 0; }
+#vue-profil .pr-champ > .pr-trait, #vue-profil .entrees > * > .pr-trait, #vue-profil .reglage > .pr-trait, #vue-profil .appareil .pr-ico, .pr-ecran .pr-champ > .pr-trait {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--c100); color: var(--c700); }
+#vue-profil .pr-champ > .pr-trait svg, #vue-profil .entrees > * > .pr-trait svg, #vue-profil .reglage > .pr-trait svg, .pr-ecran .pr-champ > .pr-trait svg { width: 20px; height: 20px; }
+#vue-profil .appareil .pr-ico { margin-right: 10px; }
+#vue-profil .appareil .pr-ico svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }
+.pr-aide { margin: 2px 0 8px; padding: 0 18px; color: var(--gris); font-size: .85rem; text-align: center; }
+.pr-volume .pr-aide { margin: 0; padding: 0; text-align: left; }

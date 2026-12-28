@@ -1,3 +1,3 @@
-# V0.22.0
+# V0.22.1
 
-Remplacer ces fichiers (mêmes dossiers) sur GitHub, puis rouvrir l’application. Aucun SQL.
+Après la V0.22.0 : remplacer ces fichiers (mêmes dossiers) sur GitHub, puis rouvrir l’application. Aucun SQL.

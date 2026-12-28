@@ -310,3 +310,11 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 .vr-beau .vr-cadenas { flex: none; width: 44px; height: 44px; }
 .vr-oubli { border: 0; background: none; }
 .vr-beau .vr-haut .btn-retour, .vr-beau .vr-haut button { color: #fff; background: rgba(40, 70, 190, .45); }
+
+/* --- Touches rondes, écartées vers les côtés --- */
+.vr-beau .vr-touches { grid-template-columns: repeat(3, min(72px, 9vh)); column-gap: min(56px, 13vw); }
+.vr-beau .vr-touches button { height: min(72px, 9vh); }
+/* --- Sous-écrans du Profil : le défilement s'arrête au dernier réglage --- */
+#vue-profil:has(.sous-entete) { background: var(--c-fff); }
+#vue-profil .page:not(.pr) { min-height: 0; }
+#vue-profil { overscroll-behavior: none; }

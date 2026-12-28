@@ -49,7 +49,7 @@
 /* curseurs du thème ; le texte du partage ne pousse jamais l'interrupteur */
 .theme-reglage + .theme-reglage { margin-top: 14px; }
 .theme-reglage label { font-weight: 600; color: var(--c900); }
-.page-theme .partage-theme span { flex: 1; min-width: 0; }
+.page-theme .partage-theme > span:not(.pr-trait) { flex: 1; min-width: 0; }
 
 /* fenêtre Thème ouverte depuis la discussion (qui reste visible : c'est l'aperçu) */
 .fenetre-theme { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
@@ -75,8 +75,7 @@
 
 /* écrans du fond dans la fenêtre Thème. Aperçu et cadrage l'agrandissent (le cadrage doit garder la forme de l'écran). */
 .fenetre-panneau { position: relative; overflow: hidden; }
-.fenetre-panneau:has(> .fond-palette) { height: 58dvh; }
-.fenetre-panneau:has(> .fond-editeur) { height: 100dvh; max-height: 100dvh; border-radius: 0; }
+.fenetre-panneau:has(> .fond-editeur), .fenetre-panneau:has(> .fond-palette) { height: 100dvh; max-height: 100dvh; border-radius: 0; }
 .fenetre-panneau > .fond-editeur, .fenetre-panneau > .fond-palette { position: absolute; }
 .fenetre-corps .fonds-corps { overflow: visible; margin: 0 -12px; }
 
@@ -84,3 +83,11 @@
 .msgs .bulle:has(> p) { line-height: calc(1.08rem * var(--msg-echelle, 1) * 1.45 * var(--msg-interligne, 1)); }
 .msgs .bulle:has(> p .emo) { line-height: calc(1.08rem * var(--msg-echelle, 1) * max(1.55 * var(--msg-interligne, 1), 1.38 * var(--msg-emoji, 1))); }   /* plancher : les emojis ne se chevauchent pas */
 .msgs .bulle:has(> p) > :not(p, small) { line-height: 1.45; }
+
+/* Fenêtre ⋮ > Thème : mêmes icônes encadrées que dans le Profil, réinitialisation centrée. */
+.fenetre-theme .entrees > * > .pr-trait { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--c100); color: var(--c700); }
+.fenetre-theme .entrees > * > .pr-trait svg { width: 20px; height: 20px; }
+.fenetre-theme .th-retablir { display: block; width: 100%; min-height: 44px; margin: 8px 0 0; border: 0; background: none; text-align: center; }
+/* Sélecteur de couleurs : tout doit tenir à l'écran. */
+.fond-palette > div { max-height: 100%; }
+.fond-palette .fond-apercu { flex: none; height: 20dvh; min-height: 0; aspect-ratio: auto; }

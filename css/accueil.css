@@ -246,3 +246,40 @@ body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { ba
 #vue-profil .maj > .btn-secondaire { margin-top: 28px; }
 #vue-profil .th-retablir { display: block; width: 100%; margin: 14px 0; background: none; border: 0; text-align: center; }
 #vue-profil .maj > p:empty { display: none; }
+
+/* --- Séparateurs seulement entre groupes ; icônes à gauche --- */
+#vue-profil .entrees > *, #vue-profil .pr-champ, #vue-profil .pr-volume, #vue-profil .liste-securite li, .pr-ecran .pr-champ { border: 0 !important; }
+#vue-profil .page:not(.pr) .carte { border-bottom: 0; }
+.pr-groupe { width: 100%; margin: 6px 0; border: 0; border-top: 1px solid var(--bordure); }
+.pr-bloc > .btn { border-top: 1px solid var(--bordure); border-radius: 0; background: none; }
+#vue-profil .reglage .pr-trait { flex: none; margin-right: 14px; }
+/* --- Défilement : il s'arrête au dernier réglage --- */
+#vue-profil { overflow-x: hidden; overscroll-behavior: contain; }
+#vue-profil .pr-bloc { min-height: 0; flex: 1 0 auto; }
+#vue-profil .page { box-sizing: border-box; }
+#vue-profil .page:not(.pr) { padding-bottom: 0; }
+/* --- Glissement entre écrans --- */
+.glisse-entree { animation: glisse-entree .2s ease-out; }
+.glisse-retour { animation: glisse-retour .2s ease-out; }
+@keyframes glisse-entree { from { transform: translateX(100%); } }
+@keyframes glisse-retour { from { transform: translateX(-100%); } }
+@media (prefers-reduced-motion: reduce) { .glisse-entree, .glisse-retour { animation: none; } }
+/* --- Code et délai --- */
+.vr-roue { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; }
+.vr-dlg { position: fixed; inset: 0; z-index: 305; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, .45); }
+.vr-dlg > div { width: 100%; max-width: 340px; max-height: 100%; overflow-y: auto; border-radius: 20px; padding: 10px 0; background: var(--c-fff); box-shadow: 0 12px 40px rgba(0, 0, 0, .3); }
+.vr-dlg h2 { margin: 6px 18px; font-size: 1.1rem; }
+.vr-dlg .pr-champ { min-height: 48px; padding: 8px 18px; }
+.vr-touches button { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.vr-touches small { font-size: .65rem; }
+/* écran verrouillé illustré */
+.vr-beau { justify-content: flex-end; gap: 8px; color: #fff; background: #04092e url("../img/verrou.webp") top center / 100% auto no-repeat; }
+.vr-beau h1 { margin: 0; color: #fff; }
+.vr-beau p { color: #ffb4c8; }
+.vr-beau .vr-points i { border-color: #fff; } .vr-beau .vr-points i.plein { background: #fff; }
+.vr-beau .vr-touches { grid-template-columns: repeat(3, min(72px, 9vh)); gap: min(12px, 1.4vh) 30px; }
+.vr-beau .vr-touches button { height: min(72px, 9vh); color: #fff; background: rgba(40, 70, 190, .25); border: 1.5px solid #4f63d8; }
+.vr-cadenas { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 2px solid #4f63d8; background: #101b63; box-shadow: 0 0 16px #2f4bff; }
+.vr-oubli { min-height: 44px; padding: 0 40px; border-radius: 99px; border: 1.5px solid #4f63d8; background: rgba(40, 70, 190, .25); color: #fff; font: inherit; }
+.entrees > * > .pr-trait { flex: none; margin-right: 14px; }
+.entrees > * > i { margin-left: auto; }

@@ -115,6 +115,26 @@ function elementSupprime(m) {
     el("div", { class: "bulle" }, el("p", { class: "texte-supprime", text: "Message supprimé" }), el("small", {}, heure(m.created_at))));
 }
 
+// Cadre gris animé tant que l'image n'est pas affichée ; en cas d'échec il reste, avec « Télécharger » au centre.
+function chargerImage(cadre, img, chemin) {
+  if (img.getAttribute("src") && img.complete && img.naturalWidth) return;
+  const rate = () => {
+    cadre.classList.add("img-ratee");
+    if (cadre.querySelector(".img-telecharger")) return;
+    cadre.append(el("button", { type: "button", class: "img-telecharger", text: "Télécharger", onclick: (e) => { e.stopPropagation(); essayer(); } }));
+  };
+  function essayer() {
+    cadre.classList.remove("img-ratee");
+    cadre.querySelector(".img-telecharger")?.remove();
+    photos.urlPhoto(chemin).then((u) => { if (!u) return rate(); if (img.getAttribute("src") !== u) img.src = u; }, rate);
+  }
+  cadre.classList.add("img-attente");
+  img.onload = () => { cadre.classList.remove("img-attente", "img-ratee"); cadre.querySelector(".img-telecharger")?.remove(); };
+  img.onerror = () => { img.removeAttribute("src"); rate(); };
+  const connue = photos.urlConnue(chemin);
+  if (connue) img.src = connue; else essayer();
+}
+
 // photo dans la bulle (cadre à la bonne proportion, chargée à la demande, ouvre la visionneuse au toucher).
 function elementPhoto(m) {
   const { path, w, h } = m.media;
@@ -122,20 +142,13 @@ function elementPhoto(m) {
   cadre.style.aspectRatio = String(w && h ? Math.min(1.6, Math.max(0.7, w / h)) : 1);
   let img = imgs.get(m.id);
   if (!img) { img = el("img", { alt: "Photo", draggable: "false", decoding: "async" }); imgs.set(m.id, img); }
-  if (!img.getAttribute("src")) {
-    const connue = photos.urlConnue(path);
-    if (connue) img.src = connue;
-    else if (!img.dataset.attente) {
-      img.dataset.attente = "1";
-      photos.urlPhoto(path).then((u) => { delete img.dataset.attente; if (u) img.src = u; });   // hors ligne : on réessaiera au prochain affichage
-    }
-  }
   cadre.append(img);
+  chargerImage(cadre, img, path);
   if (m.statut === "envoi") cadre.append(el("div", { class: "photo-etat" }, el("div", { class: "spinner", "aria-hidden": "true" })));
   else if (m.statut === "echec") cadre.append(el("div", { class: "photo-etat echec" }, el("span", { text: "↻ Réessayer" })));
   else {
     const ouvrir = () => {
-      if (Date.now() - partage.derniereOuverture < 700) return;
+      if (cadre.classList.contains("img-attente") || Date.now() - partage.derniereOuverture < 700) return;
       ouvrirPhoto(m);
     };
     cadre.addEventListener("click", ouvrir);
@@ -150,10 +163,9 @@ const legendeDe = (m) => (m.media && !stickerDe(m) && m.body !== photos.LEGENDE_
 // un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
 function elementSticker(m) {
   const img = el("img", { alt: "Sticker", draggable: "false" });
-  const connue = photos.urlConnue(m.media.path);
-  if (connue) img.src = connue; else photos.urlPhoto(m.media.path).then((u) => { if (u) img.src = u; });
   const cadre = el("div", { class: `sticker-img stk-${stickerDe(m)}${stickers.contourDe(m.media.path) ? " stk-contour" : ""}` }, img);
   const gif = stickerDe(m) === "gif";
+  chargerImage(cadre, img, m.media.path);
   if (gif && m.media.w && m.media.h) img.style.aspectRatio = `${m.media.w} / ${m.media.h}`;
   if (!gif && m.media.w && m.media.h) {   // boîte maximale carrée ; l'autre côté suit les proportions
     const k = 150 / Math.max(m.media.w, m.media.h);

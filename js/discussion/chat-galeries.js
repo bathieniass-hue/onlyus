@@ -516,7 +516,7 @@ const messagesDocuments = (audio) => [...msgs.values()]
   .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && fichiers.documentDe(cheminDe(m))?.audio === audio)
   .map((m) => ({ id: m.id, sender_id: m.sender_id, created_at: m.created_at, chemin: cheminDe(m), garde: true, ...fichiers.documentDe(cheminDe(m)) }));
 export const voletMusique = ({ envoyer }) => voletListe({ titre: "Musique", vide: "Aucune musique pour le moment.", envoyer,
-  accept: "audio/*",
+  accept: fichiers.MUSIQUES,
   dessin: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', charger: async () => messagesDocuments(true) });
 export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vide: "Aucun fichier.", envoyer,
   dessin: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>',

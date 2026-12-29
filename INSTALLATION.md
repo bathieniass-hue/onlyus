@@ -1,3 +1,5 @@
-# V0.27.1
+# V0.28.0
 
-Après la V0.27.0 : remplacer chaque fichier dans SON dossier, puis fermer et rouvrir l’application. Aucun SQL.
+1. Exécuter fichiers-dans-la-discussion.sql dans Supabase (SQL Editor).
+2. Après la V0.27.1 : remplacer chaque fichier dans SON dossier (js/discussion/fichiers.js est nouveau).
+3. Mettre à jour les DEUX téléphones.

@@ -1,4 +1,5 @@
 // Discussion : volets Photos, Épinglés et Stickers.
+import * as fichiers from "./fichiers.js";
 import { ouvrirVolet } from "./volet.js";
 import * as stickers from "./stickers.js";
 import { CONVERSATION, naviguer, couche } from "../outils/navigation.js";
@@ -400,6 +401,8 @@ function voletEpingles() {
         const guet = new MutationObserver(() => { if (!document.querySelector(".stk-fiche")) { guet.disconnect(); fond.style.display = ""; } });
         guet.observe(document.body, { childList: true, subtree: true });
       } }, miniature(m, "vf-image"));
+    } else if (m?.media && fichiers.documentDe(m.media.path)) {
+      apercu = fichiers.bloc(m);
     } else if (m?.media) {
       const image = miniature(m, "vf-image");
       if (!photos.estVideo(m.media.path)) photos.urlPhoto(m.media.path).then((u) => { if (u) image.src = u; });
@@ -519,7 +522,9 @@ export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vi
     const { data, error } = await sb.from("transfers").select("*");
     if (error && !locaux.length) throw error;
     const connus = new Set(locaux.map((d) => d.id));
-    return [...locaux, ...(data || []).filter((t) => !connus.has(t.id) && new Date(t.expires_at) > new Date())];
+    const envoyes = [...msgs.values()].filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && fichiers.documentDe(cheminDe(m)))
+      .map((m) => ({ id: m.id, sender_id: m.sender_id, created_at: m.created_at, chemin: cheminDe(m), garde: true, ...fichiers.documentDe(cheminDe(m)) }));
+    return [...envoyes, ...locaux, ...(data || []).filter((t) => !connus.has(t.id) && new Date(t.expires_at) > new Date())];
   } });
 
 const poidsFichier = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
@@ -566,7 +571,16 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
     return l;
   }
   // La suppression retire le fichier pour les deux comptes : toujours confirmée.
-  function confirmer(ids) {
+  async function confirmer(ids) {
+    const messages = ids.filter((id) => elements.find((x) => x.id === id)?.chemin);
+    ids = ids.filter((id) => !messages.includes(id));
+    if (messages.length) {   // même choix que pour les photos : pour moi ou pour tout le monde
+      for (const id of messages) selectionner(id);
+      await supprimerSelection(); quitterSelection();
+      elements = elements.filter((x) => !(messages.includes(x.id) && (!msgs.get(x.id) || msgs.get(x.id).supprime || masques.has(x.id))));
+      quitter();
+    }
+    if (!ids.length) return;
     const oui = el("button", { type: "button", text: ids.length > 1 ? `Supprimer ${ids.length} fichiers` : "Supprimer le fichier", onclick: async () => {
       fermer();
       try {
@@ -583,6 +597,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
     const fermer = surcouche(feuille, "vg-tri", [el("h4", { text: "Supprimer de ce téléphone ? S’il est encore sur le serveur, il en sera aussi retiré." }), oui, el("button", { type: "button", text: "Annuler", onclick: () => fermer() })]);
   }
   async function telecharger(x) {
+    if (x.chemin) return fichiers.ouvrirDocument(x.chemin);
     if (!(await garderCopie(x))) return toast("Fichier indisponible. Vérifiez la connexion.");
     const data = (await local.lireDocument(x.id)).blob;
     const a = el("a", { href: URL.createObjectURL(data), download: x.nom });

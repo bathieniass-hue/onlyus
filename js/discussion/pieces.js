@@ -1,6 +1,7 @@
 // OnlyUs : pièces jointes. Documents = transfert temporaire (V0.10.7, panneau V0.10.10), indépendant de la file des messages.
 // les PHOTOS (galerie ou appareil photo) ne passent plus par ce transfert : elles sont remises à chat.js
 // (surPhotos) qui les envoie DANS la discussion, comme WhatsApp (voir js/photos.js).
+import { envoyerFichier } from "./chat-envoi.js";
 import { sb } from "../outils/supabase.js";
 import * as local from "../outils/local-db.js";
 import { state } from "../outils/state.js";
@@ -150,6 +151,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
   };
 
   async function choisir(f) {
+    if (f) return envoyerFichier(f);   // message dans la discussion
     annuler();
     let type;
     try { type = await verifier(f); } catch (e) { return toast(e.message); }

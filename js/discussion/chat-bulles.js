@@ -1,4 +1,5 @@
 // Discussion : affichage des messages et des photos.
+import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import { state } from "../outils/state.js";
 import { el, toast, heure, jour, avecEmojis } from "../outils/ui.js";
@@ -72,12 +73,14 @@ function estEpingle(id) {
 // aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
 // sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
+  if (m.media && fichiers.documentDe(m.media.path)) return { icone: null, texte: `📄 ${fichiers.documentDe(m.media.path).nom}` };
   if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker", sticker: true };
   if (m.media && videoDe(m)) return { icone: "photo", texte: legendeDe(m) || "Vidéo" };
   if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };
   return { icone: null, texte: m.body };
 }
 function miniature(m, classe = "miniature") {
+  if (fichiers.documentDe(cheminDe(m))) return el("span", { class: classe, text: "📄" });
   const img = el("img", { class: stickerDe(m) ? `${classe} contenir` : classe, alt: "", draggable: "false", decoding: "async" });
   if (stickerDe(m)) {
     const connue = photos.urlConnue(m.media.path);
@@ -158,7 +161,7 @@ function elementPhoto(m) {
 }
 const stickerDe = (m) => (!m.supprime && m.media && stickers.formeDe(m.media.path)) || null;
 const videoDe = (m) => (!m.supprime && m.media && video.videoDe(m.media.path)) || null;
-const legendeDe = (m) => (m.media && !stickerDe(m) && m.body !== photos.LEGENDE_DEFAUT && !(videoDe(m) && m.body === "Vidéo") ? m.body : "");
+const legendeDe = (m) => (m.media && !fichiers.documentDe(m.media.path) && !stickerDe(m) && m.body !== photos.LEGENDE_DEFAUT && !(videoDe(m) && m.body === "Vidéo") ? m.body : "");
 
 // un sticker est « libre » (pas de bulle) et ne s'ouvre jamais en plein écran.
 function elementSticker(m) {
@@ -219,7 +222,7 @@ function ouvrirBloc(groupe) {
 // avant : fonction à appeler d'abord quand on répond, renvoie ou supprime (ferme la galerie ou l'écran « Photos » ouvert dessous).
 function messagesPhotos() {
   return [...msgs.values()]
-    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !stickers.formeDe(m.media?.path || m.media_path))
+    .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && ((m.media && m.media.path) || m.media_path) && !fichiers.documentDe(cheminDe(m)) && !stickers.formeDe(m.media?.path || m.media_path))
     .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
 }
 const cheminDe = (m) => (m.media && m.media.path) || m.media_path;
@@ -280,11 +283,12 @@ export function elementMessage(premier, groupe = [premier]) {
   const pied = el("small", {}, ...marque, info, ...coches);
   // L'heure et les coches sont toujours sur leur propre ligne, sous le message.
   const sticker = !bloc && stickerDe(m);
-  const contenu = sticker ? [elementSticker(m), pied] : m.media
+  const doc = m.media && fichiers.documentDe(m.media.path);
+  const contenu = doc ? [fichiers.bloc(m, () => choisis.size > 0), pied] : sticker ? [elementSticker(m), pied] : m.media
     ? [bloc ? elementAlbum(groupe) : elementDe(m), legende ? el("div", { class: "pied-photo" }, el("p", { class: "legende" }, ...avecEmojis(legende)), pied) : pied]
     : [el("p", {}, ...avecEmojis(m.body)), pied];
   const li = el("li", { class: `msg ${moi ? "moi" : "autre"} ${m.statut === "ok" ? "" : m.statut}${epingle ? " epingle" : ""}`, "data-id": m.id, "data-ids": groupe.map((x) => x.id).join(" ") },
-    el("div", { class: sticker ? `bulle sticker${m.reply_to ? "" : " libre"}` : `bulle${m.media ? " photo" : ""}${m.media && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
+    el("div", { class: sticker ? `bulle sticker${m.reply_to ? "" : " libre"}` : `bulle${m.media && !doc ? " photo" : ""}${m.media && !doc && !legende ? " sans-legende" : ""}` }, m.reply_to ? elementCitation(m) : null, ...contenu));
   if (m.statut === "echec") {
     li.setAttribute("role", "button");
     li.tabIndex = 0;

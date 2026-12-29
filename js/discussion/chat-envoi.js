@@ -1,4 +1,5 @@
 // Discussion : envoi des textes, photos et stickers.
+import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
@@ -52,6 +53,27 @@ async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker =
   local.mettreEnAttente(msgs.get(id));
   return id;
 }
+
+async function envoyerFichier(f) {
+  if (!state.me) return;
+  const ext = fichiers.extensionDe(f.name);
+  if (!ext) return toast("Type de fichier non accepté (PDF, Word, Excel, PowerPoint, texte).", "erreur");
+  if (!f.size || f.size > 10 * 1048576) return toast("Fichier vide ou trop lourd (10 Mo maximum).", "erreur");
+  if (!confirm(`Envoyer « ${f.name} » ?`)) return;
+  const id = crypto.randomUUID(), chemin = fichiers.cheminFichier(state.me.id, id, f);
+  const blob = new Blob([f], { type: fichiers.TYPES[ext] });
+  const origine = partage.reponseA ? msgs.get(partage.reponseA) : null;
+  const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
+  partage.reponseA = null;
+  photos.retenir(chemin, blob);
+  msgs.set(id, { id, sender_id: state.me.id, body: f.name.slice(0, 200), created_at: new Date().toISOString(), statut: "envoi", reply_to, media: { path: chemin, w: null, h: null }, fichier: blob });
+  const sauvegarde = local.mettreEnAttente(msgs.get(id));
+  rendre({ versBas: true });
+  notifier();
+  await sauvegarde;
+  await transmettre(id);
+}
+export { envoyerFichier };
 
 async function envoyer(texte) {
   const body = texte.trim();

@@ -159,3 +159,6 @@
 .vis-menu-item.vis-neutre { color: #fff; }
 .vis-menu-item[hidden] { display: none; }
 .ap-bouton[aria-pressed="true"] svg path { fill: currentColor; }
+
+.vis-voile { display: none; position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, .55); touch-action: none; }
+.vis-voile:has(+ .vis-menu:not([hidden])) { display: block; }

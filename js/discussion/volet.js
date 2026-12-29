@@ -7,7 +7,7 @@ import { couche } from "../outils/navigation.js";
 let fermerCourant = null;
 export const fermerVolet = () => fermerCourant?.();
 
-export function ouvrirVolet(titre, { plein = false, entier = false } = {}) {
+export function ouvrirVolet(titre, { plein = false } = {}) {
   fermerVolet();
   const corps = el("div", { class: "volet-corps" });
   const croix = el("button", { type: "button", class: "volet-fermer", "aria-label": "Fermer", text: "✕" });
@@ -20,11 +20,15 @@ export function ouvrirVolet(titre, { plein = false, entier = false } = {}) {
   }
 
   let couleurAvant = null;
-  if (entier) feuille.classList.add("entier");
   const haut = () => feuille.offsetHeight;                                   // hauteur du volet
   const yDemi = () => Math.max(0, haut() - Math.round(innerHeight * 0.5));   // position « à moitié » (le haut du volet à mi-écran)
   const aller = (y) => { feuille.style.transform = `translateY(${y}px)`; };
-  const agrandir = (oui) => { feuille.classList.toggle("grand", oui); aller(oui ? 0 : yDemi()); };
+  const agrandir = (oui) => {
+    feuille.classList.toggle("grand", oui); aller(oui ? 0 : yDemi());
+    if (!plein) return;   // en plein écran, la barre du téléphone devient blanche elle aussi
+    couleurAvant ??= document.querySelector('meta[name="theme-color"]')?.content;
+    couleurBarre(oui ? getComputedStyle(feuille).backgroundColor : couleurAvant);
+  };
   const estGrand = () => feuille.classList.contains("grand");
 
   const fermer = () => {
@@ -68,7 +72,7 @@ export function ouvrirVolet(titre, { plein = false, entier = false } = {}) {
   feuille.addEventListener("pointerup", fin);
   feuille.addEventListener("pointercancel", fin);
   feuille.addEventListener("click", (e) => { if (avale) { avale = false; e.stopPropagation(); e.preventDefault(); } }, true);
-  feuille.addEventListener("wheel", (e) => { if (entier) return; if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
+  feuille.addEventListener("wheel", (e) => { if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
 
   // Agrandi et tout en haut du contenu : tirer vers le bas suit le doigt puis ferme le volet ; sinon le contenu défile normalement.
   let t0 = null, tdy = 0;
@@ -99,15 +103,6 @@ export function ouvrirVolet(titre, { plein = false, entier = false } = {}) {
   document.body.append(voile);
   voile.offsetHeight;   // déclenche l'animation d'entrée
   voile.classList.add("visible");
-  if (entier) {   // plein écran d'emblée, barre du téléphone blanche elle aussi
-    feuille.classList.add("glisse");   // en place sans glisser, puis la petite fenêtre grandit
-    agrandir(true);
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) feuille.animate(
-      [{ transform: "translateY(0) scale(.3)", opacity: .2, borderRadius: "28px" }, { transform: "translateY(0) scale(1)", opacity: 1, borderRadius: "0px" }],
-      { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
-    requestAnimationFrame(() => requestAnimationFrame(() => feuille.classList.remove("glisse")));
-    couleurAvant = document.querySelector('meta[name="theme-color"]')?.content;
-    couleurBarre(getComputedStyle(feuille).backgroundColor);
-  } else aller(yDemi());
+  aller(yDemi());
   return { corps, fermer, tete };
 }

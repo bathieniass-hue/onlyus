@@ -105,6 +105,27 @@ function surcouche(hote, classe, contenu) {
   const fermer = () => { if (!ouvert) return; ouvert = false; fond.classList.remove("ouvert"); setTimeout(() => fond.remove(), 220); };
   for (const n of ["pointerdown", "pointerup", "wheel"]) fond.addEventListener(n, (e) => e.stopPropagation());
   fond.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === fond) fermer(); });
+  if (classe === "vg-tri") {   // glisser vers le bas ferme la fenêtre
+    let y0 = null, dy = 0;
+    panneau.addEventListener("pointerdown", (e) => {
+      const texte = e.target.closest(".vf-texte");
+      y0 = texte && texte.scrollTop > 0 ? null : e.clientY; dy = 0;
+    });
+    panneau.addEventListener("pointermove", (e) => {
+      if (y0 === null) return;
+      dy = Math.max(0, e.clientY - y0);
+      if (dy < 8) return;
+      panneau.setPointerCapture(e.pointerId);
+      panneau.style.transition = "none"; panneau.style.transform = `translateY(${dy}px)`;
+    });
+    const lacher = () => {
+      if (y0 === null) return;
+      y0 = null; panneau.style.transition = panneau.style.transform = "";
+      if (dy > 70) fermer();
+    };
+    panneau.addEventListener("pointerup", lacher);
+    panneau.addEventListener("pointercancel", lacher);
+  }
   hote.append(fond);
   fond.offsetHeight;
   fond.classList.add("ouvert");
@@ -152,7 +173,7 @@ function touchable(t, ouvrir, basculer, enCours) {
 const envoyerDepuisVolet = (fermer, s) => () => { fermer(); ouvrirPuis(() => envoyerSticker({ blob: s.blob, forme: s.forme, contour: s.contour })); };
 
 function voletPhotos() {
-  const { corps, fermer, tete } = ouvrirVolet("Photos", { plein: true, entier: true });
+  const { corps, fermer, tete } = ouvrirVolet("Photos", { plein: true });
   let api = null;
   outilsEntete(tete, () => api);
   api = grillePhotos(corps, fermer, { tete });
@@ -318,7 +339,7 @@ function periodeDe(quand) {
 }
 
 function voletEpingles() {
-  const { corps, tete, fermer: fermerTout } = ouvrirVolet("Épinglés", { plein: true, entier: true });
+  const { corps, tete, fermer: fermerTout } = ouvrirVolet("Épinglés", { plein: true });
   const feuille = tete.parentElement;
   const choisies = new Set();
   let onglet = "tout", inverse = false;
@@ -388,10 +409,11 @@ function voletEpingles() {
       b.append(el("span", { text: texte }));
       return b;
     };
-    const fermer = surcouche(feuille, "vg-tri", [apercu, el("hr"),
+    const fermer = surcouche(feuille, "vg-tri", [el("i", { class: "vf-poignee", "aria-hidden": "true" }), apercu, el("hr"),
       action(ICONES.Favori, lireFavoris().has(id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { basculerFavoris([id]); fermer(); dessiner(); }),
       action('<path d="M4 5h16v11H9l-5 4z"/>', "Ouvrir dans la discussion", () => { fermer(); ouvrirPuis(() => allerAuMessage(id)); }),
       action('<path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6M4 4l16 16"/>', "Désépingler", async () => { fermer(); await basculerEpingle(id); dessiner(); })]);
+    if (apercu.scrollHeight <= apercu.clientHeight) apercu.style.touchAction = "none";   // texte court : on peut glisser dessus
   }
   function dessiner() {
     barre.hidden = !choisies.size;

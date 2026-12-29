@@ -189,8 +189,6 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .vg-outil { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--c900); }
 .vg-outil svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .plein .vg-barre { z-index: 2; }
-.stk-envoyer { align-self: flex-end; flex: none; width: 56px; height: 56px; margin: 8px 16px calc(12px + env(safe-area-inset-bottom)); display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--c700); }
-.stk-envoyer svg { width: 26px; height: 26px; fill: var(--c-fff); }
 /* V0.23 : plein écran blanc, menu et tri sur fond assombri, icônes au trait */
 .plein.grand > .volet-tete > i { visibility: hidden; }
 .vg-fond { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .22); opacity: 0; transition: opacity .2s ease; touch-action: none; }
@@ -227,3 +225,10 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .vf-sticker .vf-image { display: block; width: 140px; height: 140px; }
 .vf-texte { max-height: 40vh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 16px; border-radius: 16px; background: var(--c50); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .vf-poignee { flex: none; align-self: center; width: 40px; height: 4px; margin: -8px 0 8px; border-radius: 4px; background: var(--bordure); }
+/* V0.24.2 */
+.stk-feuille { position: relative; }
+.stk-envoi-fiche { position: absolute; right: 14px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); width: 56px; height: 56px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--c700); }
+.stk-envoi-fiche svg { width: 26px; height: 26px; fill: var(--c-fff); }
+.vg-epingle { border: 0; }
+.vg-carte { background: var(--c50); }
+.vg-epingle.choisie .vg-carte { background: var(--c100); }

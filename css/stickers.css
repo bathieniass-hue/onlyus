@@ -259,7 +259,7 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .doc-infos strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .doc-infos small { display: block; margin: 0; text-align: left; white-space: nowrap; }
 /* Bulle musique/fichier : largeur maximale, heure et coches dans le coin, case centrée en hauteur */
-.msgs .msg .bulle:has(> .doc-bloc) { position: relative; width: 82%; padding-block: 8px; }
+.msgs .msg .bulle:has(> .doc-bloc) { position: relative; width: 82%; padding: 12px; }   /* même espace en haut, à gauche et en bas */
 .msg .bulle > .doc-bloc { width: auto; }
 .msgs .bulle:not(.photo):not(.sticker) > .doc-bloc + small { position: absolute; right: 10px; bottom: 6px; margin: 0; pointer-events: none; }
 .doc-case svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -275,3 +275,7 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .en-pause::after { content: ""; width: 18px; height: 20px; margin-left: 4px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .eq i { animation: none; } .eq i:nth-child(odd) { transform: scaleY(.55); } }
+
+.vg-barre .vg-btn[aria-label="Supprimer"] { color: #b91c1c; }
+.vg-barre .vg-btn.vg-trois { color: var(--c700); background: transparent; }
+.plein .vg-barre .vg-btn { width: 38px; }

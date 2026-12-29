@@ -155,3 +155,7 @@
 @media (prefers-reduced-motion: reduce) { .photo-cadre.img-attente, .sticker-img.img-attente { animation: none; } }
 .video-cadre.img-attente { background: linear-gradient(100deg, var(--c50) 40%, var(--c100) 50%, var(--c50) 60%); background-size: 300% 100%; }
 .video-cadre.img-attente .video-jouer { display: none; }
+
+.vis-menu-item.vis-neutre { color: #fff; }
+.vis-menu-item[hidden] { display: none; }
+.ap-bouton[aria-pressed="true"] svg path { fill: currentColor; }

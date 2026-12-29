@@ -100,7 +100,12 @@ export function ouvrirVolet(titre, { plein = false, entier = false } = {}) {
   voile.offsetHeight;   // déclenche l'animation d'entrée
   voile.classList.add("visible");
   if (entier) {   // plein écran d'emblée, barre du téléphone blanche elle aussi
+    feuille.classList.add("glisse");   // en place sans glisser, puis la petite fenêtre grandit
     agrandir(true);
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) feuille.animate(
+      [{ transform: "translateY(0) scale(.3)", opacity: .2, borderRadius: "28px" }, { transform: "translateY(0) scale(1)", opacity: 1, borderRadius: "0px" }],
+      { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+    requestAnimationFrame(() => requestAnimationFrame(() => feuille.classList.remove("glisse")));
     couleurAvant = document.querySelector('meta[name="theme-color"]')?.content;
     couleurBarre(getComputedStyle(feuille).backgroundColor);
   } else aller(yDemi());

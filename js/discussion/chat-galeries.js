@@ -91,7 +91,7 @@ const stickersDeLaDiscussion = () => [...msgs.values()]
 
 const svg = (trace) => `<svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
 const ICONES = {
-  Favori: '<path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/>',
+  Favori: '<path d="M12 3.2c.5 0 .8.3 1 .7l2.2 4.6 5 .7c.9.1 1.2 1.2.6 1.8l-3.6 3.5.9 5c.2.9-.8 1.5-1.5 1.1L12 18.2l-4.6 2.4c-.8.4-1.7-.2-1.5-1.1l.9-5-3.6-3.5c-.6-.6-.3-1.7.6-1.8l5-.7 2.2-4.6c.2-.4.5-.7 1-.7z"/>',
   Renvoyer: '<path d="m14 5 6 6-6 6M20 11h-9a7 7 0 0 0-7 7v1"/>',
   Partager: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>',
   Supprimer: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
@@ -318,15 +318,18 @@ function periodeDe(quand) {
 }
 
 function voletEpingles() {
-  const { corps, tete } = ouvrirVolet("Épinglés", { plein: true });
+  const { corps, tete, fermer: fermerTout } = ouvrirVolet("Épinglés", { plein: true, entier: true });
+  const feuille = tete.parentElement;
   const choisies = new Set();
-  let onglet = "tout", avale = false, inverse = false;
+  let onglet = "tout", inverse = false;
   const liste = el("div");
   const nb = el("span", { class: "vg-nb" });
   const bouton = (libelle, texte, auClic) => el("button", { type: "button", class: "vg-btn", "aria-label": libelle, title: libelle, onclick: auClic }, texte);
+  const favori = bouton("Favori", "", () => { basculerFavoris([...choisies]); quitter(); });
+  favori.innerHTML = svg(ICONES.Favori);
   const barre = el("div", { class: "vg-barre", hidden: true },
     boutonRetour("Annuler la sélection", () => quitter()), nb,
-    bouton("Favori", "☆", () => { basculerFavoris([...choisies]); quitter(); }),
+    favori,
     bouton("Désépingler", menu.icone("desepingler", 22), async () => { for (const id of [...choisies]) await basculerEpingle(id); quitter(); }));
   outilsEntete(tete, () => ({
     tout: () => {
@@ -347,26 +350,48 @@ function voletEpingles() {
     dessiner();
   }
   function ligne({ id, m }) {
-    let minuteur = 0;
-    const lacher = () => clearTimeout(minuteur);
-    const voir = el("button", { type: "button", class: "volet-ligne", onclick: () => {
-      if (avale) { avale = false; return; }
-      if (choisies.size) return basculer(id);
-      ouvrirPuis(() => allerAuMessage(id));
-    } },
-      m && m.media ? miniature(m, "miniature grande") : null,
-      el("span", { class: "epingle-corps" },
+    const a = m ? apercuDe(m) : { texte: "Chargement…" };
+    const choisie = choisies.has(id);
+    const carte = el("button", { type: "button", class: m?.media ? "vg-carte avec-image" : "vg-carte" },
+      m?.media ? miniature(m, "vg-vignette") : null,
+      el("span", { class: "vg-infos" },
         el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
-        ligneApercu(m ? apercuDe(m) : { texte: "Chargement…" }, 140),
-        el("small", { text: m ? heure(m.created_at) : "" })));
-    voir.addEventListener("pointerdown", () => { avale = false; lacher(); minuteur = setTimeout(() => { avale = true; navigator.vibrate?.(15); basculer(id); }, 450); });
-    for (const n of ["pointerup", "pointercancel", "pointerleave"]) voir.addEventListener(n, lacher);
-    voir.addEventListener("contextmenu", (e) => e.preventDefault());
-    const epingle = el("button", { type: "button", class: "vg-punaise", "aria-label": "Désépingler", onclick: async () => { await basculerEpingle(id); dessiner(); } });
-    epingle.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6"/></svg>';
-    const rang = el("div", { class: choisies.has(id) ? "vg-epingle choisie" : "vg-epingle" }, voir, epingle);
+        el("span", { class: "vg-txt" }, a.icone ? menu.icone(a.icone, 16) : null, ` ${a.texte || ""}`),
+        el("small", { text: m ? heure(m.created_at) : "" })),
+      choisie ? el("i", { class: "vg-choix", "aria-label": "Sélectionné", text: "✓" }) : null);
+    touchable(carte, () => fenetreEpingle(id, m), () => basculer(id), () => choisies.size > 0);
+    const rang = el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
     rang.dataset.id = id;
     return rang;
+  }
+  // Toucher un épinglé : fenêtre du bas avec l'aperçu et les actions.
+  function fenetreEpingle(id, m) {
+    let apercu;
+    if (m?.media && stickers.formeDe(m.media.path)) {
+      apercu = el("button", { type: "button", class: "vf-sticker", "aria-label": "Ouvrir le sticker", onclick: async () => {
+        const blob = await photos.blobPhoto(m.media.path);
+        if (!blob) return toast("Sticker pas encore disponible.", "info");
+        const fond = apercu.closest(".vg-fond");
+        fond.style.display = "none";
+        stickers.ouvrirFiche({ blob, forme: stickers.formeDe(m.media.path), contour: stickers.contourDe(m.media.path) });
+        const guet = new MutationObserver(() => { if (!document.querySelector(".stk-fiche")) { guet.disconnect(); fond.style.display = ""; } });
+        guet.observe(document.body, { childList: true, subtree: true });
+      } }, miniature(m, "vf-image"));
+    } else if (m?.media) {
+      const image = miniature(m, "vf-image");
+      if (!photos.estVideo(m.media.path)) photos.urlPhoto(m.media.path).then((u) => { if (u) image.src = u; });
+      apercu = el("button", { type: "button", class: "vf-photo", "aria-label": "Ouvrir la photo", onclick: () => ouvrirPhoto(m, fermerTout, true) }, image);
+    } else apercu = el("div", { class: "vf-texte", text: m ? m.body : "Chargement…" });
+    const action = (dessin, texte, faire) => {
+      const b = el("button", { type: "button", class: "vf-action", onclick: faire });
+      b.innerHTML = svg(dessin);
+      b.append(el("span", { text: texte }));
+      return b;
+    };
+    const fermer = surcouche(feuille, "vg-tri", [apercu, el("hr"),
+      action(ICONES.Favori, lireFavoris().has(id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { basculerFavoris([id]); fermer(); dessiner(); }),
+      action('<path d="M4 5h16v11H9l-5 4z"/>', "Ouvrir dans la discussion", () => { fermer(); ouvrirPuis(() => allerAuMessage(id)); }),
+      action('<path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6M4 4l16 16"/>', "Désépingler", async () => { fermer(); await basculerEpingle(id); dessiner(); })]);
   }
   function dessiner() {
     barre.hidden = !choisies.size;
@@ -405,7 +430,7 @@ async function voletStickers() {
     const nb = el("span", { class: "vg-nb" });
     const barre = el("div", { class: "vg-barre", hidden: true },
       boutonRetour("Annuler la sélection", () => quitter()), nb,
-      el("button", { type: "button", class: "vg-btn", "aria-label": "Retirer des favoris", text: "★", onclick: async () => {
+      el("button", { type: "button", class: "vg-btn", "aria-label": "Retirer des favoris", onclick: async () => {
         for (const s of liste.filter((x) => choisis.has(x.id))) await stickers.noter(s, { favori: false });
         quitter(); charger();
       } }),
@@ -413,6 +438,8 @@ async function voletStickers() {
         await stickers.retirerDeLaBibliotheque([...choisis]);
         quitter(); charger();
       } }, menu.icone("supprimer", 22)));
+    barre.querySelector('[aria-label="Retirer des favoris"]').innerHTML = svg(ICONES.Favori);
+    barre.querySelector('[aria-label="Retirer des favoris"]').setAttribute("aria-pressed", "true");
     tete.append(barre);
     bloc.append(grille);
     function quitter() { choisis.clear(); dessiner(); }

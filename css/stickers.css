@@ -244,3 +244,4 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .fi-attente.vg-attente { aspect-ratio: auto; height: 62px; margin: 8px 0; }
 .fi-ajouter { position: sticky; bottom: 14px; float: right; width: 56px; height: 56px; border: 0; border-radius: 50%; background: var(--c700); color: var(--c-fff); font-size: 1.8rem; }
 .vg-tri h4 { overflow-wrap: anywhere; }
+.fi-case.vg-attente { aspect-ratio: auto; border-radius: 14px; }

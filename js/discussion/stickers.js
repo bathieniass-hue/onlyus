@@ -214,7 +214,7 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
       el("img", { class: `stk-apercu stk-${forme}${contour ? " stk-contour" : ""}`, src: url, alt: "Sticker" })),
     liste);
   if (envoyer) {
-    const b = el("button", { type: "button", class: "stk-envoyer", "aria-label": "Envoyer le sticker", onclick: () => { fermer(); envoyer(); } });
+    const b = el("button", { type: "button", class: "stk-envoi-fiche", "aria-label": "Envoyer le sticker", onclick: () => { fermer(); envoyer(); } });
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l17-8L4 4v6l11 2-11 2z"/></svg>';
     feuille.append(b);
   }

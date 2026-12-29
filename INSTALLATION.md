@@ -1,3 +1,3 @@
-# V0.25.0
+# V0.26.0
 
-Après la V0.24.2 : remplacer chaque fichier dans SON dossier sur GitHub (js/discussion, js/outils, css, racine), puis rouvrir l’application. Aucun SQL.
+Après la V0.25.0 : remplacer chaque fichier dans SON dossier, puis fermer et rouvrir l’application. Aucun SQL.

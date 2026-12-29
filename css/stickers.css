@@ -246,3 +246,10 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .vg-tri h4 { overflow-wrap: anywhere; }
 .fi-case.vg-attente { aspect-ratio: auto; border-radius: 14px; }
 .vg-vignette, .vf-image { background: var(--c100); }
+/* V0.28 : fichiers dans la discussion (couleurs de la bulle) */
+.doc-bloc { display: flex; align-items: center; gap: 10px; min-width: 200px; cursor: pointer; }
+.doc-case { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--c-fff); color: var(--c700); font-size: .68rem; font-weight: 700; }
+.doc-case.vg-attente { color: transparent; }
+.doc-infos { min-width: 0; display: flex; flex-direction: column; }
+.doc-infos strong { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
+.doc-infos small { opacity: .7; }

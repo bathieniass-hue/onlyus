@@ -516,7 +516,7 @@ const messagesDocuments = (audio) => [...msgs.values()]
   .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && fichiers.documentDe(cheminDe(m))?.audio === audio)
   .map((m) => ({ id: m.id, sender_id: m.sender_id, created_at: m.created_at, chemin: cheminDe(m), garde: true, ...fichiers.documentDe(cheminDe(m)) }));
 export const voletMusique = ({ envoyer }) => voletListe({ titre: "Musique", vide: "Aucune musique pour le moment.", envoyer,
-  accept: Object.keys(fichiers.AUDIO).map((e) => `.${e}`).join(","),
+  accept: "audio/*",
   dessin: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', charger: async () => messagesDocuments(true) });
 export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vide: "Aucun fichier.", envoyer,
   dessin: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>',
@@ -532,7 +532,7 @@ export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vi
 
 const poidsFichier = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
 
-function voletListe({ titre, dessin, vide, charger, envoyer, accept = ".pdf,.docx,.xlsx,.pptx,.txt" }) {
+function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.DOCUMENTS }) {
   const { corps, tete } = ouvrirVolet(titre, { plein: true });
   const feuille = tete.parentElement;
   const choisis = new Set();

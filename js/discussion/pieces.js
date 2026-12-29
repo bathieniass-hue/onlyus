@@ -74,6 +74,7 @@ export const retirer = async (id) => {
 
 const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ICONE_PHOTO = svg("M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5-8 8");
+import { DOCUMENTS } from "./fichiers.js";
 const ICONE_FICHIER = svg("M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 13h6M9 17h6");
 
 export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], galerie = null } = {}) {
@@ -218,7 +219,8 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Vidéo", onclick: () => { fermer(); entree.click(); } },
       pastille, el("span", { class: "pj-nom", text: "Vidéo" })));
   }
-  option(ICONE_FICHIER, "Fichier", ".pdf,.docx,.xlsx,.pptx,.txt");
+  option(ICONE_FICHIER, "Fichier", DOCUMENTS);
+  option(svg("M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"), "Musique", "audio/*");
 
   const cartes = new Map();
   function carte(t) {

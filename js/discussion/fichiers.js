@@ -7,6 +7,8 @@ export const TYPES = { ...AUDIO, pdf: "application/pdf", txt: "text/plain",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
+// Types MIME : le sélecteur du téléphone ne propose que ces documents.
+export const DOCUMENTS = Object.entries(TYPES).filter(([e]) => !(e in AUDIO)).flatMap(([e, t]) => [t, `.${e}`]).join(",");
 export const extensionDe = (nom) => { const e = nom.split(".").pop().toLowerCase(); return TYPES[e] ? e : null; };
 export const poids = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
 
@@ -37,10 +39,13 @@ function peindre() {
   for (const b of document.querySelectorAll("[data-audio]")) {
     const actif = b.dataset.audio === enCours;
     const kase = b.querySelector(".doc-case, .fi-case");
-    if (kase && !kase.classList.contains("vg-attente") && !b.closest(".fi-ligne.choisie")) kase.dataset.etat = actif && !lecteur.paused ? "❚❚" : "▶";
+    if (kase) {   // note au repos, traits qui bougent pendant la lecture
+      if (!kase.querySelector(".eq")) kase.append(el("span", { class: "eq", "aria-hidden": "true" }, el("i"), el("i"), el("i"), el("i")));
+      kase.classList.toggle("joue", actif && !lecteur.paused);
+    }
     const petit = b.querySelector("small");
     petit.dataset.base ??= petit.textContent;
-    petit.textContent = actif && lecteur.currentTime ? `${duree(lecteur.currentTime)}${isFinite(lecteur.duration) ? ` / ${duree(lecteur.duration)}` : ""}` : petit.dataset.base;
+    petit.textContent = actif && lecteur.currentTime ? `${petit.dataset.base} · ${duree(lecteur.currentTime)}${isFinite(lecteur.duration) ? ` / ${duree(lecteur.duration)}` : ""}` : petit.dataset.base;
   }
 }
 for (const n of ["play", "pause", "ended", "timeupdate"]) lecteur.addEventListener(n, peindre);
@@ -60,7 +65,7 @@ export const rafraichirLecture = peindre;
 export function bloc(m, bloque = () => false) {
   const d = documentDe(m.media.path);
   const kase = el("span", { class: "doc-case vg-attente", text: d.audio ? "" : d.ext.toUpperCase() });
-  if (d.audio) kase.dataset.etat = "▶";
+  if (d.audio) kase.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   photos.urlPhoto(m.media.path).then((u) => { if (u) kase.classList.remove("vg-attente"); });
   queueMicrotask(peindre);
   const b = el("div", { class: "doc-bloc", role: "button", tabindex: "0", onclick: () => { if (m.statut === "ok" && !bloque()) (d.audio ? jouer : ouvrirDocument)(m.media.path); } },

@@ -253,3 +253,6 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .doc-infos { min-width: 0; display: flex; flex-direction: column; }
 .doc-infos strong { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
 .doc-infos small { opacity: .7; }
+.doc-case[data-etat]::after { content: attr(data-etat); font-size: 1.1rem; }
+.doc-case.vg-attente::after { content: ""; }
+.fi-principal[data-audio] .fi-case[data-etat="❚❚"] { background: var(--c700); color: var(--c-fff); }

@@ -11,7 +11,7 @@
 const PREFIXE = "onlyus-local-";
 export const CLE_REGLAGES = "onlyus.reglages.";          // réglages du compte (volume, contenu, lecture), copie sur l'appareil
 const CLE_DERNIER = "onlyus.dernierCompte";               // compte à rouvrir tout de suite depuis l'appareil (sans attendre le réseau)
-export const VERSION_BASE = 3;
+export const VERSION_BASE = 4;
 const MAX_MESSAGES = 5000;          // cache des messages confirmés (les plus récents) ; le serveur garde tout
 const MAX_MESSAGES_SERRE = 2000;    // si l'appareil manque de place
 export const VALIDITE_HORS_LIGNE_MS = 30 * 24 * 3600 * 1000;   // ouverture hors connexion : 30 jours après la dernière vérification
@@ -35,6 +35,10 @@ const MIGRATIONS = {
   // photos de la discussion (copie sur l'appareil, comme dans WhatsApp). Ajout seulement.
   3: (db) => {
     db.createObjectStore("photos", { keyPath: "chemin" });           // Blob JPEG reçu ou envoyé ; le serveur reste la référence
+  },
+  // fichiers de la discussion gardés sur l'appareil (le serveur ne les garde que 7 jours). Ajout seulement.
+  4: (db) => {
+    db.createObjectStore("documents", { keyPath: "id" });
   },
 };
 
@@ -246,6 +250,15 @@ export const enregistrerPhoto = (chemin, blob) => operation(["photos"], "readwri
 export const retirerPhoto = (chemin) => operation(["photos"], "readwrite", (tx) => { tx.objectStore("photos").delete(chemin); });
 // Appareil presque plein : les photos locales sont retirées (elles se retéléchargent depuis le serveur à l'affichage).
 export const viderPhotos = () => operation(["photos"], "readwrite", (tx) => { tx.objectStore("photos").clear(); });
+
+// ---------- Fichiers de la discussion (jamais retirés par l'élagage de place) ----------
+export const lireDocuments = () => operation(["documents"], "readonly", (tx) => promesse(tx.objectStore("documents").getAll())).then((r) => r || []);
+export const lireDocument = (id) => operation(["documents"], "readonly", (tx) => promesse(tx.objectStore("documents").get(id)));
+export const enregistrerDocument = (t, blob) => operation(["documents"], "readwrite", (tx) => {
+  tx.objectStore("documents").put({ id: t.id, nom: t.nom, mime: t.mime, taille: t.taille, sender_id: t.sender_id, created_at: t.created_at, blob });
+  return true;
+});
+export const retirerDocument = (id) => operation(["documents"], "readwrite", (tx) => { tx.objectStore("documents").delete(id); });
 
 // ---------- V0.7 : dernier compte ouvert sur cet appareil (identifiant + e-mail, jamais de mot de passe ni de jeton) ----------
 export function retenirCompte(user) {

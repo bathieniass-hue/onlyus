@@ -73,7 +73,7 @@ function estEpingle(id) {
 // aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
 // sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
-  if (m.media && fichiers.documentDe(m.media.path)) return { icone: null, texte: `📄 ${fichiers.documentDe(m.media.path).nom}` };
+  if (m.media && fichiers.documentDe(m.media.path)) return { icone: null, texte: `${fichiers.documentDe(m.media.path).audio ? "🎵" : "📄"} ${fichiers.documentDe(m.media.path).nom}` };
   if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker", sticker: true };
   if (m.media && videoDe(m)) return { icone: "photo", texte: legendeDe(m) || "Vidéo" };
   if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };

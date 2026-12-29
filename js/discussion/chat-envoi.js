@@ -57,8 +57,9 @@ async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker =
 async function envoyerFichier(f) {
   if (!state.me) return;
   const ext = fichiers.extensionDe(f.name);
-  if (!ext) return toast("Type de fichier non accepté (PDF, Word, Excel, PowerPoint, texte).", "erreur");
-  if (!f.size || f.size > 10 * 1048576) return toast("Fichier vide ou trop lourd (10 Mo maximum).", "erreur");
+  if (!ext) return toast("Type de fichier non accepté (PDF, Word, Excel, PowerPoint, texte, MP3, M4A, AAC, OGG, WAV).", "erreur");
+  const max = ext in fichiers.AUDIO ? 16 : 10;
+  if (!f.size || f.size > max * 1048576) return toast(`Fichier vide ou trop lourd (${max} Mo maximum).`, "erreur");
   if (!confirm(`Envoyer « ${f.name} » ?`)) return;
   const id = crypto.randomUUID(), chemin = fichiers.cheminFichier(state.me.id, id, f);
   const blob = new Blob([f], { type: fichiers.TYPES[ext] });

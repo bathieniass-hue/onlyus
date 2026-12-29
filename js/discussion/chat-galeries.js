@@ -512,8 +512,12 @@ function photosDeLaDiscussion() {
 export { vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers };
 
 // Fichiers (transferts temporaires, 7 jours) et Musique (pas encore d'envoi de musique : liste vide).
-export const voletMusique = () => voletListe({ titre: "Musique", vide: "Aucune musique pour le moment.",
-  dessin: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', charger: async () => [] });
+const messagesDocuments = (audio) => [...msgs.values()]
+  .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && fichiers.documentDe(cheminDe(m))?.audio === audio)
+  .map((m) => ({ id: m.id, sender_id: m.sender_id, created_at: m.created_at, chemin: cheminDe(m), garde: true, ...fichiers.documentDe(cheminDe(m)) }));
+export const voletMusique = ({ envoyer }) => voletListe({ titre: "Musique", vide: "Aucune musique pour le moment.", envoyer,
+  accept: Object.keys(fichiers.AUDIO).map((e) => `.${e}`).join(","),
+  dessin: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', charger: async () => messagesDocuments(true) });
 export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vide: "Aucun fichier.", envoyer,
   dessin: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>',
   // Copies de l'appareil + fichiers encore sur le serveur (pas encore copiés : case grise).
@@ -522,14 +526,13 @@ export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vi
     const { data, error } = await sb.from("transfers").select("*");
     if (error && !locaux.length) throw error;
     const connus = new Set(locaux.map((d) => d.id));
-    const envoyes = [...msgs.values()].filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && fichiers.documentDe(cheminDe(m)))
-      .map((m) => ({ id: m.id, sender_id: m.sender_id, created_at: m.created_at, chemin: cheminDe(m), garde: true, ...fichiers.documentDe(cheminDe(m)) }));
+    const envoyes = messagesDocuments(false);
     return [...envoyes, ...locaux, ...(data || []).filter((t) => !connus.has(t.id) && new Date(t.expires_at) > new Date())];
   } });
 
 const poidsFichier = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
 
-function voletListe({ titre, dessin, vide, charger, envoyer }) {
+function voletListe({ titre, dessin, vide, charger, envoyer, accept = ".pdf,.docx,.xlsx,.pptx,.txt" }) {
   const { corps, tete } = ouvrirVolet(titre, { plein: true });
   const feuille = tete.parentElement;
   const choisis = new Set();
@@ -553,7 +556,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
   tete.append(barre);
   corps.append(barreOnglets((o) => { onglet = o; quitter(); }), liste);
   if (envoyer) {
-    const entree = el("input", { type: "file", accept: ".pdf,.docx,.xlsx,.pptx,.txt", hidden: true });
+    const entree = el("input", { type: "file", accept, hidden: true });
     entree.addEventListener("change", () => { const f = entree.files[0]; if (f) ouvrirPuis(() => envoyer(f)); });
     corps.append(entree, el("button", { type: "button", class: "fi-ajouter", "aria-label": "Envoyer un fichier", text: "+", onclick: () => entree.click() }));
   }
@@ -617,7 +620,8 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
     principal.innerHTML = `<span class="${x.garde ? "fi-case" : "fi-case vg-attente"}">${choisi ? "✓" : x.garde ? svg(dessin) : ""}</span>`;
     principal.append(el("span", { class: "fi-infos" }, el("strong", { text: x.nom }),
       el("small", { text: `${poidsFichier(x.taille)} • ${heure(x.created_at)}` })));
-    touchable(principal, () => options(x), () => basculer(x.id), () => choisis.size > 0);
+    if (x.audio) principal.dataset.audio = x.chemin;
+    touchable(principal, () => (x.audio ? fichiers.jouer(x.chemin) : options(x)), () => basculer(x.id), () => choisis.size > 0);
     const plus = el("button", { type: "button", class: "vg-outil vg-plus", "aria-label": "Options du fichier", onclick: () => options(x) });
     plus.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');
     return el("div", { class: choisi ? "fi-ligne choisie" : "fi-ligne" }, principal, plus);
@@ -628,6 +632,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
     if (!elements) return;
     const l = visibles();
     liste.replaceChildren(...(mode === "gros" || mode === "petit" ? l.map(ligne) : parJour(l, (x) => x.created_at, ligne)));
+    fichiers.rafraichirLecture();
     if (!l.length) liste.append(volet_vide(onglet === "tout" ? vide : "Rien ici."));
   }
   liste.append(...[0, 1, 2].map(() => el("div", { class: "vg-attente fi-attente" })));

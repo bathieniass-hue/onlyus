@@ -84,7 +84,7 @@ export function init(racine) {
     action("Épinglés", '<path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6"/>', voletEpingles),
     action("Stickers", '<path d="M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h7l7-7V7a4 4 0 0 0-4-4zM14 21v-3a4 4 0 0 1 4-4h3M8 10h.01M15 10h.01M8.500 14c1 1.200 2.200 1.700 3.500 1.600"/>', voletStickers),
     action("Fichier", '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>', () => voletFichiers({ envoyer: (f) => ui.pieces.choisirFichier(f) })),
-    action("Musique", '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', voletMusique));
+    action("Musique", '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', () => voletMusique({ envoyer: (f) => ui.pieces.choisirFichier(f) })));
   racine.append(
     actionsHaut,
     ui.chat = el("div", { class: "chat compact" },

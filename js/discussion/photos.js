@@ -167,7 +167,7 @@ export function toutOublier() {
 export async function televerser(chemin, blob) {
   let error = null;
   try {
-    ({ error } = await sb.storage.from(BUCKET).upload(chemin, blob, { contentType: /\.(pdf|txt|docx|xlsx|pptx)$/.test(chemin) ? blob.type : /^(image\/(gif|png|webp)|video\/(mp4|quicktime))$/.test(blob.type) ? blob.type : "image/jpeg", upsert: false, cacheControl: "31536000" }));
+    ({ error } = await sb.storage.from(BUCKET).upload(chemin, blob, { contentType: /\.(pdf|txt|docx|xlsx|pptx|mp3|m4a|aac|ogg|opus|wav)$/.test(chemin) ? blob.type : /^(image\/(gif|png|webp)|video\/(mp4|quicktime))$/.test(blob.type) ? blob.type : "image/jpeg", upsert: false, cacheControl: "31536000" }));
   } catch (e) { error = e; }
   if (error && /already exists|duplicate|409/i.test(`${error.message} ${error.statusCode}`)) return null;
   return error;

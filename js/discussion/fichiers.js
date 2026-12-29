@@ -2,7 +2,8 @@
 import { el, toast } from "../outils/ui.js";
 import * as photos from "./photos.js";
 
-export const TYPES = { pdf: "application/pdf", txt: "text/plain",
+export const AUDIO = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav" };
+export const TYPES = { ...AUDIO, pdf: "application/pdf", txt: "text/plain",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };
@@ -15,11 +16,11 @@ export function cheminFichier(moi, id, f) {
   return `${moi}/${id}_d${f.size}_${code}.${extensionDe(f.name)}`;
 }
 export function documentDe(chemin) {
-  const r = /\/[0-9a-f-]{36}_d(\d+)_([A-Za-z0-9_-]*)\.(pdf|txt|docx|xlsx|pptx)$/.exec(chemin || "");
+  const r = /\/[0-9a-f-]{36}_d(\d+)_([A-Za-z0-9_-]*)\.(pdf|txt|docx|xlsx|pptx|mp3|m4a|aac|ogg|opus|wav)$/.exec(chemin || "");
   if (!r) return null;
   let nom = "Fichier";
   try { nom = new TextDecoder().decode(Uint8Array.from(atob(r[2].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))); } catch { /* nom illisible */ }
-  return { taille: Number(r[1]), nom: `${nom}.${r[3]}`, ext: r[3] };
+  return { taille: Number(r[1]), nom: `${nom}.${r[3]}`, ext: r[3], audio: r[3] in AUDIO };
 }
 export async function ouvrirDocument(chemin) {
   const blob = await photos.blobPhoto(chemin);
@@ -28,11 +29,42 @@ export async function ouvrirDocument(chemin) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+// Un seul lecteur pour toute l'application : toucher un autre morceau remplace le précédent.
+const lecteur = new Audio();
+let enCours = null, adresse = null;
+const duree = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function peindre() {
+  for (const b of document.querySelectorAll("[data-audio]")) {
+    const actif = b.dataset.audio === enCours;
+    const kase = b.querySelector(".doc-case, .fi-case");
+    if (kase && !kase.classList.contains("vg-attente") && !b.closest(".fi-ligne.choisie")) kase.dataset.etat = actif && !lecteur.paused ? "❚❚" : "▶";
+    const petit = b.querySelector("small");
+    petit.dataset.base ??= petit.textContent;
+    petit.textContent = actif && lecteur.currentTime ? `${duree(lecteur.currentTime)}${isFinite(lecteur.duration) ? ` / ${duree(lecteur.duration)}` : ""}` : petit.dataset.base;
+  }
+}
+for (const n of ["play", "pause", "ended", "timeupdate"]) lecteur.addEventListener(n, peindre);
+export async function jouer(chemin) {
+  if (enCours === chemin) { if (lecteur.paused) lecteur.play().catch(() => {}); else lecteur.pause(); return; }
+  const blob = await photos.blobPhoto(chemin);
+  if (!blob) return toast("Musique indisponible. Vérifiez la connexion.", "erreur");
+  lecteur.pause();
+  if (adresse) URL.revokeObjectURL(adresse);
+  enCours = chemin;
+  lecteur.src = adresse = URL.createObjectURL(blob);
+  lecteur.play().catch(() => toast("Touchez à nouveau pour lancer la lecture.", "info"));
+}
+export const rafraichirLecture = peindre;
+
 /** Bloc de la bulle : case (grise tant que la copie n'est pas sur l'appareil), nom, taille. */
 export function bloc(m, bloque = () => false) {
   const d = documentDe(m.media.path);
-  const kase = el("span", { class: "doc-case vg-attente", text: d.ext.toUpperCase() });
+  const kase = el("span", { class: "doc-case vg-attente", text: d.audio ? "" : d.ext.toUpperCase() });
+  if (d.audio) kase.dataset.etat = "▶";
   photos.urlPhoto(m.media.path).then((u) => { if (u) kase.classList.remove("vg-attente"); });
-  return el("div", { class: "doc-bloc", role: "button", tabindex: "0", onclick: () => { if (m.statut === "ok" && !bloque()) ouvrirDocument(m.media.path); } },
+  queueMicrotask(peindre);
+  const b = el("div", { class: "doc-bloc", role: "button", tabindex: "0", onclick: () => { if (m.statut === "ok" && !bloque()) (d.audio ? jouer : ouvrirDocument)(m.media.path); } },
     kase, el("span", { class: "doc-infos" }, el("strong", { text: d.nom }), el("small", { text: poids(d.taille) })));
+  if (d.audio) b.dataset.audio = m.media.path;
+  return b;
 }

@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.30.2";
+export const VERSION = "0.31.1";
 export const $ = (sel) => document.querySelector(sel);
 export const couleurBarre = (c) => $('meta[name="theme-color"]')?.setAttribute("content", c);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
@@ -163,3 +163,20 @@ export function morceauxEmojis(texte) {
   return l;
 }
 export const avecEmojis = (texte) => morceauxEmojis(texte).map((m) => (m.emoji ? el("span", { class: "emo", text: m.t }) : document.createTextNode(m.t)));
+
+// Favoris (photos, fichiers, messages) : gardés sur ce téléphone.
+const CLE_FAVORIS = "onlyus-favoris";
+export const lireFavoris = () => { try { return new Set(JSON.parse(localStorage.getItem(CLE_FAVORIS)) || []); } catch { return new Set(); } };
+export function basculerFavoris(cles) {
+  const f = lireFavoris(), ajouter = cles.some((c) => !f.has(c));
+  for (const c of cles) if (ajouter) f.add(c); else f.delete(c);
+  try { localStorage.setItem(CLE_FAVORIS, JSON.stringify([...f])); } catch { return toast("Favoris indisponibles.", "info"); }
+  toast(ajouter ? "Ajouté aux favoris" : "Retiré des favoris", "info");
+}
+export function telechargerFichiers(liste) {
+  for (const f of liste) {
+    const a = el("a", { href: URL.createObjectURL(f), download: f.name });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+}

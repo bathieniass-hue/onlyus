@@ -3,7 +3,7 @@ import * as fichiers from "./fichiers.js";
 import { ouvrirVolet } from "./volet.js";
 import * as stickers from "./stickers.js";
 import { CONVERSATION, naviguer, couche } from "../outils/navigation.js";
-import { el, toast, heure, boutonRetour } from "../outils/ui.js";
+import { el, toast, heure, boutonRetour, lireFavoris, basculerFavoris, telechargerFichiers } from "../outils/ui.js";
 import { envoyerSticker } from "./chat-envoi.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
@@ -61,15 +61,6 @@ async function creerVignette(chemin) {
     return url;
   } catch { return photos.urlPhoto(chemin); }   // navigateur sans redimensionnement : la photo entière, comme avant
 }
-// Favoris (photos, épingles) : gardés sur ce téléphone.
-const CLE = "onlyus-favoris";
-const lireFavoris = () => { try { return new Set(JSON.parse(localStorage.getItem(CLE)) || []); } catch { return new Set(); } };
-function basculerFavoris(cles) {
-  const f = lireFavoris(), ajouter = cles.some((c) => !f.has(c));
-  for (const c of cles) if (ajouter) f.add(c); else f.delete(c);
-  try { localStorage.setItem(CLE, JSON.stringify([...f])); } catch { return toast("Favoris indisponibles.", "info"); }
-  toast(ajouter ? "Ajouté aux favoris" : "Retiré des favoris", "info");
-}
 const garde = (onglet, m, cle) => onglet === "tout" || (onglet === "favoris" ? lireFavoris().has(cle) : Boolean(m) && (m.sender_id === state.me.id) === (onglet === "envoye"));
 function barreOnglets(choisir) {
   const boutons = [["tout", "Tout"], ["favoris", "Favoris"], ["recu", "Reçu"], ["envoye", "Envoyé"]].map(([cle, nom], i) =>
@@ -95,10 +86,20 @@ const stickersDeLaDiscussion = () => [...msgs.values()]
 const svg = (trace) => `<svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
 const ICONES = {
   Favori: '<path d="M12 3.2c.5 0 .8.3 1 .7l2.2 4.6 5 .7c.9.1 1.2 1.2.6 1.8l-3.6 3.5.9 5c.2.9-.8 1.5-1.5 1.1L12 18.2l-4.6 2.4c-.8.4-1.7-.2-1.5-1.1l.9-5-3.6-3.5c-.6-.6-.3-1.7.6-1.8l5-.7 2.2-4.6c.2-.4.5-.7 1-.7z"/>',
+  'Télécharger': '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   Renvoyer: '<path d="m14 5 6 6-6 6M20 11h-9a7 7 0 0 0-7 7v1"/>',
   Partager: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>',
   Supprimer: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
 };
+
+// « ⋮ » d'une barre de sélection : Renvoyer.
+function troisPoints(hote, renvoyer) {
+  const b = el("button", { type: "button", class: "vg-btn vg-trois", "aria-label": "Plus d'options", onclick: () => {
+    const fermer = surcouche(hote(), "vg-menu", [el("button", { type: "button", text: "Renvoyer", onclick: () => { fermer(); renvoyer(); } })]);
+  } });
+  b.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');
+  return b;
+}
 
 // Fond un peu sombre + panneau : toucher à côté ferme seulement (rien d'autre ne réagit).
 function surcouche(hote, classe, contenu) {
@@ -197,7 +198,8 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
   const barre = el("div", { class: "vg-barre", hidden: true },
     tete ? boutonRetour("Annuler la sélection", () => quitter()) : el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: "✕", onclick: () => quitter() }), nb,
     ...(tete ? [el("button", { type: "button", class: "vg-btn", "aria-label": "Favori", text: "☆", onclick: () => favori() })] : []),
-    ...(sticker ? [] : [bouton("renvoyer", "Renvoyer", () => renvoyer()), bouton("partager", "Partager", () => partager())]), bouton("supprimer", "Supprimer", () => supprimer()));
+    ...(sticker ? [] : [bouton("telecharger", "Télécharger", () => telecharger()), bouton("partager", "Partager", () => partager())]), bouton("supprimer", "Supprimer", () => supprimer()),
+    ...(sticker ? [] : [troisPoints(() => tete?.parentElement || corps, () => renvoyer())]));
   for (const b of barre.querySelectorAll(".vg-btn")) if (ICONES[b.getAttribute("aria-label")]) b.innerHTML = svg(ICONES[b.getAttribute("aria-label")]);
   if (tete) {   // sélection : la barre remplace le titre, sur la même bande
     tete.append(barre);
@@ -299,6 +301,12 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     if (!liste.length) return toast("Photos indisponibles pour le moment.", "info");
     fermer();
     envoyerPhotos(liste);   // aperçu : légendes possibles avant l'envoi
+  }
+  function telecharger() {
+    const liste = ordre().map((c) => fichiers.get(c));
+    if (liste.some((f) => !f)) return toast("Photos en cours de chargement…", "info");
+    telechargerFichiers(liste);
+    quitter();
   }
   async function partager() {
     const liste = ordre().map((c) => fichiers.get(c));
@@ -547,7 +555,14 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
   const barre = el("div", { class: "vg-barre", hidden: true },
     boutonRetour("Annuler la sélection", () => quitter()), nb,
     bouton("Favori", () => { basculerFavoris([...choisis]); quitter(); }),
-    bouton("Supprimer", () => confirmer([...choisis])));
+    bouton("Télécharger", () => surSelection((l) => { telechargerFichiers(l); quitter(); })),
+    bouton("Partager", () => surSelection(async (l) => {
+      if (!navigator.canShare?.({ files: l })) return toast("Ce type de fichier ne peut pas être partagé. Utilisez Télécharger.", "info");
+      try { await navigator.share({ files: l }); }
+      catch (e) { if (e.name !== "AbortError") toast("Touchez à nouveau pour partager.", "info"); }
+    })),
+    bouton("Supprimer", () => confirmer([...choisis])),
+    ...(envoyer ? [troisPoints(() => feuille, () => surSelection((l) => ouvrirPuis(async () => { for (const f of l) await envoyer(f); })))] : []));
   outilsEntete(tete, () => ({
     parTaille: true,
     tout: () => { for (const x of visibles()) basculer(x.id, true); },
@@ -561,10 +576,24 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
     corps.append(entree, el("button", { type: "button", class: "fi-ajouter", "aria-label": "Envoyer un fichier", text: "+", onclick: () => entree.click() }));
   }
 
+  const prets = new Map();   // id -> File, préparé dès la sélection : le partage exige un geste direct
+  async function preparer(x) {
+    let blob = null;
+    if (x.chemin) blob = await photos.blobPhoto(x.chemin);
+    else if (await garderCopie(x)) blob = (await local.lireDocument(x.id)).blob;
+    if (blob) prets.set(x.id, new File([blob], x.nom, { type: fichiers.TYPES[fichiers.extensionDe(x.nom)] || blob.type }));
+  }
+  function surSelection(faire) {
+    const l = [...choisis].map((id) => prets.get(id));
+    if (l.every(Boolean)) return faire(l);
+    for (const x of elements) if (choisis.has(x.id) && !prets.has(x.id)) preparer(x).catch(() => {});
+    toast("Fichiers en cours de chargement, touchez à nouveau.", "info");
+  }
   function quitter() { choisis.clear(); dessiner(); }
   function basculer(id, forcer = false) {
     if (!choisis.size) couche(quitter, () => choisis.size > 0);
     if (forcer || !choisis.has(id)) choisis.add(id); else choisis.delete(id);
+    if (choisis.has(id) && !prets.has(id)) preparer(elements.find((x) => x.id === id)).catch(() => {});
     dessiner();
   }
   function visibles() {

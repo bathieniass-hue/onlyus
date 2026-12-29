@@ -143,6 +143,16 @@ function range(s, { favori, noms }) {
   return { ...(noms.length ? { packs: c.packs, packsLe: c.packsLe } : {}), ...(favori ? { favori: true, favoriLe: s.favori ? s.favoriLe || 0 : Date.now() } : {}) };
 }
 
+/** Garde un GIF dans « Mes GIF » ; renvoie sa fiche, ou null (trop lourd, stockage indisponible). */
+export async function garderGif(fichier, champs = {}) {
+  if (fichier.size > GIF_MAX) { toast("GIF trop lourd (2 Mo maximum).", "erreur"); return null; }
+  const gif = { blob: new Blob([fichier], { type: "image/gif" }), forme: "gif", contour: false };
+  try { await noter(gif, { utilise: Date.now(), ...champs }); }
+  catch { toast("Impossible de garder ce GIF sur cet appareil.", "erreur"); return null; }
+  rafraichir();
+  return gif;
+}
+
 function choisirGif() {
   const entree = el("input", { type: "file", accept: "image/gif" });
   entree.addEventListener("change", async () => {

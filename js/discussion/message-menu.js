@@ -5,6 +5,7 @@ import { couche } from "../outils/navigation.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const ICONES = {
+  telecharger: "M5 20h14v-2H5zM19 9h-4V3H9v6H5l7 7z",
   etoile: "M12 17.3 6.2 21l1.6-6.7L2.6 9.8l6.9-.6L12 3l2.5 6.2 6.9.6-5.2 4.5 1.6 6.7z",
   retour: "M15.4 5.6 14 4.2 6.2 12 14 19.8l1.4-1.4L9 12z",
   plus: "M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",

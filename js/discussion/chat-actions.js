@@ -1,13 +1,14 @@
 // Discussion : sélection, épingles, réponses et suppressions.
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
-import { el, toast, traduireErreur, heure } from "../outils/ui.js";
+import { el, toast, traduireErreur, heure, basculerFavoris, telechargerFichiers } from "../outils/ui.js";
 import * as local from "../outils/local-db.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
+import * as fichiers from "./fichiers.js";
 import { actions, triees, choisis, masques, partage, msgs, ui, epingles, parentsExt, parentsEssayes, notifier, MAX_ESSAIS_ACTION, imgs, PAGES_RATTRAPAGE } from "./chat-partage.js";
 import { selectionner_messages, fusionnerLocal, fusionner, mediaDe, colonnes, aSauvegarder, MARGE_CURSEUR_MS, sauvegarder } from "./chat-donnees.js";
-import { idsDe, estEpingle, legendeDe, albumDe, rendre, trouver, auteurDe, apercuDe, miniature, ligneApercu, extrait } from "./chat-bulles.js";
+import { stickerDe, idsDe, estEpingle, legendeDe, albumDe, rendre, trouver, auteurDe, apercuDe, miniature, ligneApercu, extrait } from "./chat-bulles.js";
 import { estReseau } from "./chat-envoi.js";
 import { chargerStatuts } from "./chat-statuts.js";
 
@@ -66,7 +67,9 @@ function majSelection() {
   const ok = confirmes();
   const seulementSupprimes = choisis.size > 0 && choix().every((m) => m.supprime);
   ui.barre.maj(nbChoisis(), ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes,
-    choix().some((m) => m.media));
+    choix().some((m) => m.media), {
+      sticker: choix().some((m) => m.media && stickerDe(m)),
+      fichiers: ok.length > 0 && ok.length === choisis.size && ok.every((m) => m.media && !stickerDe(m)) });
   ui.entete.hidden = choisis.size > 0;
   document.body.classList.toggle("en-selection", choisis.size > 0);
   for (const li of ui.liste.querySelectorAll("li.msg")) {
@@ -74,6 +77,29 @@ function majSelection() {
     li.classList.toggle("selection", oui);
     if (choisis.size) li.setAttribute("aria-selected", String(oui)); else li.removeAttribute("aria-selected");
   }
+}
+
+// Clé d'un favori : le chemin pour une photo ou vidéo (comme la galerie), l'identifiant du message sinon.
+function favoriSelection() {
+  const cles = confirmes().map((m) => (m.media && !fichiers.documentDe(m.media.path) ? m.media.path : m.id));
+  if (!cles.length) return toast("Ces messages ne sont pas encore envoyés.", "info");
+  basculerFavoris(cles);
+  quitterSelection();
+}
+
+async function telechargerSelection() {
+  const liste = await Promise.all(confirmes().filter((m) => m.media).map(async (m, k) => {
+    const blob = await photos.blobPhoto(m.media.path), d = fichiers.documentDe(m.media.path);
+    return blob && (d ? new File([blob], d.nom, { type: blob.type }) : photos.enFichier(blob, `onlyus-${Date.now()}-${k + 1}`));
+  }));
+  if (!liste.length || liste.some((f) => !f)) return toast("Fichier indisponible. Vérifiez la connexion.", "erreur");
+  telechargerFichiers(liste);
+  quitterSelection();
+}
+
+function plusSelection() {
+  menu.ouvrirMenu({ message: { texte: "1 message sélectionné", moi: true },
+    actions: [{ id: "repondre", libelle: "Répondre", icone: "repondre", onclick: repondreSelection }] });
 }
 
 async function copierSelection() {
@@ -418,4 +444,4 @@ function oublierPhotoDe(m) {
   if (chemin) photos.oublier(chemin);
 }
 
-export { basculerEpingle, fermerNotification, oublierPhotoDe, allerAuMessage, selectionner, supprimerSelection, quitterSelection, majSelection, majBandeauEpingles, majApercuReponse, resoudreInconnus, ouvrirListeEpingles, annulerReponse, copierSelection, epinglerSelection, repondreSelection, demarrerReponse, synchroEtats, appliquerSuppression, traiterActions, elementsEpingles };
+export { basculerEpingle, fermerNotification, oublierPhotoDe, allerAuMessage, selectionner, supprimerSelection, quitterSelection, majSelection, majBandeauEpingles, majApercuReponse, resoudreInconnus, ouvrirListeEpingles, annulerReponse, copierSelection, epinglerSelection, repondreSelection, demarrerReponse, synchroEtats, appliquerSuppression, traiterActions, elementsEpingles, favoriSelection, telechargerSelection, plusSelection };

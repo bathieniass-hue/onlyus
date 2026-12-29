@@ -25,7 +25,7 @@ import { selectionner_messages, PAGE, fusionner, avancerCurseur, fusionnerLocal,
 import { messageDePhoto, ouvrirPhoto, idsDe, rendre } from "./chat-bulles.js";
 import { envoyerSticker, envoyerPhotos, envoyer, estReseau, renvoyerAttente } from "./chat-envoi.js";
 import { verifierLecture, signalerDistribution, chargerStatuts, reglageChange, appliquerLecture, appliquerDistribution } from "./chat-statuts.js";
-import { ouvrirListeEpingles, annulerReponse, quitterSelection, supprimerSelection, copierSelection, epinglerSelection, repondreSelection, selectionner, demarrerReponse, majSelection, synchroEtats, appliquerSuppression } from "./chat-actions.js";
+import { ouvrirListeEpingles, annulerReponse, quitterSelection, supprimerSelection, copierSelection, epinglerSelection, repondreSelection, favoriSelection, telechargerSelection, plusSelection, selectionner, demarrerReponse, majSelection, synchroEtats, appliquerSuppression } from "./chat-actions.js";
 import { photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers, voletFichiers, voletMusique } from "./chat-galeries.js";
 
 // ---------- Interface ----------
@@ -67,7 +67,8 @@ export function init(racine) {
   ui.form = el("form", { class: "composer", autocomplete: "off" }, ui.champ, ui.bouton);
 
   ui.barre = creerBarre({ retour: quitterSelection, supprimer: supprimerSelection, copier: copierSelection,
-    epingler: epinglerSelection, repondre: repondreSelection, plus: () => {} });
+    epingler: epinglerSelection, repondre: repondreSelection,
+    favori: favoriSelection, telecharger: telechargerSelection, plus: plusSelection });
   couche(quitterSelection, () => choisis.size > 0, true);   // Retour quitte la sélection de messages
   // présentation compacte / développée.
   const fleche = boutonRetour("Fermer la conversation", () => retour("#/discussion"), "chat-retour");

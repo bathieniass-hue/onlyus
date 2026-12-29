@@ -6,7 +6,7 @@
 //   changer de photo, haut/bas pour fermer, répondre, renvoyer, partager, supprimer.
 // Aucune donnée de discussion ici : chat.js décide quoi envoyer, afficher ou supprimer.
 import { sb } from "../outils/supabase.js";
-import { el, toast } from "../outils/ui.js";
+import { el, toast, lireFavoris, basculerFavoris } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
 import * as local from "../outils/local-db.js";
 import { creerSelecteur } from "./emoji.js";
@@ -34,6 +34,7 @@ const TRACES = {
   texte: "M5 6V4h14v2M12 4v16M9 20h6",
   joindre: "M20 11.500 12.3 19a5 5 0 0 1-7-7l8.200-8a3.300 3.300 0 0 1 4.700 4.700L10 16.600a1.700 1.700 0 0 1-2.400-2.400L15 7",
   galerie: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 16l-5-5-8 8",
+  favori: "M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.500l1.2-6-4.500-4.200 6.100-.7z",
   renvoyer: "M15 4l6 6-6 6M21 10H9a6 6 0 0 0-6 6v4",
 };
 function icone(nom, taille = 24, plein = false) {
@@ -444,13 +445,14 @@ export async function ouvrirVisionneuse(opts) {
   const attente = el("div", { class: "ap-chargement" });
   const auteurTxt = el("strong"), quandTxt = el("small");
   const btnRetour = el("button", { type: "button", class: "ap-bouton", "aria-label": "Fermer" }, icone("retour", 26));
-  const btnRenvoyer = el("button", { type: "button", class: "ap-bouton", "aria-label": "Renvoyer cette photo" }, icone("renvoyer", 24));
+  const btnFavori = el("button", { type: "button", class: "ap-bouton", "aria-label": "Favori" }, icone("favori", 24));
+  const btnRenvoyer = el("button", { type: "button", class: "vis-menu-item vis-neutre", role: "menuitem" }, icone("renvoyer", 22), el("span", { text: "Renvoyer" }));
   const btnPartager = el("button", { type: "button", class: "ap-bouton", "aria-label": "Partager" }, icone("partager", 24));
   const btnTelecharger = el("button", { type: "button", class: "ap-bouton", "aria-label": "Télécharger" }, icone("telecharger", 24));
   // Supprimer est dans le menu « trois points » (tout à droite de la barre).
   const btnPlus = el("button", { type: "button", class: "ap-bouton", "aria-label": "Plus d'options", "aria-haspopup": "menu" }, icone("plus", 24, true));
   const btnSupprimer = el("button", { type: "button", class: "vis-menu-item", role: "menuitem" }, icone("supprimer", 22), el("span", { text: "Supprimer" }));
-  const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnSupprimer);
+  const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnRenvoyer, btnSupprimer);
   const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // la photo voisine suit le doigt, collée à la photo affichée
   const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
   const legendeTxt = el("span"), voirPlus = el("button", { type: "button", text: "Voir plus" });
@@ -471,7 +473,7 @@ export async function ouvrirVisionneuse(opts) {
   });
   const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, champ, btnFichier, btnPhotos), btnEnvoyer), entreeFichier);
   const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
-    el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger, btnRenvoyer, btnPlus),
+    el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger, btnFavori, btnPlus),
     menuPlus, scene, legendeEl, pied, emojis.panneau);
 
   let fichier = null, jeton = 0, enAnimation = false;
@@ -497,8 +499,10 @@ export async function ouvrirVisionneuse(opts) {
     legendeTxt.textContent = it.legende || ""; legendeEl.hidden = !it.legende;
     legendeEl.classList.remove("ouverte");
     requestAnimationFrame(() => { voirPlus.hidden = legendeTxt.scrollHeight <= legendeTxt.clientHeight + 1; caler(); });
-    btnRenvoyer.hidden = !it.onRenvoyer;
-    btnPlus.hidden = !it.onSupprimer; menuPlus.hidden = true;
+    btnRenvoyer.hidden = btnFavori.hidden = !it.onRenvoyer;
+    btnSupprimer.hidden = !it.onSupprimer;
+    btnFavori.setAttribute("aria-pressed", String(lireFavoris().has(it.chemin)));
+    btnPlus.hidden = !it.onSupprimer && !it.onRenvoyer; menuPlus.hidden = true;
     pied.hidden = !it.onRepondre;
     champ.value = ""; btnEnvoyer.disabled = true;
     const vid = estVideo(it.chemin);
@@ -637,6 +641,7 @@ export async function ouvrirVisionneuse(opts) {
   btnSupprimer.addEventListener("click", () => agir("onSupprimer"));
   btnPlus.addEventListener("click", () => { menuPlus.hidden = !menuPlus.hidden; });
   racine.addEventListener("pointerdown", (e) => { if (!menuPlus.hidden && !menuPlus.contains(e.target) && !btnPlus.contains(e.target)) menuPlus.hidden = true; }, true);
+  btnFavori.addEventListener("click", () => { const c = liste[i].chemin; basculerFavoris([c]); btnFavori.setAttribute("aria-pressed", String(lireFavoris().has(c))); });
   btnRenvoyer.addEventListener("click", () => agir("onRenvoyer"));
   const envoyerReponse = () => { const texte = champ.value.trim(); if (!texte) return; champ.blur(); agir("onRepondre", texte); };
   champ.addEventListener("input", () => { grandir(champ); btnEnvoyer.disabled = !champ.value.trim(); });

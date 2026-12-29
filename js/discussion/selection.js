@@ -10,18 +10,23 @@ export function creerBarre(sur) {
   const repondre = bouton("repondre", "repondre", "Répondre");
   const epingler = bouton("epingler", "epingler", "Épingler");
   const copier = bouton("copier", "copier", "Copier");
-  const plus = bouton("plus", "plus", "Autres actions (bientôt)");
-  plus.setAttribute("aria-disabled", "true");
+  const plus = bouton("plus", "plus", "Plus d'actions");
+  const favori = bouton("favori", "etoile", "Favori");
+  const telecharger = bouton("telecharger", "telecharger", "Télécharger");
   const barre = el("div", { class: "chat-entete sel-barre", role: "toolbar", "aria-label": "Messages sélectionnés", hidden: true },
     bouton("retour", "retour", "Annuler la sélection"), nb,
-    repondre, epingler, copier, bouton("supprimer", "supprimer", "Supprimer"), plus);
+    repondre, favori, epingler, copier, telecharger, bouton("supprimer", "supprimer", "Supprimer"), plus);
   return {
     element: barre,
     // seulementSupprimes (V0.10.4) : que des « Message supprimé » -> seule la suppression (pour moi) reste possible.
-    maj(n, desepingler, seulementSupprimes = false, media = false) {
+    maj(n, desepingler, seulementSupprimes = false, media = false, { sticker = false, fichiers = false } = {}) {
       barre.hidden = !n;
       nb.textContent = String(n);
-      repondre.hidden = n > 1 || seulementSupprimes;
+      // Avec un sticker, la barre reste comme avant. Sinon « Favori » prend la place de « Répondre », qui passe dans ⋮.
+      repondre.hidden = !sticker || n > 1 || seulementSupprimes;
+      favori.hidden = sticker || seulementSupprimes;
+      telecharger.hidden = !fichiers;
+      plus.hidden = sticker || n > 1 || seulementSupprimes;
       epingler.hidden = seulementSupprimes;
       copier.hidden = seulementSupprimes || media;
       const l = desepingler ? "Désépingler" : "Épingler";

@@ -453,6 +453,7 @@ export async function ouvrirVisionneuse(opts) {
   const btnPlus = el("button", { type: "button", class: "ap-bouton", "aria-label": "Plus d'options", "aria-haspopup": "menu" }, icone("plus", 24, true));
   const btnSupprimer = el("button", { type: "button", class: "vis-menu-item", role: "menuitem" }, icone("supprimer", 22), el("span", { text: "Supprimer" }));
   const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnRenvoyer, btnSupprimer);
+  const voileMenu = el("div", { class: "vis-voile" });   // toucher hors du menu le ferme seulement
   const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // la photo voisine suit le doigt, collée à la photo affichée
   const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
   const legendeTxt = el("span"), voirPlus = el("button", { type: "button", text: "Voir plus" });
@@ -474,7 +475,7 @@ export async function ouvrirVisionneuse(opts) {
   const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, champ, btnFichier, btnPhotos), btnEnvoyer), entreeFichier);
   const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
     el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger, btnFavori, btnPlus),
-    menuPlus, scene, legendeEl, pied, emojis.panneau);
+    voileMenu, voileMenu, menuPlus, scene, legendeEl, pied, emojis.panneau);
 
   let fichier = null, jeton = 0, enAnimation = false;
   const attendre = () => attente.replaceChildren(el("div", { class: "spinner", "aria-hidden": "true" }));
@@ -640,7 +641,8 @@ export async function ouvrirVisionneuse(opts) {
   btnRetour.addEventListener("click", fermer);
   btnSupprimer.addEventListener("click", () => agir("onSupprimer"));
   btnPlus.addEventListener("click", () => { menuPlus.hidden = !menuPlus.hidden; });
-  racine.addEventListener("pointerdown", (e) => { if (!menuPlus.hidden && !menuPlus.contains(e.target) && !btnPlus.contains(e.target)) menuPlus.hidden = true; }, true);
+  for (const n of ["pointerdown", "pointerup"]) voileMenu.addEventListener(n, (e) => e.stopPropagation());
+  voileMenu.addEventListener("click", (e) => { e.stopPropagation(); menuPlus.hidden = true; });
   btnFavori.addEventListener("click", () => { const c = liste[i].chemin; basculerFavoris([c]); btnFavori.setAttribute("aria-pressed", String(lireFavoris().has(c))); });
   btnRenvoyer.addEventListener("click", () => agir("onRenvoyer"));
   const envoyerReponse = () => { const texte = champ.value.trim(); if (!texte) return; champ.blur(); agir("onRepondre", texte); };

@@ -30,6 +30,8 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
     couleurBarre(oui ? getComputedStyle(feuille).backgroundColor : couleurAvant);
   };
   const estGrand = () => feuille.classList.contains("grand");
+  // Agrandit le volet, puis seulement ensuite ouvre la fenêtre demandée.
+  feuille.agrandirPuis = (faire) => { if (estGrand()) return faire(); agrandir(true); setTimeout(() => { if (fermerCourant === fermer) faire(); }, 270); };
 
   const fermer = () => {
     if (fermerCourant !== fermer) return;

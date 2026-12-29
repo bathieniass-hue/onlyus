@@ -33,16 +33,6 @@ export async function ouvrirDocument(chemin) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-// Toucher un fichier : feuille du téléphone (PDF, texte). Un site web ne peut pas ouvrir « Ouvrir avec ».
-// shortcut: Word, Excel et PowerPoint ne sont pas partageables par le navigateur, ils restent téléchargés.
-async function partagerDocument(chemin) {
-  const blob = await photos.blobPhoto(chemin);
-  const { nom, ext } = documentDe(chemin);
-  const f = blob && new File([blob], nom, { type: TYPES[ext] });
-  if (!f || !navigator.canShare?.({ files: [f] })) return ouvrirDocument(chemin);
-  try { await navigator.share({ files: [f] }); }
-  catch (e) { if (e.name !== "AbortError") toast("Touchez à nouveau pour ouvrir le fichier.", "info"); }
-}
 // Un seul lecteur pour toute l'application : toucher un autre morceau remplace le précédent.
 const lecteur = new Audio();
 let enCours = null, adresse = null;
@@ -81,7 +71,7 @@ export function bloc(m, bloque = () => false) {
   if (d.audio) kase.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   photos.urlPhoto(m.media.path).then((u) => { if (u) kase.classList.remove("vg-attente"); });
   queueMicrotask(peindre);
-  const b = el("div", { class: "doc-bloc", role: "button", tabindex: "0", onclick: () => { if (m.statut === "ok" && !bloque()) (d.audio ? jouer : partagerDocument)(m.media.path); } },
+  const b = el("div", { class: "doc-bloc", role: "button", tabindex: "0", onclick: () => { if (m.statut !== "ok" || bloque()) return; if (d.audio) jouer(m.media.path); else window.dispatchEvent(new CustomEvent("onlyus:fichier", { detail: m })); } },
     kase, el("span", { class: "doc-infos" }, el("strong", { text: d.nom }), el("small", { text: poids(d.taille) })));
   if (d.audio) b.dataset.audio = m.media.path;
   return b;

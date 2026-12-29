@@ -5,7 +5,7 @@ import { icone } from "./message-menu.js";
 // Ordre d'affichage : [retour] [nombre] ··· [répondre] [épingler] [copier] [supprimer] [⋮]
 // « Répondre » n'existe que pour un seul message : il est masqué dès que 2 messages ou plus sont sélectionnés.
 export function creerBarre(sur) {
-  const bouton = (id, nom, libelle) => el("button", { type: "button", class: "sel-btn", "data-sel": id, "aria-label": libelle, title: libelle, onclick: sur[id] }, icone(nom, 22));
+  const bouton = (id, nom, libelle) => el("button", { type: "button", class: "sel-btn", "data-sel": id, "aria-label": libelle, title: libelle, onclick: (e) => { if (e.currentTarget.getAttribute("aria-disabled") !== "true") sur[id](e); } }, icone(nom, 22));
   const nb = el("strong", { class: "sel-nb", "aria-live": "polite" });
   const repondre = bouton("repondre", "repondre", "Répondre");
   const epingler = bouton("epingler", "epingler", "Épingler");
@@ -26,7 +26,7 @@ export function creerBarre(sur) {
       repondre.hidden = !sticker || n > 1 || seulementSupprimes;
       favori.hidden = sticker || seulementSupprimes;
       telecharger.hidden = !fichiers;
-      plus.hidden = sticker || n > 1 || seulementSupprimes;
+      plus.setAttribute("aria-disabled", String(sticker || n > 1 || seulementSupprimes));
       epingler.hidden = seulementSupprimes;
       copier.hidden = seulementSupprimes || media;
       const l = desepingler ? "Désépingler" : "Épingler";

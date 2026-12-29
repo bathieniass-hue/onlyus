@@ -26,7 +26,8 @@ import { messageDePhoto, ouvrirPhoto, idsDe, rendre } from "./chat-bulles.js";
 import { envoyerSticker, envoyerPhotos, envoyer, estReseau, renvoyerAttente } from "./chat-envoi.js";
 import { verifierLecture, signalerDistribution, chargerStatuts, reglageChange, appliquerLecture, appliquerDistribution } from "./chat-statuts.js";
 import { ouvrirListeEpingles, annulerReponse, quitterSelection, supprimerSelection, copierSelection, epinglerSelection, repondreSelection, favoriSelection, telechargerSelection, plusSelection, selectionner, demarrerReponse, majSelection, synchroEtats, appliquerSuppression } from "./chat-actions.js";
-import { photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers, voletFichiers, voletMusique } from "./chat-galeries.js";
+import { photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers, voletFichiers, voletMusique, ouvrirFichierDiscussion } from "./chat-galeries.js";
+window.addEventListener("onlyus:fichier", (e) => ouvrirFichierDiscussion(e.detail, (f) => ui.pieces.choisirFichier(f)));
 
 // ---------- Interface ----------
 export function init(racine) {

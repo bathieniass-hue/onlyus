@@ -19,6 +19,7 @@ import { selectionner, supprimerSelection, quitterSelection, elementsEpingles, a
 
 // photos déjà dans la discussion (les plus récentes d'abord), proposées dans l'écran de sélection.
 // ----- Volets des trois boutons -----
+const agrandi = (element, faire) => { const f = element?.closest(".volet-feuille"); return f?.agrandirPuis ? f.agrandirPuis(faire) : faire(); };
 const volet_vide = (texte) => el("p", { class: "volet-vide", text: texte });
 function ouvrirPuis(faire) {
   window.addEventListener("hashchange", () => setTimeout(faire), { once: true });
@@ -254,7 +255,7 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
       if (sticker) return photos.blobPhoto(chemin).then((blob) => {
         if (!blob) return toast("Sticker pas encore disponible.", "info");
         const s = { blob, forme: stickers.formeDe(chemin), contour: stickers.contourDe(chemin) };
-        stickers.ouvrirFiche(s, { envoyer: envoyerDepuisVolet(fermer, s) });
+        agrandi(t, () => stickers.ouvrirFiche(s, { envoyer: envoyerDepuisVolet(fermer, s) }));
       });
       const m = messageDePhoto(chemin);
       if (m && m.media) ouvrirPhoto(m, fermer, true); else photos.ouvrirVisionneuse({ chemin });
@@ -391,7 +392,7 @@ function voletEpingles() {
         el("span", { class: "vg-txt" }, a.icone ? menu.icone(a.icone, 16) : null, ` ${a.texte || ""}`),
         el("small", { text: m ? heure(m.created_at) : "" })),
       choisie ? el("i", { class: "vg-choix", "aria-label": "Sélectionné", text: "✓" }) : null);
-    touchable(carte, () => fenetreEpingle(id, m), () => basculer(id), () => choisies.size > 0);
+    touchable(carte, () => agrandi(carte, () => fenetreEpingle(id, m)), () => basculer(id), () => choisies.size > 0);
     const rang = el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
     rang.dataset.id = id;
     return rang;
@@ -499,7 +500,7 @@ async function voletStickers() {
             el("img", { src: url, alt: "", draggable: "false", onload: () => { URL.revokeObjectURL(url); b.classList.add("prete"); } }),
             el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
           b.dataset.id = s.id;
-          touchable(b, () => stickers.ouvrirFiche(s, { envoyer: envoyerDepuisVolet(fermer, s), surChange: charger }), () => basculer(s.id), () => choisis.size > 0);
+          touchable(b, () => agrandi(b, () => stickers.ouvrirFiche(s, { envoyer: envoyerDepuisVolet(fermer, s), surChange: charger })), () => basculer(s.id), () => choisis.size > 0);
           return b;
         }));
       dessiner();
@@ -539,6 +540,48 @@ export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vi
   } });
 
 const poidsFichier = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
+
+// Fenêtre du bas : le fichier (icône, nom coupé par « … », taille), un trait, puis les actions.
+function fenetreFichier(hote, x, { envoyer, lireBlob, telecharger, favori, supprimer }) {
+  let pret = null;   // préparé dès l'ouverture : le partage exige un geste direct
+  const preparer = async () => { const b = await lireBlob(); if (b) pret = new File([b], x.nom, { type: fichiers.TYPES[fichiers.extensionDe(x.nom)] || b.type }); };
+  preparer().catch(() => {});
+  const avecFichier = (faire) => () => {
+    if (pret) { fermer(); return faire(pret); }
+    preparer().catch(() => {});
+    toast("Fichier en cours de chargement, touchez à nouveau.", "info");
+  };
+  const action = (dessin, texte, faire) => {
+    const b = el("button", { type: "button", class: "vf-action", onclick: faire });
+    b.innerHTML = svg(dessin); b.append(el("span", { text: texte }));
+    return b;
+  };
+  const kase = el("span", { class: "fi-case" });
+  if (x.audio) kase.innerHTML = svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
+  else kase.innerHTML = svg('<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>');
+  const fermer = surcouche(hote, "vg-tri", [
+    el("div", { class: "ff-tete" }, kase, el("span", { class: "fi-infos" }, el("strong", { text: x.nom }), el("small", { text: poidsFichier(x.taille) }))),
+    el("hr"),
+    action(ICONES["Télécharger"], "Télécharger", () => { fermer(); telecharger(); }),
+    action(ICONES.Partager, "Partager", avecFichier(async (f) => {
+      if (!navigator.canShare?.({ files: [f] })) return toast("Ce type de fichier ne peut pas être partagé. Utilisez Télécharger.", "info");
+      try { await navigator.share({ files: [f] }); }
+      catch (e) { if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
+    })),
+    ...(envoyer ? [action(ICONES.Renvoyer, "Renvoyer", avecFichier(envoyer))] : []),
+    action(ICONES.Favori, lireFavoris().has(x.id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { fermer(); favori(); }),
+    action(ICONES.Supprimer, "Supprimer", () => { fermer(); supprimer(); })]);
+  if (hote === document.body) hote.lastElementChild.classList.add("vg-fond-page");
+}
+// Toucher un fichier dans la discussion : la même fenêtre.
+export function ouvrirFichierDiscussion(m, envoyer) {
+  const chemin = m.media.path;
+  fenetreFichier(document.body, { id: m.id, ...fichiers.documentDe(chemin) }, {
+    envoyer, lireBlob: () => photos.blobPhoto(chemin), telecharger: () => fichiers.ouvrirDocument(chemin),
+    favori: () => basculerFavoris([m.id]),
+    supprimer: async () => { selectionner(m.id); await supprimerSelection(); quitterSelection(); },
+  });
+}
 
 function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.DOCUMENTS }) {
   const { corps, tete } = ouvrirVolet(titre, { plein: true });
@@ -637,11 +680,11 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
   function options(x) {
-    const action = (texte, faire) => el("button", { type: "button", text: texte, onclick: () => { fermer(); faire(); } });
-    const fermer = surcouche(feuille, "vg-tri", [el("h4", { text: x.nom }),
-      action("Télécharger", () => telecharger(x)),
-      action(lireFavoris().has(x.id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { basculerFavoris([x.id]); dessiner(); }),
-      action("Supprimer", () => confirmer([x.id]))]);
+    fenetreFichier(feuille, x, {
+      envoyer: envoyer && ((f) => ouvrirPuis(() => envoyer(f))),
+      lireBlob: async () => (x.chemin ? photos.blobPhoto(x.chemin) : (await garderCopie(x)) ? (await local.lireDocument(x.id)).blob : null),
+      telecharger: () => telecharger(x), favori: () => { basculerFavoris([x.id]); dessiner(); }, supprimer: () => confirmer([x.id]),
+    });
   }
   function ligne(x) {
     const choisi = choisis.has(x.id);
@@ -650,8 +693,8 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
     principal.append(el("span", { class: "fi-infos" }, el("strong", { text: x.nom }),
       el("small", { text: `${poidsFichier(x.taille)} • ${heure(x.created_at)}` })));
     if (x.audio) principal.dataset.audio = x.chemin;
-    touchable(principal, () => (x.audio ? fichiers.jouer(x.chemin) : options(x)), () => basculer(x.id), () => choisis.size > 0);
-    const plus = el("button", { type: "button", class: "vg-outil vg-plus", "aria-label": "Options du fichier", onclick: () => options(x) });
+    touchable(principal, () => (x.audio ? fichiers.jouer(x.chemin) : agrandi(principal, () => options(x))), () => basculer(x.id), () => choisis.size > 0);
+    const plus = el("button", { type: "button", class: "vg-outil vg-plus", "aria-label": "Options du fichier", onclick: () => agrandi(plus, () => options(x)) });
     plus.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');
     return el("div", { class: choisi ? "fi-ligne choisie" : "fi-ligne" }, principal, plus);
   }

@@ -192,7 +192,7 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .stk-envoyer { align-self: flex-end; flex: none; width: 56px; height: 56px; margin: 8px 16px calc(12px + env(safe-area-inset-bottom)); display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--c700); }
 .stk-envoyer svg { width: 26px; height: 26px; fill: var(--c-fff); }
 /* V0.23 : plein écran blanc, menu et tri sur fond assombri, icônes au trait */
-.volet-feuille.entier > .volet-tete > i { visibility: hidden; }
+.plein.grand > .volet-tete > i { visibility: hidden; }
 .vg-fond { position: absolute; inset: 0; z-index: 20; background: rgba(0, 0, 0, .22); opacity: 0; transition: opacity .2s ease; touch-action: none; }
 .vg-fond.ouvert { opacity: 1; }
 .vg-menu { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 10px; min-width: 210px; display: flex; flex-direction: column; padding: 8px 0; background: var(--c-fff); border-radius: 16px; box-shadow: var(--ombre); }
@@ -211,7 +211,7 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 /* V0.24 : épinglés */
 .vg-epingle { margin: 0 -14px; padding: 4px 14px; }
 .vg-epingle.choisie { background: var(--c100); }
-.vg-carte { position: relative; width: 100%; display: flex; align-items: stretch; gap: 10px; padding: 9px 12px 7px; border: 1px solid var(--bordure); border-radius: 14px; background: none; color: var(--c900); font: inherit; text-align: left; user-select: none; -webkit-user-select: none; }
+.vg-carte { position: relative; width: 100%; display: flex; align-items: stretch; gap: 10px; padding: 9px 12px 7px; border: 0; border-radius: 14px; background: none; color: var(--c900); font: inherit; text-align: left; user-select: none; -webkit-user-select: none; }
 .vg-carte.avec-image { padding: 4px 12px 4px 4px; }
 .vg-vignette { flex: none; width: 84px; height: 84px; border-radius: 11px; object-fit: cover; }
 .vg-vignette.contenir, .vf-image.contenir { object-fit: contain; }
@@ -226,3 +226,4 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .vf-photo .vf-image { display: block; max-width: 100%; width: 300px; max-height: 45vh; object-fit: contain; border-radius: 16px; }
 .vf-sticker .vf-image { display: block; width: 140px; height: 140px; }
 .vf-texte { max-height: 40vh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 16px; border-radius: 16px; background: var(--c50); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.vf-poignee { flex: none; align-self: center; width: 40px; height: 4px; margin: -8px 0 8px; border-radius: 4px; background: var(--bordure); }

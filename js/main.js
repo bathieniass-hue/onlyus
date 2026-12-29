@@ -28,6 +28,9 @@ import * as presence from "./discussion/presence.js";
 import { actualiserPhotoNotif, effacerPhotoNotif } from "./profil/notif-photo.js";
 import { initViewport } from "./outils/viewport.js";
 import { confirmer } from "./discussion/message-menu.js";
+// Chargés dès le démarrage : sinon, pendant une mise à jour, la page en cours pourrait recevoir leur nouvelle version.
+import "./discussion/gif.js";
+import "./discussion/sticker-video.js";
 
 demarrerVerrou();
 

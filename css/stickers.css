@@ -184,12 +184,6 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .volet-grille .vg-tuile.contenir img { object-fit: contain; }
 .volet-grille .vg-tuile:not(.prete), .vg-attente { aspect-ratio: 1; border-radius: 12px; background: linear-gradient(100deg, var(--c50) 40%, var(--c100) 50%, var(--c50) 60%); background-size: 300% 100%; animation: vg-attente 1.4s linear infinite; }
 @keyframes vg-attente { from { background-position: 100% 0; } to { background-position: 0 0; } }
-.plein .vg-epingle { flex-direction: row; align-items: center; margin-bottom: 8px; border: 1px solid var(--bordure); border-radius: 14px; }
-.plein .vg-epingle.choisie { background: var(--c100); }
-.plein .vg-epingle .volet-ligne { flex: 1; min-width: 0; margin: 0; border: 0; background: none; text-align: left; user-select: none; -webkit-user-select: none; }
-.plein .volet-ligne .miniature.grande { width: 56px; height: 56px; }
-.vg-punaise { flex: none; border: 0; background: none; padding: 12px; }
-.vg-punaise svg { width: 22px; height: 22px; fill: none; stroke: var(--c700); stroke-width: 1.8; }
 @media (prefers-reduced-motion: reduce) { .vg-tuile, .vg-attente { animation: none !important; } }
 .plein .volet-tete { z-index: 5; }
 .vg-outil { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--c900); }
@@ -214,3 +208,21 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .vg-btn[aria-pressed="true"] .vg-ico { fill: currentColor; }
 .plein .vg-barre { padding-right: 56px; gap: 2px; }
 .plein .volet-tete .vg-plus { position: relative; z-index: 3; }
+/* V0.24 : épinglés */
+.vg-epingle { margin: 0 -14px; padding: 4px 14px; }
+.vg-epingle.choisie { background: var(--c100); }
+.vg-carte { position: relative; width: 100%; display: flex; align-items: stretch; gap: 10px; padding: 9px 12px 7px; border: 1px solid var(--bordure); border-radius: 14px; background: none; color: var(--c900); font: inherit; text-align: left; user-select: none; -webkit-user-select: none; }
+.vg-carte.avec-image { padding: 4px 12px 4px 4px; }
+.vg-vignette { flex: none; width: 84px; height: 84px; border-radius: 11px; object-fit: cover; }
+.vg-vignette.contenir, .vf-image.contenir { object-fit: contain; }
+.vg-infos { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.vg-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.35; }
+.vg-txt svg { vertical-align: -3px; }
+.vg-infos small { align-self: flex-end; margin: 1px -4px -3px 0; line-height: 1.1; color: var(--gris); font-size: .75rem; }
+.vg-choix { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--c700); color: var(--c-fff); font-style: normal; font-size: .85rem; }
+.vg-tri hr { width: 100%; margin: 8px 0 4px; border: 0; border-top: 1px solid var(--bordure); }
+.vg-tri .vf-action { justify-content: flex-start; gap: 16px; }
+.vg-tri .vf-photo, .vg-tri .vf-sticker { display: block; align-self: center; padding: 0; border: 0; }
+.vf-photo .vf-image { display: block; max-width: 100%; width: 300px; max-height: 45vh; object-fit: contain; border-radius: 16px; }
+.vf-sticker .vf-image { display: block; width: 140px; height: 140px; }
+.vf-texte { max-height: 40vh; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; padding: 16px; border-radius: 16px; background: var(--c50); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }

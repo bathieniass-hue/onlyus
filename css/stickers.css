@@ -258,7 +258,10 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .doc-infos { flex: 1; gap: 3px; padding-bottom: 4px; }
 .doc-infos strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .doc-infos small { display: block; margin: 0; text-align: left; white-space: nowrap; }
-.bulle > .doc-bloc + small { margin-top: -10px; pointer-events: none; }
+/* Bulle musique/fichier : largeur maximale, heure et coches dans le coin, case centrée en hauteur */
+.msgs .msg .bulle:has(> .doc-bloc) { position: relative; width: 82%; padding-block: 8px; }
+.msg .bulle > .doc-bloc { width: auto; }
+.msgs .bulle:not(.photo):not(.sticker) > .doc-bloc + small { position: absolute; right: 10px; bottom: 6px; margin: 0; pointer-events: none; }
 .doc-case svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .doc-case.vg-attente svg { visibility: hidden; }
 .eq { display: none; align-items: flex-end; gap: 3px; height: 20px; }
@@ -268,5 +271,7 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .eq i:nth-child(4) { animation-delay: -.65s; }
 .joue > svg { display: none; }
 .joue > .eq { display: flex; }
+.en-pause > svg { display: none; }
+.en-pause::after { content: ""; width: 18px; height: 20px; margin-left: 4px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .eq i { animation: none; } .eq i:nth-child(odd) { transform: scaleY(.55); } }

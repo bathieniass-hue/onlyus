@@ -50,7 +50,7 @@ async function televerser(id, fichier, type, progres, suivre) {
   });
 }
 
-const retirer = async (id) => {
+export const retirer = async (id) => {
   const { error } = await sb.storage.from("transferts").remove([id]);
   if (error) throw error;
   const r = await sb.from("transfers").delete().eq("id", id);

@@ -8,6 +8,8 @@ import * as local from "../outils/local-db.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
 import { state } from "../outils/state.js";
+import { sb } from "../outils/supabase.js";
+import { retirer } from "./pieces.js";
 import { msgs, masques } from "./chat-partage.js";
 import { images } from "./coupe.js";
 import { messageDePhoto, ouvrirPhoto, auteurDe, ligneApercu, apercuDe, miniature, messagesPhotos, cheminDe } from "./chat-bulles.js";
@@ -505,3 +507,105 @@ function photosDeLaDiscussion() {
 }
 
 export { vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers };
+
+// Fichiers (transferts temporaires, 7 jours) et Musique (pas encore d'envoi de musique : liste vide).
+export const voletMusique = () => voletListe({ titre: "Musique", vide: "Aucune musique pour le moment.",
+  dessin: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', charger: async () => [] });
+export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vide: "Aucun fichier en attente.", envoyer,
+  dessin: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>',
+  charger: async () => {
+    const { data, error } = await sb.from("transfers").select("*").order("created_at", { ascending: false });
+    if (error) throw error;
+    return data.filter((t) => new Date(t.expires_at) > new Date());
+  } });
+
+const poidsFichier = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
+
+function voletListe({ titre, dessin, vide, charger, envoyer }) {
+  const { corps, tete } = ouvrirVolet(titre, { plein: true });
+  const feuille = tete.parentElement;
+  const choisis = new Set();
+  let elements = null, onglet = "tout", mode = "recent";
+  const liste = el("div", { class: "fi-liste" });
+  const nb = el("span", { class: "vg-nb" });
+  const bouton = (nom, auClic) => {
+    const b = el("button", { type: "button", class: "vg-btn", "aria-label": nom, onclick: auClic });
+    b.innerHTML = svg(ICONES[nom]);
+    return b;
+  };
+  const barre = el("div", { class: "vg-barre", hidden: true },
+    boutonRetour("Annuler la sélection", () => quitter()), nb,
+    bouton("Favori", () => { basculerFavoris([...choisis]); quitter(); }),
+    bouton("Supprimer", () => confirmer([...choisis])));
+  outilsEntete(tete, () => ({
+    parTaille: true,
+    tout: () => { for (const x of visibles()) basculer(x.id, true); },
+    trier: (m) => { mode = m; dessiner(); },
+  }));
+  tete.append(barre);
+  corps.append(barreOnglets((o) => { onglet = o; quitter(); }), liste);
+  if (envoyer) {
+    const entree = el("input", { type: "file", accept: ".pdf,.docx,.xlsx,.pptx,.txt", hidden: true });
+    entree.addEventListener("change", () => { const f = entree.files[0]; if (f) ouvrirPuis(() => envoyer(f)); });
+    corps.append(entree, el("button", { type: "button", class: "fi-ajouter", "aria-label": "Envoyer un fichier", text: "+", onclick: () => entree.click() }));
+  }
+
+  function quitter() { choisis.clear(); dessiner(); }
+  function basculer(id, forcer = false) {
+    if (!choisis.size) couche(quitter, () => choisis.size > 0);
+    if (forcer || !choisis.has(id)) choisis.add(id); else choisis.delete(id);
+    dessiner();
+  }
+  function visibles() {
+    const l = (elements || []).filter((x) => garde(onglet, x, x.id));
+    if (mode === "gros" || mode === "petit") l.sort((a, b) => (mode === "gros" ? 1 : -1) * (b.taille - a.taille));
+    else l.sort((a, b) => (mode === "ancien" ? -1 : 1) * (new Date(b.created_at) - new Date(a.created_at)));
+    return l;
+  }
+  // La suppression retire le fichier pour les deux comptes : toujours confirmée.
+  function confirmer(ids) {
+    const oui = el("button", { type: "button", text: ids.length > 1 ? `Supprimer ${ids.length} fichiers` : "Supprimer le fichier", onclick: async () => {
+      fermer();
+      try { for (const id of ids) { await retirer(id); elements = elements.filter((x) => x.id !== id); } }
+      catch { toast("Suppression impossible. Vérifiez la connexion."); }
+      quitter();
+    } });
+    const fermer = surcouche(feuille, "vg-tri", [el("h4", { text: "Supprimer pour les deux comptes ?" }), oui, el("button", { type: "button", text: "Annuler", onclick: () => fermer() })]);
+  }
+  async function telecharger(x) {
+    toast("Téléchargement…", "info");
+    const { data, error } = await sb.storage.from("transferts").download(x.id);
+    if (error || data.size !== x.taille) return toast("Téléchargement impossible. Réessayez.");
+    const a = el("a", { href: URL.createObjectURL(data), download: x.nom });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  function options(x) {
+    const action = (texte, faire) => el("button", { type: "button", text: texte, onclick: () => { fermer(); faire(); } });
+    const fermer = surcouche(feuille, "vg-tri", [el("h4", { text: x.nom }),
+      action("Télécharger", () => telecharger(x)),
+      action(lireFavoris().has(x.id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { basculerFavoris([x.id]); dessiner(); }),
+      action("Supprimer", () => confirmer([x.id]))]);
+  }
+  function ligne(x) {
+    const choisi = choisis.has(x.id);
+    const principal = el("button", { type: "button", class: "fi-principal" });
+    principal.innerHTML = `<span class="fi-case">${choisi ? "✓" : svg(dessin)}</span>`;
+    principal.append(el("span", { class: "fi-infos" }, el("strong", { text: x.nom }),
+      el("small", { text: `${poidsFichier(x.taille)} • ${heure(x.created_at)}` })));
+    touchable(principal, () => options(x), () => basculer(x.id), () => choisis.size > 0);
+    const plus = el("button", { type: "button", class: "vg-outil vg-plus", "aria-label": "Options du fichier", onclick: () => options(x) });
+    plus.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');
+    return el("div", { class: choisi ? "fi-ligne choisie" : "fi-ligne" }, principal, plus);
+  }
+  function dessiner() {
+    barre.hidden = !choisis.size;
+    nb.textContent = String(choisis.size);
+    if (!elements) return;
+    const l = visibles();
+    liste.replaceChildren(...(mode === "gros" || mode === "petit" ? l.map(ligne) : parJour(l, (x) => x.created_at, ligne)));
+    if (!l.length) liste.append(volet_vide(onglet === "tout" ? vide : "Rien ici."));
+  }
+  liste.append(...[0, 1, 2].map(() => el("div", { class: "vg-attente fi-attente" })));
+  charger().then((d) => { elements = d; dessiner(); }, () => liste.replaceChildren(volet_vide("Liste indisponible. Vérifiez la connexion.")));
+}

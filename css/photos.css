@@ -144,3 +144,12 @@
 .msgs .bulle p { font-size: calc(1.08rem * var(--msg-echelle, 1)); font-family: var(--msg-police, inherit); }   /* réglé dans Profil > Thème de discussion */
 .composer.avec-texte .btn-galerie { display: none; }
 .composer.avec-texte .ligne-saisie > .btn-photo:not(.btn-galerie) { margin-right: 2px; }
+
+/* V0.27 : images en cours de chargement dans la discussion */
+.photo-cadre.img-attente, .sticker-img.img-attente { position: relative; background: linear-gradient(100deg, var(--c50) 40%, var(--c100) 50%, var(--c50) 60%); background-size: 300% 100%; animation: img-attente 1.4s linear infinite; border-radius: 15px; min-height: 140px; }
+.album .photo-cadre.img-attente { min-height: 0; border-radius: 0; }
+.photo-cadre.img-attente img, .sticker-img.img-attente img { opacity: 0; outline: 0; }
+.img-attente.img-ratee { animation: none; }
+.img-telecharger { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 2; border: 0; border-radius: 999px; padding: 9px 14px; background: var(--c700); color: var(--c-fff); font: inherit; font-size: .85rem; white-space: nowrap; }
+@keyframes img-attente { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .photo-cadre.img-attente, .sticker-img.img-attente { animation: none; } }

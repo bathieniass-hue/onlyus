@@ -4,12 +4,12 @@ import * as stickers from "./stickers.js";
 import { CONVERSATION, naviguer, couche } from "../outils/navigation.js";
 import { el, toast, heure, boutonRetour } from "../outils/ui.js";
 import { envoyerSticker } from "./chat-envoi.js";
-import * as local from "../outils/local-db.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
 import { state } from "../outils/state.js";
 import { sb } from "../outils/supabase.js";
-import { retirer } from "./pieces.js";
+import { retirer, garderCopie, oublies } from "./pieces.js";
+import * as local from "../outils/local-db.js";
 import { msgs, masques } from "./chat-partage.js";
 import { images } from "./coupe.js";
 import { messageDePhoto, ouvrirPhoto, auteurDe, ligneApercu, apercuDe, miniature, messagesPhotos, cheminDe } from "./chat-bulles.js";
@@ -511,12 +511,15 @@ export { vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, v
 // Fichiers (transferts temporaires, 7 jours) et Musique (pas encore d'envoi de musique : liste vide).
 export const voletMusique = () => voletListe({ titre: "Musique", vide: "Aucune musique pour le moment.",
   dessin: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', charger: async () => [] });
-export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vide: "Aucun fichier en attente.", envoyer,
+export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vide: "Aucun fichier.", envoyer,
   dessin: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>',
+  // Copies de l'appareil + fichiers encore sur le serveur (pas encore copiés : case grise).
   charger: async () => {
-    const { data, error } = await sb.from("transfers").select("*").order("created_at", { ascending: false });
-    if (error) throw error;
-    return data.filter((t) => new Date(t.expires_at) > new Date());
+    const locaux = (await local.lireDocuments()).map((d) => ({ ...d, garde: true }));
+    const { data, error } = await sb.from("transfers").select("*");
+    if (error && !locaux.length) throw error;
+    const connus = new Set(locaux.map((d) => d.id));
+    return [...locaux, ...(data || []).filter((t) => !connus.has(t.id) && new Date(t.expires_at) > new Date())];
   } });
 
 const poidsFichier = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
@@ -566,16 +569,22 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
   function confirmer(ids) {
     const oui = el("button", { type: "button", text: ids.length > 1 ? `Supprimer ${ids.length} fichiers` : "Supprimer le fichier", onclick: async () => {
       fermer();
-      try { for (const id of ids) { await retirer(id); elements = elements.filter((x) => x.id !== id); } }
+      try {
+        for (const id of ids) {
+          oublies.add(id);
+          await retirer(id).catch((e) => { if (!elements.find((x) => x.id === id)?.garde) throw e; });   // déjà parti du serveur, ou hors ligne
+          await local.retirerDocument(id);
+          elements = elements.filter((x) => x.id !== id);
+        }
+      }
       catch { toast("Suppression impossible. Vérifiez la connexion."); }
       quitter();
     } });
-    const fermer = surcouche(feuille, "vg-tri", [el("h4", { text: "Supprimer pour les deux comptes ?" }), oui, el("button", { type: "button", text: "Annuler", onclick: () => fermer() })]);
+    const fermer = surcouche(feuille, "vg-tri", [el("h4", { text: "Supprimer de ce téléphone ? S’il est encore sur le serveur, il en sera aussi retiré." }), oui, el("button", { type: "button", text: "Annuler", onclick: () => fermer() })]);
   }
   async function telecharger(x) {
-    toast("Téléchargement…", "info");
-    const { data, error } = await sb.storage.from("transferts").download(x.id);
-    if (error || data.size !== x.taille) return toast("Téléchargement impossible. Réessayez.");
+    if (!(await garderCopie(x))) return toast("Fichier indisponible. Vérifiez la connexion.");
+    const data = (await local.lireDocument(x.id)).blob;
     const a = el("a", { href: URL.createObjectURL(data), download: x.nom });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -590,7 +599,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
   function ligne(x) {
     const choisi = choisis.has(x.id);
     const principal = el("button", { type: "button", class: "fi-principal" });
-    principal.innerHTML = `<span class="fi-case">${choisi ? "✓" : svg(dessin)}</span>`;
+    principal.innerHTML = `<span class="${x.garde ? "fi-case" : "fi-case vg-attente"}">${choisi ? "✓" : x.garde ? svg(dessin) : ""}</span>`;
     principal.append(el("span", { class: "fi-infos" }, el("strong", { text: x.nom }),
       el("small", { text: `${poidsFichier(x.taille)} • ${heure(x.created_at)}` })));
     touchable(principal, () => options(x), () => basculer(x.id), () => choisis.size > 0);
@@ -607,5 +616,8 @@ function voletListe({ titre, dessin, vide, charger, envoyer }) {
     if (!l.length) liste.append(volet_vide(onglet === "tout" ? vide : "Rien ici."));
   }
   liste.append(...[0, 1, 2].map(() => el("div", { class: "vg-attente fi-attente" })));
-  charger().then((d) => { elements = d; dessiner(); }, () => liste.replaceChildren(volet_vide("Liste indisponible. Vérifiez la connexion.")));
+  charger().then((d) => {
+    elements = d; dessiner();
+    for (const x of d.filter((y) => !y.garde)) garderCopie(x).then((ok) => { if (ok) { x.garde = true; dessiner(); } });
+  }, () => liste.replaceChildren(volet_vide("Liste indisponible. Vérifiez la connexion.")));
 }

@@ -2,6 +2,7 @@
 // les PHOTOS (galerie ou appareil photo) ne passent plus par ce transfert : elles sont remises à chat.js
 // (surPhotos) qui les envoie DANS la discussion, comme WhatsApp (voir js/photos.js).
 import { sb } from "../outils/supabase.js";
+import * as local from "../outils/local-db.js";
 import { state } from "../outils/state.js";
 import { el, toast } from "../outils/ui.js";
 import { apresFermetureClavier, apresOuvertureClavier, figerSaisie, libererSaisie, tactile } from "../outils/viewport.js";
@@ -48,6 +49,19 @@ async function televerser(id, fichier, type, progres, suivre) {
     suivre(x);
     x.send(fichier);
   });
+}
+
+// Copie sur l'appareil, comme les photos : faite dès qu'un fichier est vu, avant sa disparition du serveur.
+const copies = new Map();
+export const oublies = new Set();   // supprimés par l'utilisateur pendant un téléchargement : ne pas les réécrire
+export function garderCopie(t) {
+  if (!copies.has(t.id)) copies.set(t.id, (async () => {
+    if (await local.lireDocument(t.id)) return true;
+    const { data, error } = await sb.storage.from("transferts").download(t.id);
+    if (error || data.size !== t.taille || oublies.has(t.id)) return false;
+    return Boolean(await local.enregistrerDocument(t, data));
+  })().catch(() => false).finally(() => copies.delete(t.id)));
+  return copies.get(t.id);
 }
 
 export const retirer = async (id) => {
@@ -155,6 +169,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
         const { error } = await sb.from("transfers").insert({ id: c.id, recipient_id: state.partner.id, nom: f.name.slice(-200), mime: type, taille: f.size });
         if (error && error.code !== "23505") throw new Error("Enregistrement impossible.");
         c.fini = true;
+        await local.enregistrerDocument({ id: c.id, nom: f.name.slice(-200), mime: type, taille: f.size, sender_id: state.me.id, created_at: new Date().toISOString() }, f);
         toast("Fichier déposé. En attente de réception.");
         annuler(); rafraichir();
       } catch (e) {
@@ -242,6 +257,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     for (const t of data) {
       if (new Date(t.expires_at) <= new Date()) { if (t.sender_id === state.me.id) retirer(t.id).catch(() => {}); continue; }
       vivants.add(t.id);
+      garderCopie(t);   // en arrière-plan
       if (!cartes.has(t.id)) { cartes.set(t.id, carte(t)); recus.append(cartes.get(t.id)); }
     }
     for (const [id, n] of cartes) if (!vivants.has(id)) { n.remove(); cartes.delete(id); }

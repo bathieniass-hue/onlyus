@@ -330,3 +330,22 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .ev-ligne .fi-infos { flex: 1; }
 .ev-retirer { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--c900); font-size: 1.1rem; }
 .ev-envoyer { margin: 10px 14px 14px; padding: 15px; border: 0; border-radius: 16px; background: var(--c700); color: var(--c-fff); font: inherit; font-weight: 700; }
+
+/* V0.34.0 : fenêtre de lecture */
+.lm-fond { background: rgba(0, 0, 0, .48); }
+.lm-fond .vg-tri { max-width: 520px; margin: 0 auto; gap: 10px; padding-left: 22px; padding-right: 22px; touch-action: none; }
+.lm-tete { display: flex; align-items: center; gap: 16px; min-width: 0; margin: 4px 0 8px; }
+.lm-tete strong { flex: 1; min-width: 0; font-size: 1.1rem; line-height: 1.35; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.lm-barre { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; margin: 0; background: transparent; touch-action: none; }
+.lm-barre::-webkit-slider-runnable-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--c700) var(--p), var(--c100) var(--p)); }
+.lm-barre::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5.5px; border-radius: 50%; background: var(--c700); }
+.lm-barre::-moz-range-track { height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--c700) var(--p), var(--c100) var(--p)); }
+.lm-barre::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--c700); }
+.lm-temps { display: flex; justify-content: space-between; margin-top: -8px; color: var(--gris); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.lm-boutons { display: flex; justify-content: center; align-items: center; gap: 34px; margin-top: 6px; }
+.vg-tri .lm-btn { display: grid; place-items: center; justify-content: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; color: var(--c700); }
+.lm-btn svg { width: 30px; height: 30px; fill: currentColor; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.vg-tri .lm-pause { width: 72px; height: 72px; background: var(--c700); color: var(--c-fff); }
+.lm-pause svg { width: 34px; height: 34px; stroke-width: 3.6; }
+.lm-btn:disabled { opacity: .3; }
+.vg-tri .lm-barre { border: 0; padding: 0; box-shadow: none; border-radius: 0; }

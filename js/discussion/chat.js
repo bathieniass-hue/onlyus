@@ -1,5 +1,6 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
+import { ouvrirMoitie } from "../profil/moitie.js";
 import { attendre } from "../outils/attente.js";
 import * as ecrit from "./ecrit.js";
 import { ouvrirFenetreTheme } from "./fenetre-theme.js";
@@ -98,6 +99,8 @@ export function init(racine) {
       ui.entete = el("div", { class: "chat-entete" }, fleche, ui.avatar, el("div", { class: "chat-id" }, ui.nom, el("small", {}, ui.point, ui.statut)), troisPoints),
       ui.epingles, ui.fil, ui.pieces.zone, ui.form, ui.emojis.panneau, ui.pieces.panneau)
   );
+  for (const n of [ui.avatar, ui.nom.parentElement]) { n.style.cursor = "pointer"; n.addEventListener("click", ouvrirMoitie); }
+  addEventListener("onlyus:surnom", majEntete);
   // Bouton « revenir en bas » : saut près de la fin, puis court glissement (rapide même de très haut)
   const versBas = el("button", { type: "button", class: "vers-bas", "aria-label": "Aller au dernier message", hidden: true });
   versBas.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';

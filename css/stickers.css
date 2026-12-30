@@ -272,7 +272,7 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .joue > svg { display: none; }
 .joue > .eq { display: flex; }
 .en-pause > svg { display: none; }
-.en-pause::after { content: ""; width: 18px; height: 20px; margin-left: 4px; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.en-pause::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--triangle) center / contain no-repeat; mask: var(--triangle) center / contain no-repeat; --triangle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.5v13l10.5-6.5z' stroke='black' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 @keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .eq i { animation: none; } .eq i:nth-child(odd) { transform: scaleY(.55); } }
 
@@ -308,11 +308,10 @@ path[d^="M12 5h.01"] { stroke-width: 3.8; stroke-linecap: round; }
 /* Fenêtre Favoris */
 .fav-onglets { overflow-x: auto; }
 .fav-onglets button { flex: none; padding-left: 14px; padding-right: 14px; }
-.fav-genre { flex: none; align-self: center; width: 62px; height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; background: var(--c-fff); color: var(--c700); }
-.fav-genre small { font-size: .65rem; }
-.fav-genre > .vg-ico { width: 24px; height: 24px; }
-.fav-genre.joue > .vg-ico { display: none; }
-.vg-carte .vg-infos { flex: 1; min-width: 0; }
-.fav-image { width: 62px; height: 62px; align-self: center; object-fit: cover; border-radius: 10px; }
-.ap-bouton[aria-label="Plus d'options"] svg { stroke: currentColor; stroke-width: 1.4; }
+.vg-vignette.fi-case { width: 84px; height: 84px; border-radius: 11px; background: var(--c-fff); }
+.vg-carte .vg-vignette { align-self: center; }
+button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-align: left; }
 .vg-onglets.fav-onglets { display: flex; flex-wrap: nowrap; justify-content: flex-start; }
+
+/* V0.32.1 : « retirer des favoris » = étoile vide et barrée */
+.vg-btn[aria-label="Favori"][aria-pressed="true"] .vg-ico, .vg-btn[aria-label="Retirer des favoris"] .vg-ico, .ap-bouton[aria-label="Favori"][aria-pressed="true"] svg path, .sel-btn[data-sel="favori"][aria-pressed="true"] svg path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }

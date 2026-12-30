@@ -179,8 +179,8 @@ function majApercuReponse() {
   if (!partage.reponseA) return;
   ui.apercuTitre.textContent = `Répondre à ${auteurDe(m.sender_id)}`;
   const a = apercuDe(m);
-  ui.apercuTexte.replaceChildren(a.sticker ? miniature(m, "citation-sticker") : ligneApercu(a, 100));
-  ui.apercuMini.replaceChildren(...(m.media && !a.sticker ? [miniature(m)] : []));
+  ui.apercuTexte.replaceChildren(ligneApercu(a, 100));
+  ui.apercuMini.replaceChildren(...(m.media && !a.document ? [miniature(m)] : []));
 }
 
 // Retrouver le message d'origine (dans l'écran, sur l'appareil, ou sur le serveur) puis le mettre en évidence.

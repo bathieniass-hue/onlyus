@@ -79,6 +79,7 @@ export async function jouer(chemin, ensuite = suiteDiscussion, fourni = null) {
   lecteur.pause();
   if (adresse) URL.revokeObjectURL(adresse);
   enCours = chemin;
+  try { localStorage.setItem("onlyus-derniere-musique", chemin); } catch { /* non mémorisé */ }
   lecteur.src = adresse = URL.createObjectURL(blob);
   lecteur.play().catch(() => toast("Touchez à nouveau pour lancer la lecture.", "info"));
 }

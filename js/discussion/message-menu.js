@@ -20,6 +20,8 @@ const ICONES = {
 };
 // Icônes « au trait », comme les boutons Photos / Stickers de l'accueil de la discussion.
 const TRAITS = {
+  musique: "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
+  fichier: "M14 3H6v18h12V7zM14 3v4h4",
   photo: "M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM8.5 6.9a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zM21 15l-5-5L5 21",
   sticker: "M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h7l7-7V7a4 4 0 0 0-4-4zM14 21v-3a4 4 0 0 1 4-4h3M8 10h.01M15 10h.01M8.5 14c1 1.2 2.2 1.7 3.5 1.6",
 };

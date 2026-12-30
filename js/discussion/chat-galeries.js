@@ -538,7 +538,7 @@ function photosDeLaDiscussion() {
 export { vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers };
 
 // Fichiers (transferts temporaires, 7 jours) et Musique (pas encore d'envoi de musique : liste vide).
-const messagesDocuments = (audio) => [...msgs.values()]
+export const messagesDocuments = (audio) => [...msgs.values()]
   .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && fichiers.documentDe(cheminDe(m))?.audio === audio)
   .map((m) => ({ id: m.id, sender_id: m.sender_id, created_at: m.created_at, chemin: cheminDe(m), garde: true, ...fichiers.documentDe(cheminDe(m)) }));
 export const voletMusique = ({ envoyer }) => voletListe({ titre: "Musique", vide: "Aucune musique pour le moment.", envoyer,
@@ -760,8 +760,8 @@ export function voletFavoris({ envoyer }) {
     const choisie = choisis.has(x.cle);
     const carte = el("button", { type: "button", class: gauche ? "vg-carte avec-image" : "vg-carte" }, gauche,
       el("span", { class: "vg-infos" }, el("strong", { text: x.auteur || GENRES[x.genre][0] }),
-        el("span", { class: "vg-txt" }, x.apercu?.icone ? menu.icone(x.apercu.icone, 16) : x.genre === "sticker" ? menu.icone("sticker", 16) : null,
-          ` ${x.apercu?.texte || (x.nom ? `${x.genre === "musique" ? "🎵" : "📄"} ${x.nom}` : GENRES[x.genre][0])}`),
+        el("span", { class: "vg-txt" }, x.apercu?.icone ? menu.icone(x.apercu.icone, 16) : ["sticker", "musique", "fichier"].includes(x.genre) ? menu.icone(x.genre, 16) : null,
+          ` ${x.apercu?.texte || x.nom || GENRES[x.genre][0]}`),
         el("small", { class: "heure-favori", text: dateCourte(x.quand) })),
       choisie ? el("i", { class: "vg-choix", "aria-label": "Sélectionné", text: "✓" }) : null);
     if (x.genre === "musique") carte.dataset.audio = x.chemin;
@@ -810,7 +810,7 @@ let modeLecture = "ordre";
 try { const m = localStorage.getItem("onlyus-mode-lecture"); if (MODES[m]) modeLecture = m; } catch { /* mode par défaut */ }
 
 // seul : un seul morceau, sans mode, précédent, suivant ni liste. sous : fenêtre du bas masquée jusqu'à la fermeture.
-export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null } = {}) {
+export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, repos = false } = {}) {
   const lecteur = fichiers.lecteur;
   let courant = morceaux.some((m) => m.chemin === chemin) ? chemin : morceaux[0].chemin;
   let file = [];
@@ -917,7 +917,8 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null } = 
   for (const n of evenements) lecteur.addEventListener(n, peindre);
   window.addEventListener("hashchange", fermer);
   ranger(); peindreMode(); deplier(false);
-  if (fichiers.enLecture() !== courant || lecteur.paused) jouer();
+  if (repos) { deplier(true); peindre(); }   // bulle flottante : rien ne démarre tout seul
+  else if (fichiers.enLecture() !== courant || lecteur.paused) jouer();
   else { fichiers.definirEnsuite(aLaFin); peindre(); }
 }
 

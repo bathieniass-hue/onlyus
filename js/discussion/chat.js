@@ -26,6 +26,7 @@ import { messageDePhoto, ouvrirPhoto, idsDe, rendre } from "./chat-bulles.js";
 import { envoyerSticker, envoyerPhotos, envoyer, estReseau, renvoyerAttente } from "./chat-envoi.js";
 import { verifierLecture, signalerDistribution, chargerStatuts, reglageChange, appliquerLecture, appliquerDistribution } from "./chat-statuts.js";
 import { ouvrirListeEpingles, annulerReponse, quitterSelection, supprimerSelection, copierSelection, epinglerSelection, repondreSelection, favoriSelection, telechargerSelection, plusSelection, selectionner, demarrerReponse, majSelection, synchroEtats, appliquerSuppression } from "./chat-actions.js";
+import { montrerBulleMusique, retirerBulleMusique } from "./bulle-musique.js";
 import { photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers, voletFichiers, voletMusique, ouvrirFichierDiscussion, voletFavoris } from "./chat-galeries.js";
 window.addEventListener("onlyus:favoris", () => { if (ui.liste?.isConnected) rendre(); });
 window.addEventListener("onlyus:fichier", (e) => ouvrirFichierDiscussion(e.detail, (f) => ui.pieces.choisirFichier(f)));
@@ -295,6 +296,7 @@ async function rattraper() {
 export async function start() {
   if (partage.demarre) return;
   partage.demarre = true;
+  montrerBulleMusique();
   statutConnexion(false);
   // « d'abord l'appareil ». Réglage de lecture et messages viennent du téléphone, la discussion s'affiche tout de
   // suite ; le serveur ne fait ensuite que compléter, en arrière-plan (une connexion lente ne bloque plus rien).
@@ -354,6 +356,7 @@ export async function start() {
 }
 
 export function stop() {
+  retirerBulleMusique();
   quitterSelection();
   partage.demarre = false;
   sauvegarder();                     // ne rien perdre de ce qui était déjà reçu

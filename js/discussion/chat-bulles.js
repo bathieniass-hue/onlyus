@@ -74,8 +74,9 @@ function estEpingle(id) {
 // aperçu d'un message cité / épinglé / en cours de réponse. Photo : icône dessinée + légende (ou « Photo ») + miniature ;
 // sticker : icône + « Sticker » + miniature (dans une réponse : la petite image seule, sous le nom).
 function apercuDe(m) {
-  if (m.media && fichiers.documentDe(m.media.path)) return { icone: null, texte: `${fichiers.documentDe(m.media.path).audio ? "🎵" : "📄"} ${fichiers.documentDe(m.media.path).nom}` };
-  if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker", sticker: true };
+  const d = m.media && fichiers.documentDe(m.media.path);
+  if (d) return { icone: d.audio ? "musique" : "fichier", texte: d.nom, document: true };
+  if (m.media && stickerDe(m)) return { icone: "sticker", texte: stickerDe(m) === "gif" ? "GIF" : "Sticker" };
   if (m.media && videoDe(m)) return { icone: "photo", texte: legendeDe(m) || "Vidéo" };
   if (m.media) return { icone: "photo", texte: legendeDe(m) || "Photo" };
   return { icone: null, texte: m.body };
@@ -105,8 +106,8 @@ function elementCitation(m) {
   const b = el("button", { type: "button", class: `citation${indispo ? " indispo" : ""}`, "data-parent": m.reply_to,
     "aria-label": indispo ? "Message d'origine supprimé" : `Aller au message d'origine de ${titre}` },
     el("span", { class: "citation-corps" }, titre ? el("strong", { text: titre }) : null,
-      avecMedia && a.sticker ? miniature(p, "citation-sticker") : ligneApercu(a, 120)),
-    avecMedia && !a.sticker ? miniature(p) : null);
+      ligneApercu(a, 120)),
+    avecMedia && !a.document ? miniature(p) : null);
   b.addEventListener("click", (e) => { e.stopPropagation(); allerAuMessage(m.reply_to); });
   return b;
 }

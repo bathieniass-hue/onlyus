@@ -452,7 +452,8 @@ export async function ouvrirVisionneuse(opts) {
   // Supprimer est dans le menu « trois points » (tout à droite de la barre).
   const btnPlus = el("button", { type: "button", class: "ap-bouton", "aria-label": "Plus d'options", "aria-haspopup": "menu" }, icone("plus", 24, true));
   const btnSupprimer = el("button", { type: "button", class: "vis-menu-item", role: "menuitem" }, icone("supprimer", 22), el("span", { text: "Supprimer" }));
-  const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnRenvoyer, btnSupprimer);
+  const btnVoir = el("button", { type: "button", class: "vis-menu-item vis-neutre", role: "menuitem" }, el("span", { text: "Ouvrir dans la discussion" }));
+  const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnVoir, btnRenvoyer, btnSupprimer);
   const voileMenu = el("div", { class: "vis-voile" });   // toucher hors du menu le ferme seulement
   const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // la photo voisine suit le doigt, collée à la photo affichée
   const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
@@ -502,6 +503,7 @@ export async function ouvrirVisionneuse(opts) {
     requestAnimationFrame(() => { voirPlus.hidden = legendeTxt.scrollHeight <= legendeTxt.clientHeight + 1; caler(); });
     btnRenvoyer.hidden = btnFavori.hidden = !it.onRenvoyer;
     btnSupprimer.hidden = !it.onSupprimer;
+    btnVoir.hidden = !it.onVoir;
     btnFavori.setAttribute("aria-pressed", String(lireFavoris().has(it.chemin)));
     btnPlus.hidden = !it.onSupprimer && !it.onRenvoyer; menuPlus.hidden = true;
     pied.hidden = !it.onRepondre;
@@ -640,6 +642,7 @@ export async function ouvrirVisionneuse(opts) {
   window.addEventListener("hashchange", fermer);
   btnRetour.addEventListener("click", fermer);
   btnSupprimer.addEventListener("click", () => agir("onSupprimer"));
+  btnVoir.addEventListener("click", () => agir("onVoir"));
   btnPlus.addEventListener("click", () => { menuPlus.hidden = !menuPlus.hidden; });
   for (const n of ["pointerdown", "pointerup"]) voileMenu.addEventListener(n, (e) => e.stopPropagation());
   voileMenu.addEventListener("click", (e) => { e.stopPropagation(); menuPlus.hidden = true; });

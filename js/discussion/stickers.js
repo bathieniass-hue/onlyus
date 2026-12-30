@@ -184,7 +184,7 @@ async function garderEtEnvoyer(s, champs = {}) {
 }
 
 let fermerFiche = null;
-export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pack = null, envoyer = null, surChange = null } = {}) {
+export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pack = null, envoyer = null, surChange = null, voir = null } = {}) {
   fermerFiche?.();
   let id, garde;
   try { id = await empreinte(blob); garde = await base("readonly", (s) => s.get(id)); }
@@ -217,6 +217,13 @@ export async function ouvrirFiche({ blob, forme, contour }, { rangee = false, pa
     }, { forme, contour, entier: true }); })]),
     action("creer", "Créez le vôtre", () => { fermer(); choisirImage(garderEtEnvoyer); }),
     ...(rangee ? [action("supprimer", "Supprimer", async () => { fermer(); await base("readwrite", (st) => st.delete(id)); rafraichir(); })] : []));
+
+  if (voir) {
+    const b = action("pack", "Ouvrir dans la discussion", () => { fermer(); voir(); });
+    const dessin = b.querySelector("svg");
+    if (dessin) dessin.innerHTML = '<path d="M4 5h16v11H9l-5 4z"/>';
+    liste.prepend(b);
+  }
 
   const feuille = el("div", { class: "stk-feuille" },
     el("div", { class: "stk-tete" }, el("div", { class: "sp-poignee", "aria-hidden": "true" }),

@@ -85,16 +85,6 @@ export async function jouer(chemin, ensuite = suiteDiscussion, fourni = null) {
 }
 export const rafraichirLecture = peindre;
 
-// Morceau prêt, en pause (fin de liste).
-export async function preparer(chemin, ensuite) {
-  const blob = await photos.blobPhoto(chemin);
-  if (!blob) return;
-  suite = ensuite;
-  lecteur.pause();
-  if (adresse) URL.revokeObjectURL(adresse);
-  enCours = chemin;
-  lecteur.src = adresse = URL.createObjectURL(blobCourant = blob);
-}
 // Écoute d'essai : renvoie de quoi remettre la musique d'avant à la fermeture.
 export function essai() {
   const avant = { chemin: enCours, blob: blobCourant, temps: lecteur.currentTime, joue: !lecteur.paused, suite };

@@ -369,3 +369,21 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .lm-carte .lm-piste { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 2px; border: 0; background: none; color: var(--c900); font: inherit; text-align: left; }
 .lm-piste .vg-ico { flex: none; width: 20px; height: 20px; }
 .lm-piste span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Liste « À suivre » : réglages, déplacement et retrait */
+.lm-titre { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; border-top: 1px solid var(--bordure); }
+.lm-titre h4 { margin: 0; padding: 0; border: 0; }
+.lm-carte .lm-points, .lm-carte .lm-poignee { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--c900); }
+.lm-points .vg-ico { width: 22px; height: 22px; stroke-width: 3; }
+.lm-carte .lm-poignee { color: var(--gris); touch-action: none; cursor: grab; }
+.lm-poignee .vg-ico { width: 22px; height: 22px; }
+.lm-ligne { position: relative; transition: transform .2s ease; }
+.lm-ligne.portee { z-index: 2; transition: none; }
+.lm-glisse { position: relative; display: flex; align-items: center; background: var(--c-fff); touch-action: pan-y; transition: transform .2s ease; -webkit-user-select: none; user-select: none; }
+.lm-glisse .lm-piste { flex: 1; min-width: 0; }
+.portee .lm-glisse { border-radius: 12px; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
+.lm-retirer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: 14px; border-radius: 12px; background: #c62848; color: #fff; font-weight: 700; visibility: hidden; }
+.lm-ligne:has(.lm-glisse[style*="translateX"]) .lm-retirer { visibility: visible; }
+.lm-carte .lm-ajouter { width: 100%; margin: 8px 0 2px; padding: 12px; border: 1.5px solid var(--c700); border-radius: 12px; background: none; color: var(--c700); font: inherit; font-weight: 700; }
+.lm-choix { display: flex; flex-direction: column; }
+.lm-choix small { color: var(--gris); font-weight: 400; }

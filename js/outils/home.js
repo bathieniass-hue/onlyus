@@ -4,6 +4,8 @@ import { chargerProfils } from "../profil/profiles.js";
 import { dernierMessage, onChange } from "../discussion/chat.js";
 import { el, dateCourte, toast } from "./ui.js";
 import { creerAvatar } from "../profil/avatar.js";
+import { apercuDe } from "../discussion/chat-bulles.js";
+import { icone as iconeMessage } from "../discussion/message-menu.js";
 
 let racine;
 
@@ -97,7 +99,9 @@ function rendre() {
   if (dernier) {
     const auteur = dernier.sender_id === state.me.id ? "Vous" : (p ? p.display_name : "…");
     quand = el("span", { class: "ac-quand", text: `${auteur} · ${dateCourte(dernier.created_at)}` });
-    texte = el("p", { class: "apercu", text: dernier.supprime ? "Message supprimé" : dernier.body });
+    const chemin = dernier.media?.path || dernier.media_path;
+    const a = dernier.supprime ? { texte: "Message supprimé" } : apercuDe({ ...dernier, media: dernier.media || (chemin ? { path: chemin } : null) });
+    texte = el("p", { class: "apercu" }, a.icone ? iconeMessage(a.icone, 18) : null, a.texte || "");
   }
   const carteMessage = el("article", { class: "ac-carte" },
     titre("bulle", "Dernier message", quand),

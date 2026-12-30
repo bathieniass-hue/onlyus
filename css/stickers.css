@@ -391,3 +391,6 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .vg-tri.lm-menu { gap: 0; padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 .vg-tri.lm-menu h4 { margin: 0 0 4px; padding: 8px 12px 12px; text-align: center; border-bottom: 1px solid var(--bordure); }
 .vg-tri.lm-menu button { padding: 8px 12px; min-height: 44px; }
+
+/* Boutons du lecteur : jamais cerclés après un toucher */
+.lm-carte .lm-btn, .lm-carte .lm-btn:is(:focus, :focus-visible, :active, [aria-expanded="true"]), .lm-carte .lm-points, .lm-carte .lm-points:is(:focus, :focus-visible) { border: 0; outline: none; box-shadow: none; background: transparent; }

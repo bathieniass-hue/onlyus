@@ -408,7 +408,7 @@ function voletEpingles() {
     if (doc?.audio) carte.dataset.audio = m.media.path;
     let surCase = false;
     carte.addEventListener("pointerdown", (e) => { surCase = Boolean(e.target.closest(".fi-case")); });
-    touchable(carte, () => (doc?.audio && surCase ? agrandi(carte, () => ouvrirLecteur([{ chemin: m.media.path, nom: doc.nom }], m.media.path, { seul: true })) : agrandi(carte, () => fenetreEpingle(id, m))), () => basculer(id), () => choisies.size > 0);
+    touchable(carte, () => (doc?.audio && surCase ? agrandi(carte, () => ouvrirLecteur([{ chemin: m.media.path, nom: doc.nom }], m.media.path)) : agrandi(carte, () => fenetreEpingle(id, m))), () => basculer(id), () => choisies.size > 0);
     const rang = el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
     rang.dataset.id = id;
     return rang;
@@ -616,12 +616,12 @@ definirEcoute((m) => ouvrirLecteur([m], m.chemin, { seul: true }));   // écran 
 fichiers.definirOuverture((m, bulle) => {
   const chemin = m.media.path, sous = bulle.closest(".vg-fond");
   const morceau = (c) => ({ chemin: c, nom: fichiers.documentDe(c).nom });
-  if (sous) return ouvrirLecteur([morceau(chemin)], chemin, { seul: true, sous });
+  if (sous) return ouvrirLecteur([morceau(chemin)], chemin, { sous });
   const l = [...msgs.values()].filter((x) => !x.supprime && !masques.has(x.id)).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
   const musique = (x) => Boolean(x && x.statut === "ok" && fichiers.documentDe(cheminDe(x))?.audio);
-  let debut = l.findIndex((x) => x.id === m.id), fin = debut;
+  const debut = l.findIndex((x) => x.id === m.id);
+  let fin = debut;
   if (debut < 0) return ouvrirLecteur([morceau(chemin)], chemin);
-  while (musique(l[debut - 1])) debut--;
   while (musique(l[fin + 1])) fin++;
   ouvrirLecteur(l.slice(debut, fin + 1).map((x) => morceau(cheminDe(x))), chemin);
 });
@@ -698,7 +698,7 @@ export function voletFavoris({ envoyer }) {
   }
   const visibles = () => elements.filter((x) => onglet === "tout" || x.genre === onglet)
     .sort((a, b) => (ancien ? -1 : 1) * (b.ajout - a.ajout));   // dernier ajouté en haut
-  const jouerIci = (x, sous = null) => ouvrirLecteur([{ chemin: x.chemin, nom: x.nom }], x.chemin, { seul: true, sous });
+  const jouerIci = (x, sous = null) => ouvrirLecteur([{ chemin: x.chemin, nom: x.nom }], x.chemin, { sous });
   const caseDe = (x, classe) => {
     const c = el("span", { class: classe });
     c.innerHTML = svg(GENRES[x.genre][1]);
@@ -811,9 +811,10 @@ const MODES = { liste: ["Répéter la liste", '<path d="M17 3l3 3-3 3M20 6H8a4 4
 let modeLecture = "ordre";
 try { const m = localStorage.getItem("onlyus-mode-lecture"); if (MODES[m]) modeLecture = m; } catch { /* mode par défaut */ }
 
-// seul : un seul morceau, sans mode, précédent, suivant ni liste. sous : fenêtre du bas masquée jusqu'à la fermeture.
+// seul : écoute d’essai (écran d’envoi), sans mode, précédent, suivant ni liste. sous : fenêtre du bas masquée jusqu'à la fermeture.
 export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, repos = false } = {}) {
   const lecteur = fichiers.lecteur;
+  const remettre = seul ? fichiers.essai() : null;
   let courant = morceaux.some((m) => m.chemin === chemin) ? chemin : morceaux[0].chemin;
   let file = [];
   const ranger = () => {   // ordre de passage selon le mode
@@ -825,8 +826,20 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
   };
   const rang = (c) => file.findIndex((m) => m.chemin === c);
   const voisin = (c, pas) => file[rang(c) + pas]?.chemin;
-  const aLaFin = (c) => (seul ? null : modeLecture === "boucle" ? c : voisin(c, 1) ?? (modeLecture === "liste" ? file[0].chemin : null));   // boucle : le même morceau recommence
-  const jouer = (c = courant) => { courant = c; fichiers.jouer(c, aLaFin, morceaux.find((m) => m.chemin === c)?.fichier); peindre(); };
+  const aLaFin = (c) => {   // appelé quand un morceau se termine
+    if (seul) return null;
+    const c2 = modeLecture === "boucle" ? c : voisin(c, 1) ?? (modeLecture === "liste" ? file[0].chemin : null);
+    if (!c2 && file.length > 1) queueMicrotask(terminer);
+    return c2;
+  };
+  // Liste terminée : la fenêtre revient en grand, au début de la liste, en pause.
+  async function terminer() {
+    const debut = file[0].chemin;
+    await fichiers.preparer(debut, aLaFin);
+    if (fond.isConnected && fond.classList.contains("ouvert")) { courant = debut; peindre(); deplier(true); }
+    else ouvrirLecteur([...file], debut, { repos: true });
+  }
+  const jouer = (c = courant) => { courant = c; fichiers.definirEnsuite(aLaFin); fichiers.jouer(c, aLaFin, morceaux.find((m) => m.chemin === c)?.fichier); peindre(); };
   const bouton = (classe, nom, faire) => el("button", { type: "button", class: classe, "aria-label": nom, onclick: faire });
   const icone = (contenu, classe = "") => `<svg class="${classe}" viewBox="0 0 24 24" aria-hidden="true">${contenu}</svg>`;
   const nom = el("strong");
@@ -1004,7 +1017,7 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
     dessinePour = courant;
     const defil = liste.scrollTop;
     liste.replaceChildren(...suite().map(ligne));
-    if (!suite().length) liste.append(volet_vide("Aucune musique ensuite."));
+    if (!suite().length && !manquantes().length) liste.append(volet_vide("Aucune musique ensuite."));
     if (!seul && manquantes().length) liste.append(el("button", { type: "button", class: "lm-ajouter", text: "Ajouter toutes les musiques", onclick: ajouterTout }));
     liste.scrollTop = defil;
   }
@@ -1034,9 +1047,10 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
   const fermer = surcouche(document.body, "lm-carte", [el("i", { class: "vf-poignee", "aria-hidden": "true" }),
     el("div", { class: "lm-tete" }, kase, nom), barre, el("div", { class: "lm-temps" }, passe, total),
     el("div", { class: "lm-boutons" }, mode, avant, pause, suivant, boutonListe),
-    ...(seul ? [el("p", { class: "lm-note", text: "Morceau seul : mode, précédent, suivant et liste indisponibles." })] : []), zone], () => {
+    ...(seul ? [el("p", { class: "lm-note", text: "Écoute d’essai : la musique s’arrête à la fermeture." })] : []), zone], () => {
     if (sous) sous.style.display = "";
     if (!seul) fileMemorisee = [...file];
+    remettre?.();
     for (const n of evenements) lecteur.removeEventListener(n, peindre);
     window.removeEventListener("hashchange", fermer);
   });
@@ -1063,7 +1077,7 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
   for (const n of evenements) lecteur.addEventListener(n, peindre);
   window.addEventListener("hashchange", fermer);
   ranger(); peindreMode(); deplier(false);
-  if (repos) { deplier(true); peindre(); }   // bulle flottante : rien ne démarre tout seul
+  if (repos) { if (fichiers.enLecture() === courant) fichiers.definirEnsuite(aLaFin); deplier(true); peindre(); }   // bulle flottante : rien ne démarre tout seul
   else if (fichiers.enLecture() !== courant || lecteur.paused) jouer();
   else { fichiers.definirEnsuite(aLaFin); peindre(); }
 }

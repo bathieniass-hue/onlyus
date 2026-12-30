@@ -11,13 +11,17 @@ try { place = JSON.parse(localStorage.getItem(CLE)) || place; } catch { /* place
 function limites() {
   const s = getComputedStyle(bulle);   // scroll-margin porte les zones sûres du téléphone (encoche, barre du bas)
   const n = (v) => parseFloat(v) || 0;
-  return { x0: MARGE + n(s.scrollMarginLeft), y0: MARGE + n(s.scrollMarginTop),
-    x1: innerWidth - bulle.offsetWidth - MARGE - n(s.scrollMarginRight),
-    y1: innerHeight - bulle.offsetHeight - MARGE - n(s.scrollMarginBottom) };
+  // zone réellement visible (clavier, barres du navigateur) ; taille connue même quand la bulle est masquée
+  const v = window.visualViewport, gauche = v?.offsetLeft || 0, haut = v?.offsetTop || 0;
+  const l = Math.min(v?.width || innerWidth, document.documentElement.clientWidth), h = Math.min(v?.height || innerHeight, innerHeight);
+  const x0 = gauche + MARGE + n(s.scrollMarginLeft), y0 = haut + MARGE + n(s.scrollMarginTop);
+  return { x0, y0,
+    x1: Math.max(x0, gauche + l - (bulle.offsetWidth || 54) - MARGE - n(s.scrollMarginRight)),
+    y1: Math.max(y0, haut + h - (bulle.offsetHeight || 54) - MARGE - n(s.scrollMarginBottom)) };
 }
 const poser = (x, y) => { bulle.style.transform = `translate3d(${x}px, ${y}px, 0)`; };
 function ranger() {
-  const { x0, y0, x1, y1 } = limites(), { bord, t } = place;
+  const { x0, y0, x1, y1 } = limites(), { bord } = place, t = borner(Number(place.t) || 0, 0, 1);
   if (bord === "gauche" || bord === "droite") poser(bord === "gauche" ? x0 : x1, y0 + t * (y1 - y0));
   else poser(x0 + t * (x1 - x0), bord === "haut" ? y0 : y1);
 }
@@ -25,7 +29,7 @@ function coller(x, y) {
   const { x0, y0, x1, y1 } = limites();
   const [bord] = Object.entries({ gauche: x - x0, droite: x1 - x, haut: y - y0, bas: y1 - y }).sort((a, b) => a[1] - b[1])[0];
   const vertical = bord === "gauche" || bord === "droite";
-  place = { bord, t: borner(vertical ? (y - y0) / (y1 - y0) : (x - x0) / (x1 - x0), 0, 1) };
+  place = { bord, t: borner((vertical ? (y - y0) / (y1 - y0) : (x - x0) / (x1 - x0)) || 0, 0, 1) };
   try { localStorage.setItem(CLE, JSON.stringify(place)); } catch { /* non mémorisé */ }
   ranger();
 }
@@ -69,7 +73,8 @@ export function montrerBulleMusique() {
     const a = Math.atan2(vy, vx);   // la goutte s'étire dans le sens du mouvement
     forme.style.transform = `rotate(${a}rad) scale(${1 + k}, ${1 - k * 0.6}) rotate(${-a}rad)`;
     doigt.x = e.clientX; doigt.y = e.clientY;
-    poser(e.clientX - doigt.dx, e.clientY - doigt.dy);
+    const z = limites();
+    poser(borner(e.clientX - doigt.dx, z.x0, z.x1), borner(e.clientY - doigt.dy, z.y0, z.y1));
   });
   const lacher = (e) => {
     if (!doigt || e.pointerId !== doigt.id) return;
@@ -84,10 +89,14 @@ export function montrerBulleMusique() {
   document.body.append(bulle);
   ranger(); peindre();
   addEventListener("resize", ranger);
+  window.visualViewport?.addEventListener("resize", ranger);
+  window.visualViewport?.addEventListener("scroll", ranger);
 }
 
 export function retirerBulleMusique() {
   removeEventListener("resize", ranger);
+  window.visualViewport?.removeEventListener("resize", ranger);
+  window.visualViewport?.removeEventListener("scroll", ranger);
   bulle?.remove();
   bulle = null;
 }

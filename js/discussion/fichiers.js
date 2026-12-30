@@ -42,7 +42,7 @@ export async function ouvrirDocument(chemin) {
 }
 // Un seul lecteur pour toute l'application : toucher un autre morceau remplace le précédent.
 const lecteur = new Audio();
-let enCours = null, adresse = null, suite = null, suiteDiscussion = null, ouvrirMusique = null;
+let enCours = null, blobCourant = null, adresse = null, suite = null, suiteDiscussion = null, ouvrirMusique = null;
 export const definirOuverture = (f) => { ouvrirMusique = f; };   // toucher une bulle musique : fenêtre de lecture
 export const definirSuite = (f) => { suiteDiscussion = f; };
 const duree = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -80,10 +80,40 @@ export async function jouer(chemin, ensuite = suiteDiscussion, fourni = null) {
   if (adresse) URL.revokeObjectURL(adresse);
   enCours = chemin;
   try { localStorage.setItem("onlyus-derniere-musique", chemin); } catch { /* non mémorisé */ }
-  lecteur.src = adresse = URL.createObjectURL(blob);
+  lecteur.src = adresse = URL.createObjectURL(blobCourant = blob);
   lecteur.play().catch(() => toast("Touchez à nouveau pour lancer la lecture.", "info"));
 }
 export const rafraichirLecture = peindre;
+
+// Morceau prêt, en pause (fin de liste).
+export async function preparer(chemin, ensuite) {
+  const blob = await photos.blobPhoto(chemin);
+  if (!blob) return;
+  suite = ensuite;
+  lecteur.pause();
+  if (adresse) URL.revokeObjectURL(adresse);
+  enCours = chemin;
+  lecteur.src = adresse = URL.createObjectURL(blobCourant = blob);
+}
+// Écoute d'essai : renvoie de quoi remettre la musique d'avant à la fermeture.
+export function essai() {
+  const avant = { chemin: enCours, blob: blobCourant, temps: lecteur.currentTime, joue: !lecteur.paused, suite };
+  let derniere = null;
+  try { derniere = localStorage.getItem("onlyus-derniere-musique"); } catch { /* aucune */ }
+  lecteur.pause(); enCours = null; suite = null;
+  return () => {
+    lecteur.pause();
+    if (adresse) URL.revokeObjectURL(adresse);
+    adresse = null; enCours = avant.chemin; blobCourant = avant.blob; suite = avant.suite;
+    try { if (derniere) localStorage.setItem("onlyus-derniere-musique", derniere); else localStorage.removeItem("onlyus-derniere-musique"); } catch { /* non mémorisé */ }
+    if (enCours && blobCourant) {
+      lecteur.src = adresse = URL.createObjectURL(blobCourant);
+      lecteur.addEventListener("loadedmetadata", () => { lecteur.currentTime = avant.temps; }, { once: true });
+      if (avant.joue) lecteur.play().catch(() => {});
+    } else { enCours = null; lecteur.removeAttribute("src"); lecteur.load(); }
+    peindre();
+  };
+}
 
 /** Bloc de la bulle : case (grise tant que la copie n'est pas sur l'appareil), nom, taille. */
 export function bloc(m, bloque = () => false) {

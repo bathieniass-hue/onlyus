@@ -291,3 +291,28 @@ body:has(#pastille-profil:not([hidden])) .entree-appareils strong::after { conte
 .ff-tete { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .ff-tete .fi-infos { flex: 1; }
 .vg-fond-page { position: fixed; z-index: 60; }
+
+/* V0.32.0 */
+/* Étoile barrée : « retirer des favoris » */
+.vg-btn[aria-label="Favori"][aria-pressed="true"], .vg-btn[aria-label="Retirer des favoris"], .ap-bouton[aria-label="Favori"][aria-pressed="true"], .sel-btn[data-sel="favori"][aria-pressed="true"], .fav-barre { position: relative; }
+.vg-btn[aria-label="Favori"][aria-pressed="true"]::after, .vg-btn[aria-label="Retirer des favoris"]::after, .ap-bouton[aria-label="Favori"][aria-pressed="true"]::after, .sel-btn[data-sel="favori"][aria-pressed="true"]::after, .fav-barre::after { content: ""; position: absolute; left: 50%; top: 50%; width: 28px; height: 2.5px; border-radius: 2px; background: currentColor; transform: translate(-50%, -50%) rotate(45deg); pointer-events: none; }
+.heure-favori::before { content: "★ "; color: #e0a100; }
+.fav-marque { position: absolute; right: 6px; bottom: 4px; color: #ffc629; font-size: 1.1rem; text-shadow: 0 0 3px rgba(0, 0, 0, .7); pointer-events: none; }
+/* Trois points plus épais */
+path[d^="M12 5h.01"] { stroke-width: 3.8; stroke-linecap: round; }
+.btn-points { font-weight: 900; -webkit-text-stroke: 1.2px currentColor; }
+.sel-btn[data-sel="plus"] path { stroke: currentColor; stroke-width: 1.2; }
+/* Anneau de lecture : un tour = le morceau */
+.doc-case, .fi-case { position: relative; }
+.anneau::after { content: ""; position: absolute; inset: 0; padding: 3.5px; border-radius: inherit; background: conic-gradient(#0b3a66 calc(var(--p) * 1turn), rgba(11, 58, 102, .18) 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+/* Fenêtre Favoris */
+.fav-onglets { overflow-x: auto; }
+.fav-onglets button { flex: none; padding-left: 14px; padding-right: 14px; }
+.fav-genre { flex: none; align-self: center; width: 62px; height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; background: var(--c-fff); color: var(--c700); }
+.fav-genre small { font-size: .65rem; }
+.fav-genre > .vg-ico { width: 24px; height: 24px; }
+.fav-genre.joue > .vg-ico { display: none; }
+.vg-carte .vg-infos { flex: 1; min-width: 0; }
+.fav-image { width: 62px; height: 62px; align-self: center; object-fit: cover; border-radius: 10px; }
+.ap-bouton[aria-label="Plus d'options"] svg { stroke: currentColor; stroke-width: 1.4; }
+.vg-onglets.fav-onglets { display: flex; flex-wrap: nowrap; justify-content: flex-start; }

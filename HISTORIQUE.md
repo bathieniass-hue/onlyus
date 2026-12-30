@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.37.0
+
+- Liste « À suivre » : déplacer, retirer, trier, mode de lecture, ajouter toutes les musiques.
+- Bulle musicale : dégradé animé sans coupure.
+
 ## V0.36.0
 
 - Mise à jour en boucle corrigée : la version de `js/outils/ui.js` doit être identique à celle de `sw.js`.

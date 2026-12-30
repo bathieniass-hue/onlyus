@@ -2,6 +2,14 @@
 
 Repris des commentaires du code.
 
+## V0.37.3
+
+- Le lecteur ne revient plus à la fin de la liste.
+- Accueil : icône devant le dernier message (musique, photo, sticker, fichier).
+- « Ouvrir dans la discussion » dans les fenêtres d’éléments et dans ⋮ quand un seul élément est sélectionné.
+- Fenêtres avec des boutons moins espacés.
+- Fichiers : la liste de l’appareil s’affiche tout de suite et les fichiers des messages sont copiés sur le téléphone.
+
 ## V0.37.2
 
 - Écran d’envoi : écoute d’essai, arrêtée à la fermeture ; la musique d’avant reprend.

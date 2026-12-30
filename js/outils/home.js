@@ -4,6 +4,7 @@ import { chargerProfils } from "../profil/profiles.js";
 import { dernierMessage, onChange } from "../discussion/chat.js";
 import { el, dateCourte, toast } from "./ui.js";
 import { creerAvatar } from "../profil/avatar.js";
+import { ouvrirMoitie } from "../profil/moitie.js";
 import { apercuDe } from "../discussion/chat-bulles.js";
 import { icone as iconeMessage } from "../discussion/message-menu.js";
 
@@ -12,6 +13,7 @@ let racine;
 export function init(r) {
   racine = r;
   onChange(() => { if (!racine.hidden) rendre(); });
+  addEventListener("onlyus:surnom", rendre);
   // À l'ouverture, l'écran de chargement recouvre encore l'Accueil : on anime quand l'application apparaît vraiment.
   new MutationObserver(([m]) => {
     if (m.oldValue !== "app" && document.body.dataset.ecran === "app" && !racine.hidden) lancerEntree();
@@ -94,6 +96,8 @@ function rendre() {
           el("div", {}, el("strong", { text: p.display_name }),
             el("span", { class: "discret", text: p.status_text || "Pas de statut pour le moment" })))
       : el("p", { class: "discret", text: "Le second compte n'a pas encore été créé." }));
+
+  if (p) { carteMoitie.onclick = ouvrirMoitie; carteMoitie.style.cursor = "pointer"; }
 
   let quand = null, texte = el("p", { class: "discret", text: "Aucun message pour l'instant." });
   if (dernier) {

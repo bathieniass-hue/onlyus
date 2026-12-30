@@ -332,7 +332,7 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .ev-envoyer { margin: 10px 14px 14px; padding: 15px; border: 0; border-radius: 16px; background: var(--c700); color: var(--c-fff); font: inherit; font-weight: 700; }
 
 /* V0.35.0 : fenêtre de lecture */
-.lm-fond { background: rgba(0, 0, 0, .48); }
+.lm-fond { background: rgba(0, 0, 0, .48); z-index: 75; }   /* au-dessus de l'écran d'envoi (70) */
 .lm-carte { position: absolute; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); max-width: 500px; margin: 0 auto; display: flex; flex-direction: column; padding: 12px 18px 8px; border-radius: 26px; background: var(--c-fff); color: var(--c900); box-shadow: 0 8px 30px rgba(0, 0, 0, .25); transform: translateY(120%); transition: transform .28s ease; touch-action: none; user-select: none; -webkit-user-select: none; }
 .vg-fond.ouvert .lm-carte { transform: none; }
 .lm-carte .vf-poignee { margin: -4px 0 8px; }
@@ -350,6 +350,8 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .lm-btn { position: relative; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--c900); transition: transform .12s; }
 .lm-btn:active { transform: scale(.86); }
 .lm-btn:disabled { opacity: .3; }
+.lm-carte.seul .lm-btn:disabled { color: var(--gris); transform: none; }
+.lm-note { margin: 2px 0 6px; text-align: center; font-size: .78rem; color: var(--gris); }
 .lm-btn svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .lm-btn svg.lm-plein { fill: currentColor; }
 .lm-cote svg { width: 25px; height: 25px; stroke-width: 2; }

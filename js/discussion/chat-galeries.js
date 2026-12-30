@@ -1,4 +1,5 @@
 // Discussion : volets Photos, Épinglés et Stickers.
+import { definirEcoute } from "./envoi-fichiers.js";
 import * as fichiers from "./fichiers.js";
 import { ouvrirVolet } from "./volet.js";
 import * as stickers from "./stickers.js";
@@ -407,7 +408,7 @@ function voletEpingles() {
     if (doc?.audio) carte.dataset.audio = m.media.path;
     let surCase = false;
     carte.addEventListener("pointerdown", (e) => { surCase = Boolean(e.target.closest(".fi-case")); });
-    touchable(carte, () => (doc?.audio && surCase ? fichiers.jouer(m.media.path) : agrandi(carte, () => fenetreEpingle(id, m))), () => basculer(id), () => choisies.size > 0);
+    touchable(carte, () => (doc?.audio && surCase ? agrandi(carte, () => ouvrirLecteur([{ chemin: m.media.path, nom: doc.nom }], m.media.path, { seul: true })) : agrandi(carte, () => fenetreEpingle(id, m))), () => basculer(id), () => choisies.size > 0);
     const rang = el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
     rang.dataset.id = id;
     return rang;
@@ -609,6 +610,22 @@ fichiers.definirSuite((c) => {
   return fichiers.documentDe(n)?.audio ? n : null;
 });
 
+definirEcoute((m) => ouvrirLecteur([m], m.chemin, { seul: true }));   // écran d'envoi
+// Toucher une musique ouvre la fenêtre de lecture. Dans la discussion : la suite de messages musique collés les uns aux autres.
+// Depuis un épinglé (bulle dans la fenêtre du bas) : ce morceau seul, et la fenêtre est masquée le temps de l'écoute.
+fichiers.definirOuverture((m, bulle) => {
+  const chemin = m.media.path, sous = bulle.closest(".vg-fond");
+  const morceau = (c) => ({ chemin: c, nom: fichiers.documentDe(c).nom });
+  if (sous) return ouvrirLecteur([morceau(chemin)], chemin, { seul: true, sous });
+  const l = [...msgs.values()].filter((x) => !x.supprime && !masques.has(x.id)).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const musique = (x) => Boolean(x && x.statut === "ok" && fichiers.documentDe(cheminDe(x))?.audio);
+  let debut = l.findIndex((x) => x.id === m.id), fin = debut;
+  if (debut < 0) return ouvrirLecteur([morceau(chemin)], chemin);
+  while (musique(l[debut - 1])) debut--;
+  while (musique(l[fin + 1])) fin++;
+  ouvrirLecteur(l.slice(debut, fin + 1).map((x) => morceau(cheminDe(x))), chemin);
+});
+
 const GENRES = { message: ["Message", '<path d="M4 5h16v11H9l-5 4z"/>'], photo: ["Photo", '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m21 15-5-5L5 21"/>'],
   sticker: ["Sticker", '<path d="M14 3H3v18h11l7-7V3zM14 21v-7h7"/>'], musique: ["Musique", '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
   fichier: ["Fichier", '<path d="M14 3H6v18h12V7zM14 3v4h4"/>'] };
@@ -681,10 +698,7 @@ export function voletFavoris({ envoyer }) {
   }
   const visibles = () => elements.filter((x) => onglet === "tout" || x.genre === onglet)
     .sort((a, b) => (ancien ? -1 : 1) * (b.ajout - a.ajout));   // dernier ajouté en haut
-  const jouerIci = (x) => {
-    const ordre = visibles().filter((y) => y.genre === "musique").map((y) => y.chemin);
-    fichiers.jouer(x.chemin, (c) => ordre[ordre.indexOf(c) + 1]);
-  };
+  const jouerIci = (x, sous = null) => ouvrirLecteur([{ chemin: x.chemin, nom: x.nom }], x.chemin, { seul: true, sous });
   const caseDe = (x, classe) => {
     const c = el("span", { class: classe });
     c.innerHTML = svg(GENRES[x.genre][1]);
@@ -708,7 +722,7 @@ export function voletFavoris({ envoyer }) {
     } else {
       const musique = x.genre === "musique";
       apercu = el("button", { type: "button", class: "ff-tete", onclick: async () => {
-        if (musique) return jouerIci(x);
+        if (musique) return jouerIci(x, apercu.closest(".vg-fond"));
         const b = await blobDe(x); if (b) telechargerFichiers([new File([b], x.nom)]);
       } }, caseDe(x, "fi-case"), el("span", { class: "fi-infos" }, el("strong", { text: x.nom }), el("small", { text: poidsFichier(x.taille) })));
       if (musique) apercu.dataset.audio = x.chemin;
@@ -753,7 +767,7 @@ export function voletFavoris({ envoyer }) {
     if (x.genre === "musique") carte.dataset.audio = x.chemin;
     let surCase = false;   // toucher la case musique lance la lecture, le reste ouvre la fenêtre
     carte.addEventListener("pointerdown", (e) => { surCase = Boolean(e.target.closest(".fi-case")); });
-    touchable(carte, () => (x.genre === "musique" && surCase ? jouerIci(x) : agrandi(carte, () => fenetre(x))), () => basculer(x), () => choisis.size > 0);
+    touchable(carte, () => (x.genre === "musique" && surCase ? agrandi(carte, () => jouerIci(x)) : agrandi(carte, () => fenetre(x))), () => basculer(x), () => choisis.size > 0);
     return el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
   }
   function dessiner() {
@@ -795,7 +809,8 @@ const MODES = { ordre: ["Lecture dans l'ordre", '<path d="M4 7h11M4 12h11M4 17h7
 let modeLecture = "ordre";
 try { const m = localStorage.getItem("onlyus-mode-lecture"); if (MODES[m]) modeLecture = m; } catch { /* mode par défaut */ }
 
-export function ouvrirLecteur(morceaux, chemin) {
+// seul : un seul morceau, sans mode, précédent, suivant ni liste. sous : fenêtre du bas masquée jusqu'à la fermeture.
+export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null } = {}) {
   const lecteur = fichiers.lecteur;
   let courant = morceaux.some((m) => m.chemin === chemin) ? chemin : morceaux[0].chemin;
   let file = [];
@@ -808,8 +823,8 @@ export function ouvrirLecteur(morceaux, chemin) {
   };
   const rang = (c) => file.findIndex((m) => m.chemin === c);
   const voisin = (c, pas) => file[rang(c) + pas]?.chemin;
-  const aLaFin = (c) => (modeLecture === "boucle" ? c : voisin(c, 1));   // boucle : le même morceau recommence
-  const jouer = (c = courant) => { courant = c; fichiers.jouer(c, aLaFin); peindre(); };
+  const aLaFin = (c) => (seul ? null : modeLecture === "boucle" ? c : voisin(c, 1));   // boucle : le même morceau recommence
+  const jouer = (c = courant) => { courant = c; fichiers.jouer(c, aLaFin, morceaux.find((m) => m.chemin === c)?.fichier); peindre(); };
   const bouton = (classe, nom, faire) => el("button", { type: "button", class: classe, "aria-label": nom, onclick: faire });
   const icone = (contenu, classe = "") => `<svg class="${classe}" viewBox="0 0 24 24" aria-hidden="true">${contenu}</svg>`;
   const nom = el("strong");
@@ -848,7 +863,7 @@ export function ouvrirLecteur(morceaux, chemin) {
     }));
     if (!suite.length) liste.append(volet_vide("Aucune musique ensuite."));
   }
-  const deplier = (oui) => { carte.classList.toggle("depliee", oui); boutonListe.setAttribute("aria-expanded", String(oui)); zone.inert = !oui; };
+  const deplier = (demande) => { const oui = demande && !seul; carte.classList.toggle("depliee", oui); boutonListe.setAttribute("aria-expanded", String(oui)); zone.inert = !oui; };
   let tire = false;
   const pret = () => fichiers.enLecture() === courant && isFinite(lecteur.duration) && lecteur.duration > 0;
   function peindre() {
@@ -863,6 +878,7 @@ export function ouvrirLecteur(morceaux, chemin) {
     total.textContent = ici ? fichiers.duree(lecteur.duration) : "–:––";
     pause.classList.toggle("joue-son", joue === courant && !lecteur.paused);
     avant.disabled = !voisin(courant, -1); suivant.disabled = !voisin(courant, 1);
+    mode.disabled = boutonListe.disabled = seul;
     if (dessinePour !== courant) dessinerListe();
   }
   barre.addEventListener("input", () => { tire = true; if (pret()) lecteur.currentTime = (barre.value / 1000) * lecteur.duration; peindre(); });
@@ -872,12 +888,16 @@ export function ouvrirLecteur(morceaux, chemin) {
   kase.innerHTML = svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
   const fermer = surcouche(document.body, "lm-carte", [el("i", { class: "vf-poignee", "aria-hidden": "true" }),
     el("div", { class: "lm-tete" }, kase, nom), barre, el("div", { class: "lm-temps" }, passe, total),
-    el("div", { class: "lm-boutons" }, mode, avant, pause, suivant, boutonListe), zone], () => {
+    el("div", { class: "lm-boutons" }, mode, avant, pause, suivant, boutonListe),
+    ...(seul ? [el("p", { class: "lm-note", text: "Morceau seul : mode, précédent, suivant et liste indisponibles." })] : []), zone], () => {
+    if (sous) sous.style.display = "";
     for (const n of evenements) lecteur.removeEventListener(n, peindre);
     window.removeEventListener("hashchange", fermer);
   });
   const fond = document.body.lastElementChild, carte = fond.firstElementChild;
   fond.classList.add("vg-fond-page", "lm-fond");
+  if (seul) carte.classList.add("seul");
+  if (sous) sous.style.display = "none";
   let y0 = null, dy = 0;
   carte.addEventListener("pointerdown", (e) => { y0 = e.target.closest("input, .lm-liste") ? null : e.clientY; dy = 0; });
   carte.addEventListener("pointermove", (e) => {
@@ -1013,7 +1033,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
     if (x.audio) principal.dataset.audio = x.chemin;
     touchable(principal, () => {
       if (!x.audio) return agrandi(principal, () => options(x));
-      ouvrirLecteur(visibles(), x.chemin);   // depuis la fenêtre : toute la liste s'enchaîne
+      agrandi(principal, () => ouvrirLecteur(visibles(), x.chemin));   // depuis la fenêtre : toute la liste s'enchaîne
     }, () => basculer(x.id), () => choisis.size > 0);
     const plus = el("button", { type: "button", class: "vg-outil vg-plus", "aria-label": "Options du fichier", onclick: () => agrandi(plus, () => options(x)) });
     plus.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');

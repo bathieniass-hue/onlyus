@@ -4,7 +4,8 @@ import { couche } from "../outils/navigation.js";
 import * as fichiers from "./fichiers.js";
 
 const NOTE = '<svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
-let fermerEcran = null, numero = 0;
+let fermerEcran = null, numero = 0, ecouter = null;
+export const definirEcoute = (f) => { ecouter = f; };   // fenêtre de lecture, fournie par les galeries
 
 export function ecranEnvoi(choix, envoyer) {
   fermerEcran?.();
@@ -40,13 +41,7 @@ export function ecranEnvoi(choix, envoyer) {
     const rang = el("div", { class: "ev-ligne" }, kase, infos, retirer);
     if (audio) {
       rang.dataset.audio = x.cle;
-      kase.onclick = () => {
-        const jouer = (cle) => {
-          const y = liste.find((z) => z.cle === cle);
-          if (y) fichiers.jouer(cle, (c) => liste.slice(liste.findIndex((z) => z.cle === c) + 1).find((z) => fichiers.extensionDe(z.f.name) in fichiers.AUDIO)?.cle, y.f);
-        };
-        jouer(x.cle);
-      };
+      kase.onclick = () => ecouter?.({ chemin: x.cle, nom: x.f.name, fichier: x.f });
     }
     return rang;
   }

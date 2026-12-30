@@ -42,7 +42,8 @@ export async function ouvrirDocument(chemin) {
 }
 // Un seul lecteur pour toute l'application : toucher un autre morceau remplace le précédent.
 const lecteur = new Audio();
-let enCours = null, adresse = null, suite = null, suiteDiscussion = null;
+let enCours = null, adresse = null, suite = null, suiteDiscussion = null, ouvrirMusique = null;
+export const definirOuverture = (f) => { ouvrirMusique = f; };   // toucher une bulle musique : fenêtre de lecture
 export const definirSuite = (f) => { suiteDiscussion = f; };
 const duree = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function peindre() {
@@ -90,7 +91,7 @@ export function bloc(m, bloque = () => false) {
   if (d.audio) kase.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>';
   photos.urlPhoto(m.media.path).then((u) => { if (u) kase.classList.remove("vg-attente"); });
   queueMicrotask(peindre);
-  const b = el("div", { class: "doc-bloc", role: "button", tabindex: "0", onclick: () => { if (m.statut !== "ok" || bloque()) return; if (d.audio) jouer(m.media.path); else window.dispatchEvent(new CustomEvent("onlyus:fichier", { detail: m })); } },
+  const b = el("div", { class: "doc-bloc", role: "button", tabindex: "0", onclick: () => { if (m.statut !== "ok" || bloque()) return; if (d.audio) { if (ouvrirMusique) ouvrirMusique(m, b); else jouer(m.media.path); } else window.dispatchEvent(new CustomEvent("onlyus:fichier", { detail: m })); } },
     kase, el("span", { class: "doc-infos" }, el("strong", { text: d.nom }), el("small", { text: poids(d.taille) })));
   if (d.audio) b.dataset.audio = m.media.path;
   return b;

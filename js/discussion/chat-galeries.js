@@ -803,7 +803,9 @@ export function voletFavoris({ envoyer }) {
 }
 
 // Fenêtre de lecture : carte en bas. Glisser vers le haut = la liste « à suivre » ; vers le bas = replier, puis fermer.
-const MODES = { ordre: ["Lecture dans l'ordre", '<path d="M4 7h11M4 12h11M4 17h7M18 10v9M15.5 16.5 18 19l2.5-2.5"/>'],
+export let fileMemorisee = null;   // ordre choisi par l'utilisateur, repris par la bulle musique
+const MODES = { liste: ["Répéter la liste", '<path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1"/>'],
+  ordre: ["S’arrêter à la fin", '<path d="M4 7h11M4 12h11M4 17h7M18 10v9M15.5 16.5 18 19l2.5-2.5"/>'],
   boucle: ["Répéter ce morceau", '<path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1M11 10.5l1.5-1v5"/>'],
   hasard: ["Lecture aléatoire", '<path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5 5"/>'] };
 let modeLecture = "ordre";
@@ -823,19 +825,22 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
   };
   const rang = (c) => file.findIndex((m) => m.chemin === c);
   const voisin = (c, pas) => file[rang(c) + pas]?.chemin;
-  const aLaFin = (c) => (seul ? null : modeLecture === "boucle" ? c : voisin(c, 1));   // boucle : le même morceau recommence
+  const aLaFin = (c) => (seul ? null : modeLecture === "boucle" ? c : voisin(c, 1) ?? (modeLecture === "liste" ? file[0].chemin : null));   // boucle : le même morceau recommence
   const jouer = (c = courant) => { courant = c; fichiers.jouer(c, aLaFin, morceaux.find((m) => m.chemin === c)?.fichier); peindre(); };
   const bouton = (classe, nom, faire) => el("button", { type: "button", class: classe, "aria-label": nom, onclick: faire });
   const icone = (contenu, classe = "") => `<svg class="${classe}" viewBox="0 0 24 24" aria-hidden="true">${contenu}</svg>`;
   const nom = el("strong");
   const barre = el("input", { type: "range", class: "lm-barre", min: "0", max: "1000", value: "0", "aria-label": "Position dans le morceau" });
   const passe = el("span"), total = el("span");
-  const mode = bouton("lm-btn lm-cote", "", () => {
-    const noms = Object.keys(MODES);
-    modeLecture = noms[(noms.indexOf(modeLecture) + 1) % noms.length];
+  const choisirMode = (m) => {
+    modeLecture = m;
     try { localStorage.setItem("onlyus-mode-lecture", modeLecture); } catch { /* non mémorisé */ }
     ranger(); peindreMode(); dessinerListe(); peindre();
     toast(MODES[modeLecture][0], "info");
+  };
+  const mode = bouton("lm-btn lm-cote", "", () => {
+    const noms = Object.keys(MODES);
+    choisirMode(noms[(noms.indexOf(modeLecture) + 1) % noms.length]);
   });
   function peindreMode() {
     mode.innerHTML = icone(MODES[modeLecture][1], "lm-tourne");
@@ -849,19 +854,117 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
   const boutonListe = bouton("lm-btn lm-cote", "Musiques à suivre", () => deplier(!carte.classList.contains("depliee")));
   boutonListe.innerHTML = icone('<path d="M3 6h14M3 11h10M3 16h7M18 17V9.5l3 1.5"/><circle cx="16" cy="17.5" r="2"/>');
   const liste = el("div", { class: "lm-liste" });
-  const zone = el("div", { class: "lm-zone" }, el("div", { class: "lm-dedans" }, el("h4", { text: "À suivre" }), liste));
+  const points = bouton("lm-points", "Réglages de la liste", () => reglages());
+  points.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');
+  const suite = () => file.slice(rang(courant) + 1);
+  const manquantes = () => {
+    const la = new Set([courant, ...suite().map((m) => m.chemin)]);
+    return messagesDocuments(true).filter((m) => !la.has(m.chemin)).map((m) => ({ chemin: m.chemin, nom: m.nom }));
+  };
+  function changer(nouvelle) {   // nouvelle = morceaux « à suivre »
+    file = [...file.filter((m) => m.chemin === courant || (rang(m.chemin) < rang(courant) && !nouvelle.some((n) => n.chemin === m.chemin)))];
+    file.push(...nouvelle);
+    if (modeLecture !== "hasard") morceaux = [...file];
+    else morceaux = [...morceaux.filter((m) => file.some((f) => f.chemin === m.chemin)), ...file.filter((f) => !morceaux.some((m) => m.chemin === f.chemin))];
+    dessinerListe(); peindre();
+  }
+  const ajouterTout = () => {
+    const plus = manquantes(), ids = new Set(plus.map((m) => m.chemin));
+    changer([...suite().filter((m) => !ids.has(m.chemin)), ...plus]);
+  };
+  function fenetre(titre, choix) {
+    const fermerF = surcouche(fond, "vg-tri", [el("h4", { text: titre }), ...choix.map(([texte, faire, choisi, detail]) => {
+      const b = el("button", { type: "button", onclick: () => { fermerF(); faire(); } },
+        el("span", { class: "lm-choix" }, el("span", { text: texte }), ...(detail ? [el("small", { text: detail })] : [])), el("span", { text: choisi ? "✓" : "" }));
+      if (choisi !== undefined) b.setAttribute("aria-pressed", String(choisi));
+      return b;
+    })]);
+  }
+  let triActif = null;
+  const dates = () => new Map(messagesDocuments(true).map((m) => [m.chemin, new Date(m.created_at).getTime()]));
+  const TRIS = { az: "Titre, de A à Z", za: "Titre, de Z à A", recent: "Les plus récentes d’abord", ancien: "Les plus anciennes d’abord" };
+  function trier(t) {
+    const d = dates(), alpha = (a, b) => a.nom.localeCompare(b.nom, "fr", { numeric: true }), age = (a, b) => (d.get(b.chemin) || 0) - (d.get(a.chemin) || 0);
+    triActif = t;
+    changer(suite().sort({ az: alpha, za: (a, b) => alpha(b, a), recent: age, ancien: (a, b) => age(b, a) }[t]));
+  }
+  function reglages() {
+    fenetre("Réglages de la liste", [
+      ["Trier par", () => fenetre("Trier par", Object.entries(TRIS).map(([k, v]) => [v, () => trier(k), triActif === k])), undefined, TRIS[triActif] || "Ordre personnalisé"],
+      ["Mode de lecture", () => fenetre("Mode de lecture", Object.entries(MODES).map(([k, v]) => [v[0], () => choisirMode(k), modeLecture === k])), undefined, MODES[modeLecture][0]],
+      ...(manquantes().length ? [["Ajouter toutes les musiques", ajouterTout]] : []),
+    ]);
+  }
+  function ligne(m) {
+    const b = bouton("lm-piste", `Lire ${m.nom}`, () => { if (!glissee) jouer(m.chemin); });
+    b.innerHTML = svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
+    b.append(el("span", { text: m.nom }));
+    const poignee = bouton("lm-poignee", `Déplacer ${m.nom}`, () => {});
+    poignee.innerHTML = svg('<path d="M5 7h14M5 12h14M5 17h14"/>');
+    const dedans = el("div", { class: "lm-glisse" }, b, poignee);
+    const rangee = el("div", { class: "lm-ligne" }, el("span", { class: "lm-retirer", text: "Retirer" }), dedans);
+    rangee.dataset.chemin = m.chemin;
+    let g = null, glissee = false;
+    dedans.addEventListener("pointerdown", (e) => {
+      glissee = false;
+      const rangees = [...liste.querySelectorAll(".lm-ligne")];
+      g = { x: e.clientX, y: e.clientY, dx: 0, sens: e.target.closest(".lm-poignee") ? "y" : null,
+        rangees, i: rangees.indexOf(rangee), j: rangees.indexOf(rangee), h: rangee.offsetHeight, defil: liste.scrollTop };
+      if (g.sens) { dedans.setPointerCapture(e.pointerId); rangee.classList.add("portee"); }
+    });
+    dedans.addEventListener("pointermove", (e) => {
+      if (!g) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.sens) {
+        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
+        g.sens = "x"; dedans.setPointerCapture(e.pointerId);
+      }
+      glissee = true;
+      if (g.sens === "x") { g.dx = Math.min(0, dx); dedans.style.transition = "none"; dedans.style.transform = `translateX(${g.dx}px)`; return; }
+      const zoneL = liste.getBoundingClientRect();   // défilement près des bords
+      if (e.clientY < zoneL.top + 30) liste.scrollTop -= 8; else if (e.clientY > zoneL.bottom - 30) liste.scrollTop += 8;
+      const d = Math.max(-g.i * g.h, Math.min((g.rangees.length - 1 - g.i) * g.h, dy + liste.scrollTop - g.defil));
+      g.j = g.i + Math.round(d / g.h);
+      rangee.style.transform = `translateY(${d}px)`;
+      g.rangees.forEach((r, k) => {
+        if (r !== rangee) r.style.transform = k > g.i && k <= g.j ? `translateY(${-g.h}px)` : k < g.i && k >= g.j ? `translateY(${g.h}px)` : "";
+      });
+    });
+    const fin = (e) => {
+      if (!g) return;
+      const { sens, dx, i, j, h, rangees } = g, annule = e.type === "pointercancel";
+      g = null;
+      dedans.style.transition = "";
+      if (sens === "x") {
+        if (annule || -dx < dedans.offsetWidth * 0.35) { dedans.style.transform = ""; return; }
+        dedans.style.transform = "translateX(-110%)";
+        setTimeout(() => changer(suite().filter((x) => x.chemin !== m.chemin)), 200);
+      } else if (sens === "y") {
+        rangee.classList.remove("portee");
+        rangee.style.transform = annule ? "" : `translateY(${(j - i) * h}px)`;
+        if (annule || i === j) { for (const r of rangees) r.style.transform = ""; return; }
+        const ordre = rangees.map((r) => r.dataset.chemin);
+        ordre.splice(j, 0, ...ordre.splice(i, 1));
+        setTimeout(() => {
+          triActif = null;
+          const par = new Map(suite().map((x) => [x.chemin, x]));
+          changer(ordre.map((c) => par.get(c)).filter(Boolean));
+        }, 200);
+      }
+    };
+    dedans.addEventListener("pointerup", fin);
+    dedans.addEventListener("pointercancel", fin);
+    return rangee;
+  }
+  const zone = el("div", { class: "lm-zone" }, el("div", { class: "lm-dedans" }, el("div", { class: "lm-titre" }, el("h4", { text: "À suivre" }), points), liste));
   let dessinePour = null;
   function dessinerListe() {
     dessinePour = courant;
-    const k = rang(courant);
-    const suite = file.slice(k + 1);
-    liste.replaceChildren(...suite.map((m) => {
-      const b = bouton("lm-piste", `Lire ${m.nom}`, () => jouer(m.chemin));
-      b.innerHTML = svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
-      b.append(el("span", { text: m.nom }));
-      return b;
-    }));
-    if (!suite.length) liste.append(volet_vide("Aucune musique ensuite."));
+    const defil = liste.scrollTop;
+    liste.replaceChildren(...suite().map(ligne));
+    if (!suite().length) liste.append(volet_vide("Aucune musique ensuite."));
+    if (!seul && manquantes().length) liste.append(el("button", { type: "button", class: "lm-ajouter", text: "Ajouter toutes les musiques", onclick: ajouterTout }));
+    liste.scrollTop = defil;
   }
   const deplier = (demande) => { const oui = demande && !seul; carte.classList.toggle("depliee", oui); boutonListe.setAttribute("aria-expanded", String(oui)); zone.inert = !oui; };
   let tire = false;
@@ -891,6 +994,7 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
     el("div", { class: "lm-boutons" }, mode, avant, pause, suivant, boutonListe),
     ...(seul ? [el("p", { class: "lm-note", text: "Morceau seul : mode, précédent, suivant et liste indisponibles." })] : []), zone], () => {
     if (sous) sous.style.display = "";
+    if (!seul) fileMemorisee = [...file];
     for (const n of evenements) lecteur.removeEventListener(n, peindre);
     window.removeEventListener("hashchange", fermer);
   });

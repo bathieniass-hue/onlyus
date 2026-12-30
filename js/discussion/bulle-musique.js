@@ -1,7 +1,7 @@
 // Bulle d'eau flottante : visible partout, déplaçable, se colle au bord le plus proche, ouvre la fenêtre de lecture.
 import { el, toast } from "../outils/ui.js";
 import * as fichiers from "./fichiers.js";
-import { messagesDocuments, ouvrirLecteur } from "./chat-galeries.js";
+import { messagesDocuments, ouvrirLecteur, fileMemorisee } from "./chat-galeries.js";
 
 const CLE = "onlyus-bulle-musique", MARGE = 8;
 const borner = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -40,7 +40,9 @@ function ouvrir() {
   if (!morceaux.length) return toast("Aucune musique pour le moment.", "info");
   const i = Math.max(0, morceaux.findIndex((m) => m.chemin === (joue || derniere)));
   const file = [...morceaux.slice(i), ...morceaux.slice(0, i)];   // le morceau courant d'abord : tous les autres sont « à suivre »
-  ouvrirLecteur(file, file[0].chemin, { repos: !joue });
+  const cible = file[0].chemin;
+  const gardee = fileMemorisee?.some((m) => m.chemin === cible) ? fileMemorisee.filter((m) => morceaux.some((x) => x.chemin === m.chemin)) : null;
+  ouvrirLecteur(gardee || file, cible, { repos: !joue });
 }
 
 const peindre = () => bulle?.classList.toggle("joue", !fichiers.lecteur.paused);

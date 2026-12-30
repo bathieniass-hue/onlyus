@@ -861,12 +861,25 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
     const la = new Set([courant, ...suite().map((m) => m.chemin)]);
     return messagesDocuments(true).filter((m) => !la.has(m.chemin)).map((m) => ({ chemin: m.chemin, nom: m.nom }));
   };
+  function animer(anciennes) {   // les morceaux glissent à leur place ; les nouveaux montent l'un après l'autre
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let k = 0;
+    for (const r of liste.querySelectorAll(".lm-ligne")) {
+      const ancien = anciennes.get(r.dataset.chemin), options = { duration: 280, easing: "ease-out", fill: "backwards" };
+      if (ancien === undefined) r.animate([{ opacity: 0, transform: "translateY(40px)" }, { opacity: 1, transform: "none" }], { ...options, delay: Math.min(k++, 10) * 45 });
+      else {
+        const ecart = ancien - r.getBoundingClientRect().top;
+        if (ecart) r.animate([{ transform: `translateY(${ecart}px)` }, { transform: "none" }], options);
+      }
+    }
+  }
   function changer(nouvelle) {   // nouvelle = morceaux « à suivre »
+    const anciennes = new Map([...liste.querySelectorAll(".lm-ligne")].map((r) => [r.dataset.chemin, r.getBoundingClientRect().top]));
     file = [...file.filter((m) => m.chemin === courant || (rang(m.chemin) < rang(courant) && !nouvelle.some((n) => n.chemin === m.chemin)))];
     file.push(...nouvelle);
     if (modeLecture !== "hasard") morceaux = [...file];
     else morceaux = [...morceaux.filter((m) => file.some((f) => f.chemin === m.chemin)), ...file.filter((f) => !morceaux.some((m) => m.chemin === f.chemin))];
-    dessinerListe(); peindre();
+    dessinerListe(); animer(anciennes); peindre();
   }
   const ajouterTout = () => {
     const plus = manquantes(), ids = new Set(plus.map((m) => m.chemin));
@@ -879,6 +892,7 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
       if (choisi !== undefined) b.setAttribute("aria-pressed", String(choisi));
       return b;
     })]);
+    fond.lastElementChild.firstElementChild.classList.add("lm-menu");
   }
   let triActif = null;
   const dates = () => new Map(messagesDocuments(true).map((m) => [m.chemin, new Date(m.created_at).getTime()]));
@@ -891,7 +905,7 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
   function reglages() {
     fenetre("Réglages de la liste", [
       ["Trier par", () => fenetre("Trier par", Object.entries(TRIS).map(([k, v]) => [v, () => trier(k), triActif === k])), undefined, TRIS[triActif] || "Ordre personnalisé"],
-      ["Mode de lecture", () => fenetre("Mode de lecture", Object.entries(MODES).map(([k, v]) => [v[0], () => choisirMode(k), modeLecture === k])), undefined, MODES[modeLecture][0]],
+      ["Mode de lecture", () => fenetre("Mode de lecture", ["liste", "ordre"].map((k) => [MODES[k][0], () => choisirMode(k), modeLecture === k])), undefined, MODES[modeLecture][0]],
       ...(manquantes().length ? [["Ajouter toutes les musiques", ajouterTout]] : []),
     ]);
   }
@@ -908,49 +922,77 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
     dedans.addEventListener("pointerdown", (e) => {
       glissee = false;
       const rangees = [...liste.querySelectorAll(".lm-ligne")];
-      g = { x: e.clientX, y: e.clientY, dx: 0, sens: e.target.closest(".lm-poignee") ? "y" : null,
-        rangees, i: rangees.indexOf(rangee), j: rangees.indexOf(rangee), h: rangee.offsetHeight, defil: liste.scrollTop };
-      if (g.sens) { dedans.setPointerCapture(e.pointerId); rangee.classList.add("portee"); }
+      g = { x: e.clientX, y: e.clientY, cy: e.clientY, dx: 0, sens: e.target.closest(".lm-poignee") ? "y" : null,
+        rangees, i: rangees.indexOf(rangee), j: rangees.indexOf(rangee), h: rangee.offsetHeight, defil: liste.scrollTop,
+        haut: rangee.getBoundingClientRect().top - liste.getBoundingClientRect().top };
+      if (g.sens) { dedans.setPointerCapture(e.pointerId); rangee.classList.add("portee"); requestAnimationFrame(defiler); }
     });
-    dedans.addEventListener("pointermove", (e) => {
-      if (!g) return;
-      const dx = e.clientX - g.x, dy = e.clientY - g.y;
-      if (!g.sens) {
-        if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(dy)) return;
-        g.sens = "x"; dedans.setPointerCapture(e.pointerId);
-      }
-      glissee = true;
-      if (g.sens === "x") { g.dx = Math.min(0, dx); dedans.style.transition = "none"; dedans.style.transform = `translateX(${g.dx}px)`; return; }
-      const zoneL = liste.getBoundingClientRect();   // défilement près des bords
-      if (e.clientY < zoneL.top + 30) liste.scrollTop -= 8; else if (e.clientY > zoneL.bottom - 30) liste.scrollTop += 8;
-      const d = Math.max(-g.i * g.h, Math.min((g.rangees.length - 1 - g.i) * g.h, dy + liste.scrollTop - g.defil));
+    // Le morceau porté reste entre le haut et le bas visibles de la liste : jamais caché sous le titre.
+    function placer() {
+      const vue = Math.max(0, Math.min(liste.clientHeight - g.h, g.haut + g.cy - g.y));
+      const d = Math.max(-g.i * g.h, Math.min((g.rangees.length - 1 - g.i) * g.h, vue - g.haut + liste.scrollTop - g.defil));
       g.j = g.i + Math.round(d / g.h);
       rangee.style.transform = `translateY(${d}px)`;
       g.rangees.forEach((r, k) => {
         if (r !== rangee) r.style.transform = k > g.i && k <= g.j ? `translateY(${-g.h}px)` : k < g.i && k >= g.j ? `translateY(${g.h}px)` : "";
       });
+    }
+    function defiler() {   // doigt maintenu près d'un bord : la liste continue de défiler
+      if (!g || g.sens !== "y" || !rangee.isConnected) return;
+      const vue = g.haut + g.cy - g.y, bas = liste.clientHeight - g.h;
+      const dernier = g.rangees[g.rangees.length - 1];
+      const resteBas = dernier.offsetTop - g.rangees[0].offsetTop + g.h - liste.scrollTop - liste.clientHeight;
+      const pas = vue < 12 && liste.scrollTop > 0 ? -5 : vue > bas - 12 && resteBas > 0 ? 5 : 0;
+      if (pas) { liste.scrollTop += pas; placer(); }
+      requestAnimationFrame(defiler);
+    }
+    const seuil = () => Math.min(90, dedans.offsetWidth * 0.25);
+    // Geste vers la gauche : la liste ne doit pas défiler en même temps.
+    dedans.addEventListener("touchmove", (e) => {
+      if (!g || !e.cancelable) return;
+      const dx = e.touches[0].clientX - g.x, dy = e.touches[0].clientY - g.y;
+      if (g.sens || (dx < 0 && -dx > Math.abs(dy) * 0.7)) e.preventDefault();
+    }, { passive: false });
+    dedans.addEventListener("pointermove", (e) => {
+      if (!g) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y;
+      if (!g.sens) {
+        if (dx > -8 || -dx < Math.abs(dy) * 0.7) return;
+        g.sens = "x"; dedans.setPointerCapture(e.pointerId);
+      }
+      glissee = true;
+      g.cy = e.clientY;
+      g.dx = Math.min(0, dx);
+      // pendant un déplacement vertical, partir vers la gauche permet aussi de retirer
+      const cote = g.sens === "x" ? g.dx : g.dx < -30 ? g.dx + 30 : 0;
+      dedans.style.transition = "none";
+      dedans.style.transform = cote ? `translateX(${cote}px)` : "";
+      if (g.sens === "y") placer();
     });
     const fin = (e) => {
       if (!g) return;
-      const { sens, dx, i, j, h, rangees } = g, annule = e.type === "pointercancel";
+      const { sens, dx, i, j, rangees, h } = g, annule = e.type === "pointercancel";
+      const retrait = !annule && sens !== null && -dx >= seuil() + (sens === "y" ? 30 : 0);
       g = null;
       dedans.style.transition = "";
-      if (sens === "x") {
-        if (annule || -dx < dedans.offsetWidth * 0.35) { dedans.style.transform = ""; return; }
+      rangee.classList.remove("portee");
+      if (retrait) {
+        for (const r of rangees) if (r !== rangee) r.style.transform = "";
         dedans.style.transform = "translateX(-110%)";
         setTimeout(() => changer(suite().filter((x) => x.chemin !== m.chemin)), 200);
-      } else if (sens === "y") {
-        rangee.classList.remove("portee");
-        rangee.style.transform = annule ? "" : `translateY(${(j - i) * h}px)`;
-        if (annule || i === j) { for (const r of rangees) r.style.transform = ""; return; }
-        const ordre = rangees.map((r) => r.dataset.chemin);
-        ordre.splice(j, 0, ...ordre.splice(i, 1));
-        setTimeout(() => {
-          triActif = null;
-          const par = new Map(suite().map((x) => [x.chemin, x]));
-          changer(ordre.map((c) => par.get(c)).filter(Boolean));
-        }, 200);
+        return;
       }
+      dedans.style.transform = "";
+      if (sens !== "y") return;
+      rangee.style.transform = annule ? "" : `translateY(${(j - i) * h}px)`;
+      if (annule || i === j) { for (const r of rangees) r.style.transform = ""; return; }
+      const ordre = rangees.map((r) => r.dataset.chemin);
+      ordre.splice(j, 0, ...ordre.splice(i, 1));
+      setTimeout(() => {
+        triActif = null;
+        const par = new Map(suite().map((x) => [x.chemin, x]));
+        changer(ordre.map((c) => par.get(c)).filter(Boolean));
+      }, 200);
     };
     dedans.addEventListener("pointerup", fin);
     dedans.addEventListener("pointercancel", fin);

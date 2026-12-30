@@ -2,6 +2,12 @@
 
 Repris des commentaires du code.
 
+## V0.36.0
+
+- Mise à jour en boucle corrigée : la version de `js/outils/ui.js` doit être identique à celle de `sw.js`.
+- Réponses : icône devant la musique, le document, la photo et le sticker.
+- Bulle musicale flottante.
+
 ## V0.19.82
 
 - Profil : écran « Appareils connectés » (autres appareils, invitation), séparé de « Sécurité ».

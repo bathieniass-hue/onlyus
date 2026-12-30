@@ -14,7 +14,7 @@
 // « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/discussion/chat.js, js/discussion/selection.js, js/outils/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.35.2";
+const VERSION = "onlyus-v0.36.0";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/profil/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
@@ -60,7 +60,7 @@ const COQUILLE = [
   "js/profil/avatar-image.js",
   "js/profil/notifications.js",
   "js/profil/notifications-ui.js",
-  "js/discussion/theme-discussion.js", "js/discussion/theme-partage.js", "js/discussion/ecrit.js", "js/discussion/fenetre-theme.js", "fonts/nunito.woff2", "fonts/poppins.woff2", "fonts/comfortaa.woff2", "fonts/lora.woff2", "fonts/playfair-display.woff2", "fonts/dancing-script.woff2", "fonts/caveat.woff2", "fonts/pacifico.woff2", "js/discussion/bulle-ecrit.js",
+  "js/discussion/theme-discussion.js", "js/discussion/theme-partage.js", "js/discussion/ecrit.js", "js/discussion/fenetre-theme.js", "fonts/nunito.woff2", "fonts/poppins.woff2", "fonts/comfortaa.woff2", "fonts/lora.woff2", "fonts/playfair-display.woff2", "fonts/dancing-script.woff2", "fonts/caveat.woff2", "fonts/pacifico.woff2", "js/discussion/bulle-ecrit.js", "js/discussion/bulle-musique.js",
   "js/discussion/fond-discussion.js", "js/discussion/fonds-motifs.js", "js/discussion/diaporama.js", "js/discussion/gif.js", "js/discussion/sticker-video.js",
   "js/profil/sounds.js",
   "js/discussion/presence.js",

@@ -2,6 +2,14 @@
 
 Repris des commentaires du code.
 
+## V0.37.1
+
+- Lecteur : « Mode de lecture » (⋮) ne propose plus que « Répéter la liste » et « S’arrêter à la fin ».
+- Menus du lecteur : titre centré avec un trait fin, boutons rapprochés, ouverture et fermeture par le bas.
+- Déplacement : le morceau reste dans la partie visible de la liste, qui défile aux bords.
+- Retrait vers la gauche plus facile, aussi pendant un déplacement.
+- « Ajouter toutes les musiques » sans cadre ; les morceaux montent avec une animation.
+
 ## V0.37.0
 
 - Liste « À suivre » : déplacer, retirer, trier, mode de lecture, ajouter toutes les musiques.

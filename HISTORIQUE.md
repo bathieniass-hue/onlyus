@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.38.0
+
+- Icônes : épingle non remplie ; « Désépingler » est la même épingle, barrée.
+- Nouvel écran « Ma moitié » (carte de l’Accueil, photo et nom en haut de la discussion) : photo en plein écran et surnom visible par moi seulement.
+
 ## V0.37.3
 
 - Le lecteur ne revient plus à la fin de la liste.

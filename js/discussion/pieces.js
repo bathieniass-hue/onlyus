@@ -2,6 +2,7 @@
 // les PHOTOS (galerie ou appareil photo) ne passent plus par ce transfert : elles sont remises à chat.js
 // (surPhotos) qui les envoie DANS la discussion, comme WhatsApp (voir js/photos.js).
 import { envoyerFichier } from "./chat-envoi.js";
+import { ecranEnvoi } from "./envoi-fichiers.js";
 import { sb } from "../outils/supabase.js";
 import * as local from "../outils/local-db.js";
 import { state } from "../outils/state.js";
@@ -152,7 +153,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
   };
 
   async function choisir(f) {
-    if (f) return envoyerFichier(f);   // message dans la discussion
+    if (f) return ecranEnvoi([].concat(f), envoyerFichier);   // écran d'envoi, puis message(s) dans la discussion
     annuler();
     let type;
     try { type = await verifier(f); } catch (e) { return toast(e.message); }
@@ -183,8 +184,8 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
   }
 
   const option = (icone, nom, accept) => {
-    const entree = el("input", { type: "file", accept, hidden: true });
-    entree.addEventListener("change", () => { const f = entree.files[0]; entree.value = ""; if (f) choisir(f); });
+    const entree = el("input", { type: "file", accept, multiple: true, hidden: true });
+    entree.addEventListener("change", () => { const l = [...entree.files]; entree.value = ""; if (l.length) choisir(l); });
     const pastille = el("span", { class: "pj-icone" });
     pastille.innerHTML = icone;
     panneau.append(entree);
@@ -219,7 +220,7 @@ export function creerPieces(champ, { surPhotos = () => {}, recentes = () => [], 
     grille.append(el("button", { type: "button", class: "pj-item", "aria-label": "Vidéo", onclick: () => { fermer(); entree.click(); } },
       pastille, el("span", { class: "pj-nom", text: "Vidéo" })));
   }
-  option(ICONE_FICHIER, "Fichier", DOCUMENTS);
+  option(ICONE_FICHIER, "Fichier", `${DOCUMENTS},${MUSIQUES}`);
   option(svg("M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"), "Musique", MUSIQUES);
 
   const cartes = new Map();

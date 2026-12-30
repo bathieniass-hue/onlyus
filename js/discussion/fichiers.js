@@ -14,6 +14,13 @@ export const MUSIQUES = Object.entries(AUDIO).flatMap(([e, t]) => [t, `.${e}`]).
 export const extensionDe = (nom) => { const e = nom.split(".").pop().toLowerCase(); return TYPES[e] ? e : null; };
 export const poids = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
 
+// Raison du refus d'un fichier, ou null s'il peut partir.
+export function refus(f) {
+  const ext = extensionDe(f.name);
+  if (!ext) return "Type de fichier non accepté (PDF, Word, Excel, PowerPoint, texte, MP3, M4A, AAC, OGG, WAV).";
+  const max = ext in AUDIO ? 16 : 10;
+  return !f.size || f.size > max * 1048576 ? `Fichier vide ou trop lourd (${max} Mo maximum).` : null;
+}
 export function cheminFichier(moi, id, f) {
   const court = f.name.replace(/\.[^.]+$/, "").slice(0, 60);
   const code = btoa(String.fromCharCode(...new TextEncoder().encode(court))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -56,9 +63,13 @@ function peindre() {
 }
 for (const n of ["play", "pause", "ended", "timeupdate"]) lecteur.addEventListener(n, peindre);
 lecteur.addEventListener("ended", () => { const c = suite?.(enCours); if (c) jouer(c, suite); });
-export async function jouer(chemin, ensuite = suiteDiscussion) {
+export function arreter(cles) {
+  if (!cles.includes(enCours)) return;
+  lecteur.pause(); enCours = null; suite = null; peindre();
+}
+export async function jouer(chemin, ensuite = suiteDiscussion, fourni = null) {
   if (enCours === chemin) { if (lecteur.paused) lecteur.play().catch(() => {}); else lecteur.pause(); return; }
-  const blob = await photos.blobPhoto(chemin);
+  const blob = fourni || await photos.blobPhoto(chemin);
   if (!blob) return toast("Musique indisponible. Vérifiez la connexion.", "erreur");
   suite = ensuite;
   lecteur.pause();

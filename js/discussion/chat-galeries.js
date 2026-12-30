@@ -3,7 +3,7 @@ import * as fichiers from "./fichiers.js";
 import { ouvrirVolet } from "./volet.js";
 import * as stickers from "./stickers.js";
 import { CONVERSATION, naviguer, couche } from "../outils/navigation.js";
-import { el, toast, heure, boutonRetour, lireFavoris, basculerFavoris, telechargerFichiers } from "../outils/ui.js";
+import { el, toast, heure, boutonRetour, lireFavoris, dateFavori, basculerFavoris, telechargerFichiers } from "../outils/ui.js";
 import { envoyerSticker } from "./chat-envoi.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
@@ -94,6 +94,13 @@ const ICONES = {
 };
 
 const BARRE = '<path d="M4 4l16 16"/>';
+const dateCourte = (q) => (!q ? "" : new Date(q).toDateString() === new Date().toDateString() ? heure(q)
+  : `${new Date(q).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} · ${heure(q)}`);
+function caseDocument(audio) {
+  const c = el("span", { class: "vg-vignette fi-case" });
+  c.innerHTML = svg(audio ? '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>' : '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>');
+  return c;
+}
 // « ⋮ » d'une barre de sélection : Renvoyer.
 function troisPoints(hote, renvoyer) {
   const b = el("button", { type: "button", class: "vg-btn vg-trois", "aria-label": "Plus d'options", onclick: () => {
@@ -388,15 +395,19 @@ function voletEpingles() {
   }
   function ligne({ id, m }) {
     const a = m ? apercuDe(m) : { texte: "Chargement…" };
+    const doc = m?.media ? fichiers.documentDe(m.media.path) : null;
     const choisie = choisies.has(id);
     const carte = el("button", { type: "button", class: m?.media ? "vg-carte avec-image" : "vg-carte" },
-      m?.media ? miniature(m, "vg-vignette") : null,
+      doc ? caseDocument(doc.audio) : m?.media ? miniature(m, "vg-vignette") : null,
       el("span", { class: "vg-infos" },
         el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
         el("span", { class: "vg-txt" }, a.icone ? menu.icone(a.icone, 16) : null, ` ${a.texte || ""}`),
-        el("small", { class: lireFavoris().has(id) ? "heure-favori" : "", text: m ? heure(m.created_at) : "" })),
+        el("small", { class: lireFavoris().has(id) ? "heure-favori" : "", text: m ? dateCourte(m.created_at) : "" })),
       choisie ? el("i", { class: "vg-choix", "aria-label": "Sélectionné", text: "✓" }) : null);
-    touchable(carte, () => agrandi(carte, () => fenetreEpingle(id, m)), () => basculer(id), () => choisies.size > 0);
+    if (doc?.audio) carte.dataset.audio = m.media.path;
+    let surCase = false;
+    carte.addEventListener("pointerdown", (e) => { surCase = Boolean(e.target.closest(".fi-case")); });
+    touchable(carte, () => (doc?.audio && surCase ? fichiers.jouer(m.media.path) : agrandi(carte, () => fenetreEpingle(id, m))), () => basculer(id), () => choisies.size > 0);
     const rang = el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
     rang.dataset.id = id;
     return rang;
@@ -437,10 +448,10 @@ function voletEpingles() {
     barre.hidden = !choisies.size;
     favori.setAttribute("aria-pressed", String([...choisies].every((c) => lireFavoris().has(c))));
     nb.textContent = String(choisies.size);
-    const l = elementsEpingles().filter(({ id, m }) => garde(onglet, m, id))
-      .sort((a, b) => new Date(b.m?.created_at || 0) - new Date(a.m?.created_at || 0));
+    const l = elementsEpingles().filter(({ id, m }) => garde(onglet, m, id));   // dernier épinglé en haut
     if (inverse) l.reverse();
-    liste.replaceChildren(...parJour(l, (x) => x.m?.created_at, ligne));
+    liste.replaceChildren(...l.map(ligne));
+    fichiers.rafraichirLecture();
     if (!l.length) liste.append(volet_vide(onglet === "tout" ? "Aucun message épinglé. Appuyez longuement sur un message pour l'épingler." : "Rien ici."));
   }
   dessiner();
@@ -533,6 +544,7 @@ export const voletMusique = ({ envoyer }) => voletListe({ titre: "Musique", vide
   accept: fichiers.MUSIQUES,
   dessin: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', charger: async () => messagesDocuments(true) });
 export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vide: "Aucun fichier.", envoyer,
+  accept: `${fichiers.DOCUMENTS},${fichiers.MUSIQUES}`,
   dessin: '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>',
   // Copies de l'appareil + fichiers encore sur le serveur (pas encore copiés : case grise).
   charger: async () => {
@@ -541,7 +553,8 @@ export const voletFichiers = ({ envoyer }) => voletListe({ titre: "Fichiers", vi
     if (error && !locaux.length) throw error;
     const connus = new Set(locaux.map((d) => d.id));
     const envoyes = messagesDocuments(false);
-    return [...envoyes, ...locaux, ...(data || []).filter((t) => !connus.has(t.id) && new Date(t.expires_at) > new Date())];
+    return [...envoyes, ...locaux, ...(data || []).filter((t) => !connus.has(t.id) && new Date(t.expires_at) > new Date())]
+      .filter((x) => !(fichiers.extensionDe(x.nom) in fichiers.AUDIO));   // la musique reste dans « Musique »
   } });
 
 const poidsFichier = (n) => (n < 1048576 ? `${Math.ceil(n / 1024)} Ko` : `${(n / 1048576).toFixed(2).replace(".", ",")} Mo`);
@@ -644,7 +657,7 @@ export function voletFavoris({ envoyer }) {
     }),
     troisPoints(() => feuille, () => avecFichiers((files) => {
       if (!files.length) return toast("Sélectionnez une photo ou un fichier à renvoyer.", "info");
-      ouvrirPuis(async () => { for (const f of files) await envoyer(f); });
+      ouvrirPuis(() => envoyer(files));
     })));
   barre.querySelector('[aria-label="Retirer des favoris"]').setAttribute("aria-pressed", "true");
   outilsEntete(tete, () => ({
@@ -667,7 +680,7 @@ export function voletFavoris({ envoyer }) {
     dessiner();
   }
   const visibles = () => elements.filter((x) => onglet === "tout" || x.genre === onglet)
-    .sort((a, b) => (ancien ? -1 : 1) * (new Date(b.quand || 0) - new Date(a.quand || 0)));
+    .sort((a, b) => (ancien ? -1 : 1) * (b.ajout - a.ajout));   // dernier ajouté en haut
   const jouerIci = (x) => {
     const ordre = visibles().filter((y) => y.genre === "musique").map((y) => y.chemin);
     fichiers.jouer(x.chemin, (c) => ordre[ordre.indexOf(c) + 1]);
@@ -733,8 +746,9 @@ export function voletFavoris({ envoyer }) {
     const choisie = choisis.has(x.cle);
     const carte = el("button", { type: "button", class: gauche ? "vg-carte avec-image" : "vg-carte" }, gauche,
       el("span", { class: "vg-infos" }, el("strong", { text: x.auteur || GENRES[x.genre][0] }),
-        el("span", { class: "vg-txt", text: x.texte || x.nom || GENRES[x.genre][0] }),
-        el("small", { class: "heure-favori", text: x.quand ? heure(x.quand) : "" })),
+        el("span", { class: "vg-txt" }, x.apercu?.icone ? menu.icone(x.apercu.icone, 16) : x.genre === "sticker" ? menu.icone("sticker", 16) : null,
+          ` ${x.apercu?.texte || (x.nom ? `${x.genre === "musique" ? "🎵" : "📄"} ${x.nom}` : GENRES[x.genre][0])}`),
+        el("small", { class: "heure-favori", text: dateCourte(x.quand) })),
       choisie ? el("i", { class: "vg-choix", "aria-label": "Sélectionné", text: "✓" }) : null);
     if (x.genre === "musique") carte.dataset.audio = x.chemin;
     let surCase = false;   // toucher la case musique lance la lecture, le reste ouvre la fenêtre
@@ -746,7 +760,7 @@ export function voletFavoris({ envoyer }) {
     barre.hidden = !choisis.size;
     nb.textContent = String(choisis.size);
     const l = visibles();
-    liste.replaceChildren(...parJour(l, (x) => x.quand, ligne));
+    liste.replaceChildren(...l.map(ligne));
     fichiers.rafraichirLecture();
     if (!l.length) liste.append(volet_vide("Aucun favori ici."));
   }
@@ -757,7 +771,7 @@ export function voletFavoris({ envoyer }) {
     const trouves = new Map();
     for (const m of tous.values()) {
       if (m.supprime || masques.has(m.id)) continue;
-      const chemin = cheminDe(m), doc = fichiers.documentDe(chemin), base = { id: m.id, quand: m.created_at, auteur: auteurDe(m.sender_id) };
+      const chemin = cheminDe(m), doc = fichiers.documentDe(chemin), base = { id: m.id, quand: m.created_at, auteur: auteurDe(m.sender_id), apercu: apercuDe({ ...m, media: m.media || (chemin ? { path: chemin } : null) }) };
       if (doc) { if (cles.has(m.id)) trouves.set(m.id, { ...base, cle: m.id, chemin, genre: doc.audio ? "musique" : "fichier", nom: doc.nom, taille: doc.taille }); }
       else if (chemin) { if (!stickers.formeDe(chemin) && cles.has(chemin)) trouves.set(chemin, { ...base, cle: chemin, chemin, genre: "photo" }); }
       else if (cles.has(m.id)) trouves.set(m.id, { ...base, cle: m.id, genre: "message", texte: m.body });
@@ -768,7 +782,7 @@ export function voletFavoris({ envoyer }) {
     for (const s of (await stickers.lister().catch(() => [])).filter((y) => y.favori)) {
       trouves.set(s.id, { cle: s.id, genre: "sticker", quand: s.favoriLe || null, blob: s.blob, fiche: s });
     }
-    elements = [...trouves.values()];
+    elements = [...trouves.values()].map((x) => ({ ...x, ajout: x.genre === "sticker" ? x.fiche.favoriLe || 0 : dateFavori(x.cle) }));
     dessiner();
   }
   charger();
@@ -796,7 +810,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
       catch (e) { if (e.name !== "AbortError") toast("Touchez à nouveau pour partager.", "info"); }
     })),
     bouton("Supprimer", () => confirmer([...choisis])),
-    ...(envoyer ? [troisPoints(() => feuille, () => surSelection((l) => ouvrirPuis(async () => { for (const f of l) await envoyer(f); })))] : []));
+    ...(envoyer ? [troisPoints(() => feuille, () => surSelection((l) => ouvrirPuis(() => envoyer(l))))] : []));
   outilsEntete(tete, () => ({
     parTaille: true,
     tout: () => { for (const x of visibles()) basculer(x.id, true); },
@@ -805,8 +819,8 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
   tete.append(barre);
   corps.append(barreOnglets((o) => { onglet = o; quitter(); }), liste);
   if (envoyer) {
-    const entree = el("input", { type: "file", accept, hidden: true });
-    entree.addEventListener("change", () => { const f = entree.files[0]; if (f) ouvrirPuis(() => envoyer(f)); });
+    const entree = el("input", { type: "file", accept, multiple: true, hidden: true });
+    entree.addEventListener("change", () => { const l = [...entree.files]; entree.value = ""; if (l.length) ouvrirPuis(() => envoyer(l)); });
     corps.append(entree, el("button", { type: "button", class: "fi-ajouter", "aria-label": "Envoyer un fichier", text: "+", onclick: () => entree.click() }));
   }
 

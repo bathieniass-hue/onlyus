@@ -788,53 +788,117 @@ export function voletFavoris({ envoyer }) {
   charger();
 }
 
-// Fenêtre de lecture (monte du bas ; glisser vers le bas ou toucher à côté la ferme, la musique continue).
+// Fenêtre de lecture : carte en bas. Glisser vers le haut = la liste « à suivre » ; vers le bas = replier, puis fermer.
+const MODES = { ordre: ["Lecture dans l'ordre", '<path d="M4 7h11M4 12h11M4 17h7M18 10v9M15.5 16.5 18 19l2.5-2.5"/>'],
+  boucle: ["Répéter ce morceau", '<path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1M11 10.5l1.5-1v5"/>'],
+  hasard: ["Lecture aléatoire", '<path d="M16 4h4v4M4 20 20 4M20 16v4h-4M14.5 14.5 20 20M4 4l5 5"/>'] };
+let modeLecture = "ordre";
+try { const m = localStorage.getItem("onlyus-mode-lecture"); if (MODES[m]) modeLecture = m; } catch { /* mode par défaut */ }
+
 export function ouvrirLecteur(morceaux, chemin) {
-  let i = Math.max(0, morceaux.findIndex((m) => m.chemin === chemin));
   const lecteur = fichiers.lecteur;
-  const ordre = morceaux.map((m) => m.chemin);
-  const jouer = () => fichiers.jouer(morceaux[i].chemin, (c) => ordre[ordre.indexOf(c) + 1]);
+  let courant = morceaux.some((m) => m.chemin === chemin) ? chemin : morceaux[0].chemin;
+  let file = [];
+  const ranger = () => {   // ordre de passage selon le mode
+    file = [...morceaux];
+    if (modeLecture !== "hasard") return;
+    for (let k = file.length - 1; k > 0; k--) { const h = Math.floor(Math.random() * (k + 1)); [file[k], file[h]] = [file[h], file[k]]; }
+    const c = file.findIndex((m) => m.chemin === courant);
+    file.unshift(...file.splice(c, 1));
+  };
+  const rang = (c) => file.findIndex((m) => m.chemin === c);
+  const voisin = (c, pas) => file[rang(c) + pas]?.chemin;
+  const aLaFin = (c) => (modeLecture === "boucle" ? c : voisin(c, 1));   // boucle : le même morceau recommence
+  const jouer = (c = courant) => { courant = c; fichiers.jouer(c, aLaFin); peindre(); };
   const bouton = (classe, nom, faire) => el("button", { type: "button", class: classe, "aria-label": nom, onclick: faire });
-  const plein = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const icone = (contenu, classe = "") => `<svg class="${classe}" viewBox="0 0 24 24" aria-hidden="true">${contenu}</svg>`;
   const nom = el("strong");
   const barre = el("input", { type: "range", class: "lm-barre", min: "0", max: "1000", value: "0", "aria-label": "Position dans le morceau" });
   const passe = el("span"), total = el("span");
-  const aller = (pas) => { i += pas; jouer(); peindre(); };
-  const avant = bouton("lm-btn", "Précédent", () => aller(-1)), apresB = bouton("lm-btn", "Suivant", () => aller(1));
-  avant.innerHTML = plein("M7 6v12M18 6.5v11L10 12z"); apresB.innerHTML = plein("M17 6v12M6 6.5v11L14 12z");
-  const pause = bouton("lm-btn lm-pause", "Lecture ou pause", jouer);
+  const mode = bouton("lm-btn lm-cote", "", () => {
+    const noms = Object.keys(MODES);
+    modeLecture = noms[(noms.indexOf(modeLecture) + 1) % noms.length];
+    try { localStorage.setItem("onlyus-mode-lecture", modeLecture); } catch { /* non mémorisé */ }
+    ranger(); peindreMode(); dessinerListe(); peindre();
+    toast(MODES[modeLecture][0], "info");
+  });
+  function peindreMode() {
+    mode.innerHTML = icone(MODES[modeLecture][1], "lm-tourne");
+    mode.setAttribute("aria-label", MODES[modeLecture][0]);
+  }
+  const avant = bouton("lm-btn", "Précédent", () => { const c = voisin(courant, -1); if (c) jouer(c); });
+  const suivant = bouton("lm-btn", "Suivant", () => { const c = voisin(courant, 1); if (c) jouer(c); });
+  avant.innerHTML = icone('<path d="M6 5v14M18.5 6v12L10 12z"/>', "lm-plein"); suivant.innerHTML = icone('<path d="M18 5v14M5.5 6v12L14 12z"/>', "lm-plein");
+  const pause = bouton("lm-btn lm-pause", "Lecture ou pause", () => jouer());
+  pause.innerHTML = icone('<path d="M8 5.5v13l11-6.5z"/>', "lm-plein lm-i-lire") + icone('<path d="M8.5 5v14M15.5 5v14"/>', "lm-plein lm-i-pause");
+  const boutonListe = bouton("lm-btn lm-cote", "Musiques à suivre", () => deplier(!carte.classList.contains("depliee")));
+  boutonListe.innerHTML = icone('<path d="M3 6h14M3 11h10M3 16h7M18 17V9.5l3 1.5"/><circle cx="16" cy="17.5" r="2"/>');
+  const liste = el("div", { class: "lm-liste" });
+  const zone = el("div", { class: "lm-zone" }, el("div", { class: "lm-dedans" }, el("h4", { text: "À suivre" }), liste));
+  let dessinePour = null;
+  function dessinerListe() {
+    dessinePour = courant;
+    const k = rang(courant);
+    const suite = file.slice(k + 1);
+    liste.replaceChildren(...suite.map((m) => {
+      const b = bouton("lm-piste", `Lire ${m.nom}`, () => jouer(m.chemin));
+      b.innerHTML = svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
+      b.append(el("span", { text: m.nom }));
+      return b;
+    }));
+    if (!suite.length) liste.append(volet_vide("Aucune musique ensuite."));
+  }
+  const deplier = (oui) => { carte.classList.toggle("depliee", oui); boutonListe.setAttribute("aria-expanded", String(oui)); zone.inert = !oui; };
   let tire = false;
-  const pret = () => fichiers.enLecture() === morceaux[i].chemin && isFinite(lecteur.duration) && lecteur.duration > 0;
+  const pret = () => fichiers.enLecture() === courant && isFinite(lecteur.duration) && lecteur.duration > 0;
   function peindre() {
-    const n = ordre.indexOf(fichiers.enLecture());
-    if (n >= 0 && lecteur.currentTime >= 0 && !tire) i = n;   // enchaînement automatique : le nom suit
-    nom.textContent = morceaux[i].nom;
-    const ici = pret(), joue = fichiers.enLecture() === morceaux[i].chemin && !lecteur.paused;
-    const part = ici ? lecteur.currentTime / lecteur.duration : 0;
-    if (!tire) barre.value = String(Math.round(part * 1000));
+    const joue = fichiers.enLecture();
+    if (joue && rang(joue) >= 0 && joue !== courant && !lecteur.paused) courant = joue;   // enchaînement : le nom suit
+    nom.textContent = file[rang(courant)].nom;
+    const ici = pret();
+    if (!tire) barre.value = String(ici ? Math.round((lecteur.currentTime / lecteur.duration) * 1000) : 0);
     barre.style.setProperty("--p", `${barre.value / 10}%`);
     barre.disabled = !ici;
     passe.textContent = fichiers.duree(ici ? lecteur.currentTime : 0);
     total.textContent = ici ? fichiers.duree(lecteur.duration) : "–:––";
-    pause.innerHTML = plein(joue ? "M9 6v12M15 6v12" : "M8.5 5.5v13l10.5-6.5z");
-    avant.disabled = i === 0; apresB.disabled = i === morceaux.length - 1;
+    pause.classList.toggle("joue-son", joue === courant && !lecteur.paused);
+    avant.disabled = !voisin(courant, -1); suivant.disabled = !voisin(courant, 1);
+    if (dessinePour !== courant) dessinerListe();
   }
   barre.addEventListener("input", () => { tire = true; if (pret()) lecteur.currentTime = (barre.value / 1000) * lecteur.duration; peindre(); });
   barre.addEventListener("change", () => { tire = false; peindre(); });
   const evenements = ["play", "pause", "ended", "timeupdate", "loadedmetadata", "durationchange"];
-  const kase = el("span", { class: "fi-case" });
+  const kase = el("span", { class: "lm-pochette" });
   kase.innerHTML = svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
-  const fermer = surcouche(document.body, "vg-tri", [el("i", { class: "vf-poignee", "aria-hidden": "true" }),
+  const fermer = surcouche(document.body, "lm-carte", [el("i", { class: "vf-poignee", "aria-hidden": "true" }),
     el("div", { class: "lm-tete" }, kase, nom), barre, el("div", { class: "lm-temps" }, passe, total),
-    el("div", { class: "lm-boutons" }, avant, pause, apresB)], () => {
+    el("div", { class: "lm-boutons" }, mode, avant, pause, suivant, boutonListe), zone], () => {
     for (const n of evenements) lecteur.removeEventListener(n, peindre);
     window.removeEventListener("hashchange", fermer);
   });
-  document.body.lastElementChild.classList.add("vg-fond-page", "lm-fond");
+  const fond = document.body.lastElementChild, carte = fond.firstElementChild;
+  fond.classList.add("vg-fond-page", "lm-fond");
+  let y0 = null, dy = 0;
+  carte.addEventListener("pointerdown", (e) => { y0 = e.target.closest("input, .lm-liste") ? null : e.clientY; dy = 0; });
+  carte.addEventListener("pointermove", (e) => {
+    if (y0 === null) return;
+    dy = e.clientY - y0;
+    if (Math.abs(dy) > 8 && !carte.hasPointerCapture(e.pointerId)) carte.setPointerCapture(e.pointerId);
+    if (dy > 8 && !carte.classList.contains("depliee")) { carte.style.transition = "none"; carte.style.transform = `translateY(${dy}px)`; }
+  });
+  const lacher = () => {
+    if (y0 === null) return;
+    y0 = null; carte.style.transition = carte.style.transform = "";
+    if (dy < -40) deplier(true);
+    else if (dy > 60) { if (carte.classList.contains("depliee")) deplier(false); else fermer(); }
+  };
+  carte.addEventListener("pointerup", lacher);
+  carte.addEventListener("pointercancel", lacher);
   for (const n of evenements) lecteur.addEventListener(n, peindre);
   window.addEventListener("hashchange", fermer);
-  if (fichiers.enLecture() !== morceaux[i].chemin || lecteur.paused) jouer();
-  peindre();
+  ranger(); peindreMode(); deplier(false);
+  if (fichiers.enLecture() !== courant || lecteur.paused) jouer();
+  else { fichiers.definirEnsuite(aLaFin); peindre(); }
 }
 
 function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.DOCUMENTS }) {

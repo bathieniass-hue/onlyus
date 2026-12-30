@@ -65,6 +65,7 @@ for (const n of ["play", "pause", "ended", "timeupdate"]) lecteur.addEventListen
 lecteur.addEventListener("ended", () => { const c = suite?.(enCours); if (c) jouer(c, suite); });
 export { lecteur, duree };
 export const enLecture = () => enCours;
+export const definirEnsuite = (f) => { suite = f; };
 export function arreter(cles) {
   if (!cles.includes(enCours)) return;
   lecteur.pause(); enCours = null; suite = null; peindre();

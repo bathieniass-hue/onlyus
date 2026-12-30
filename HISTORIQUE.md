@@ -2,6 +2,14 @@
 
 Repris des commentaires du code.
 
+## V0.37.2
+
+- Écran d’envoi : écoute d’essai, arrêtée à la fermeture ; la musique d’avant reprend.
+- Épinglés et favoris : mode et liste activés, avec « Ajouter toutes les musiques ».
+- Discussion : la liste contient le morceau touché et les musiques qui le suivent sans autre message.
+- Fin de liste : le lecteur revient en grand, au début de la liste, en pause.
+- Bulle musicale gardée dans l’écran ; boutons du lecteur sans cercle.
+
 ## V0.37.1
 
 - Lecteur : « Mode de lecture » (⋮) ne propose plus que « Répéter la liste » et « S’arrêter à la fin ».

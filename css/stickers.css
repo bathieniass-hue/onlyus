@@ -315,3 +315,18 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 
 /* V0.32.1 : « retirer des favoris » = étoile vide et barrée */
 .vg-btn[aria-label="Favori"][aria-pressed="true"] .vg-ico, .vg-btn[aria-label="Retirer des favoris"] .vg-ico, .ap-bouton[aria-label="Favori"][aria-pressed="true"] svg path, .sel-btn[data-sel="favori"][aria-pressed="true"] svg path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+
+/* V0.33.0 */
+.fav-onglets { scrollbar-width: none; }
+.fav-onglets::-webkit-scrollbar { display: none; }
+.ev-ecran { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--c-fff); color: var(--c900); padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+.ev-tete { display: flex; align-items: center; gap: 8px; padding: 12px; }
+.ev-tete h3 { margin: 0; font-size: 1.2rem; }
+.ev-corps { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px; }
+.ev-cadre { border: 1px solid var(--bordure); border-radius: 16px; background: var(--c50); }
+.ev-ligne { display: flex; align-items: center; gap: 12px; padding: 10px; }
+.ev-ligne + .ev-ligne { border-top: 1px solid var(--bordure); }
+.ev-ligne .fi-case { border: 0; padding: 0; background: var(--c-fff); font-size: .8rem; font-weight: 700; }
+.ev-ligne .fi-infos { flex: 1; }
+.ev-retirer { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--c900); font-size: 1.1rem; }
+.ev-envoyer { margin: 10px 14px 14px; padding: 15px; border: 0; border-radius: 16px; background: var(--c700); color: var(--c-fff); font: inherit; font-weight: 700; }

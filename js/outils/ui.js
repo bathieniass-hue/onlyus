@@ -1,5 +1,5 @@
 // Utilitaires d'interface : sélection, création d'éléments, messages, dates.
-export const VERSION = "0.32.1";
+export const VERSION = "0.33.0";
 export const $ = (sel) => document.querySelector(sel);
 export const couleurBarre = (c) => $('meta[name="theme-color"]')?.setAttribute("content", c);
 // Bouton de retour dessiné pour OnlyUs : chevron court aux bouts ronds (pas de flèche avec un long trait), dans une pastille douce.
@@ -167,9 +167,14 @@ export const avecEmojis = (texte) => morceauxEmojis(texte).map((m) => (m.emoji ?
 // Favoris (photos, fichiers, messages) : gardés sur ce téléphone.
 const CLE_FAVORIS = "onlyus-favoris";
 export const lireFavoris = () => { try { return new Set(JSON.parse(localStorage.getItem(CLE_FAVORIS)) || []); } catch { return new Set(); } };
+const lireDates = () => { try { return JSON.parse(localStorage.getItem(`${CLE_FAVORIS}-dates`)) || {}; } catch { return {}; } };
+// Moment de l'ajout ; anciens favoris sans date : leur rang dans la liste (le dernier ajouté est à la fin).
+export const dateFavori = (cle) => lireDates()[cle] || [...lireFavoris()].indexOf(cle);
 export function basculerFavoris(cles) {
   const f = lireFavoris(), ajouter = cles.some((c) => !f.has(c));
-  for (const c of cles) if (ajouter) f.add(c); else f.delete(c);
+  const dates = lireDates();
+  for (const c of cles) if (ajouter) { if (!f.has(c)) dates[c] = Date.now(); f.add(c); } else { f.delete(c); delete dates[c]; }
+  try { localStorage.setItem(`${CLE_FAVORIS}-dates`, JSON.stringify(dates)); } catch { /* sans date : rang dans la liste */ }
   try { localStorage.setItem(CLE_FAVORIS, JSON.stringify([...f])); } catch { return toast("Favoris indisponibles.", "info"); }
   toast(ajouter ? "Ajouté aux favoris" : "Retiré des favoris", "info");
   window.dispatchEvent(new Event("onlyus:favoris"));

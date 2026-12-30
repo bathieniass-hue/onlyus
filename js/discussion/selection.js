@@ -19,7 +19,8 @@ export function creerBarre(sur) {
   return {
     element: barre,
     // seulementSupprimes (V0.10.4) : que des « Message supprimé » -> seule la suppression (pour moi) reste possible.
-    maj(n, desepingler, seulementSupprimes = false, media = false, { sticker = false, fichiers = false } = {}) {
+    maj(n, desepingler, seulementSupprimes = false, media = false, { sticker = false, fichiers = false, favori: dejaFavori = false } = {}) {
+      favori.setAttribute("aria-pressed", String(dejaFavori));
       barre.hidden = !n;
       nb.textContent = String(n);
       // Avec un sticker, la barre reste comme avant. Sinon « Favori » prend la place de « Répondre », qui passe dans ⋮.

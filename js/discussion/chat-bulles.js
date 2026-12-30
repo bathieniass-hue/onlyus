@@ -1,4 +1,5 @@
 // Discussion : affichage des messages et des photos.
+import { lireFavoris } from "../outils/ui.js";
 import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import { state } from "../outils/state.js";
@@ -281,6 +282,8 @@ export function elementMessage(premier, groupe = [premier]) {
   if (epingle) marque[0].classList.add("marque-epingle");
   const legende = groupe.map(legendeDe).find(Boolean) || "";
   const pied = el("small", {}, ...marque, info, ...coches);
+  const favoris = lireFavoris();
+  if (groupe.some((x) => favoris.has(x.media && !fichiers.documentDe(x.media.path) ? x.media.path : x.id))) pied.classList.add("heure-favori");
   // L'heure et les coches sont toujours sur leur propre ligne, sous le message.
   const sticker = !bloc && stickerDe(m);
   const doc = m.media && fichiers.documentDe(m.media.path);

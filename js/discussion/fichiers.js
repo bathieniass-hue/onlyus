@@ -35,13 +35,16 @@ export async function ouvrirDocument(chemin) {
 }
 // Un seul lecteur pour toute l'application : toucher un autre morceau remplace le précédent.
 const lecteur = new Audio();
-let enCours = null, adresse = null;
+let enCours = null, adresse = null, suite = null, suiteDiscussion = null;
+export const definirSuite = (f) => { suiteDiscussion = f; };
 const duree = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 function peindre() {
   for (const b of document.querySelectorAll("[data-audio]")) {
     const actif = b.dataset.audio === enCours;
     const kase = b.querySelector(".doc-case, .fi-case");
     if (kase) {   // note au repos, traits qui bougent pendant la lecture
+      kase.classList.toggle("anneau", actif && !lecteur.ended);
+      kase.style.setProperty("--p", actif && lecteur.duration ? lecteur.currentTime / lecteur.duration : 0);
       if (!kase.querySelector(".eq")) kase.append(el("span", { class: "eq", "aria-hidden": "true" }, el("i"), el("i"), el("i"), el("i")));
       kase.classList.toggle("joue", actif && !lecteur.paused);
       kase.classList.toggle("en-pause", actif && lecteur.paused && !lecteur.ended);   // triangle ; un autre morceau rend la note
@@ -52,10 +55,12 @@ function peindre() {
   }
 }
 for (const n of ["play", "pause", "ended", "timeupdate"]) lecteur.addEventListener(n, peindre);
-export async function jouer(chemin) {
+lecteur.addEventListener("ended", () => { const c = suite?.(enCours); if (c) jouer(c, suite); });
+export async function jouer(chemin, ensuite = suiteDiscussion) {
   if (enCours === chemin) { if (lecteur.paused) lecteur.play().catch(() => {}); else lecteur.pause(); return; }
   const blob = await photos.blobPhoto(chemin);
   if (!blob) return toast("Musique indisponible. Vérifiez la connexion.", "erreur");
+  suite = ensuite;
   lecteur.pause();
   if (adresse) URL.revokeObjectURL(adresse);
   enCours = chemin;

@@ -1,7 +1,7 @@
 // Discussion : sélection, épingles, réponses et suppressions.
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
-import { el, toast, traduireErreur, heure, basculerFavoris, telechargerFichiers } from "../outils/ui.js";
+import { el, toast, traduireErreur, heure, lireFavoris, basculerFavoris, telechargerFichiers } from "../outils/ui.js";
 import * as local from "../outils/local-db.js";
 import * as menu from "./message-menu.js";
 import * as photos from "./photos.js";
@@ -68,6 +68,7 @@ function majSelection() {
   const seulementSupprimes = choisis.size > 0 && choix().every((m) => m.supprime);
   ui.barre.maj(nbChoisis(), ok.length > 0 && ok.every((m) => estEpingle(m.id)), seulementSupprimes,
     choix().some((m) => m.media), {
+      favori: ok.length > 0 && ok.every((m) => lireFavoris().has(m.media && !fichiers.documentDe(m.media.path) ? m.media.path : m.id)),
       sticker: choix().some((m) => m.media && stickerDe(m)),
       fichiers: ok.length > 0 && ok.length === choisis.size && ok.every((m) => m.media && !stickerDe(m)) });
   ui.entete.hidden = choisis.size > 0;

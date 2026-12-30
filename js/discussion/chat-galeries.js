@@ -93,6 +93,7 @@ const ICONES = {
   Supprimer: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
 };
 
+const BARRE = '<path d="M4 4l16 16"/>';
 // « ⋮ » d'une barre de sélection : Renvoyer.
 function troisPoints(hote, renvoyer) {
   const b = el("button", { type: "button", class: "vg-btn vg-trois", "aria-label": "Plus d'options", onclick: () => {
@@ -240,6 +241,9 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     t.dataset.chemin = chemin;
     if (photos.estVideo(chemin)) t.classList.add("est-video");
     vue.observe(t);
+    const marquer = () => t.append(el("span", { class: "fav-marque", "aria-label": "Favori", text: "★" }));
+    if (!sticker) { if (lireFavoris().has(chemin)) marquer(); }
+    else photos.blobPhoto(chemin).then(async (b) => { if (b && (await stickers.fichesDe([b]))[0]?.favori) marquer(); }).catch(() => {});
     let minuteur = 0, x0 = 0, y0 = 0;
     const lacher = () => { clearTimeout(minuteur); minuteur = 0; };
     t.addEventListener("pointerdown", (e) => {
@@ -390,7 +394,7 @@ function voletEpingles() {
       el("span", { class: "vg-infos" },
         el("strong", { text: m ? auteurDe(m.sender_id) : "Message" }),
         el("span", { class: "vg-txt" }, a.icone ? menu.icone(a.icone, 16) : null, ` ${a.texte || ""}`),
-        el("small", { text: m ? heure(m.created_at) : "" })),
+        el("small", { class: lireFavoris().has(id) ? "heure-favori" : "", text: m ? heure(m.created_at) : "" })),
       choisie ? el("i", { class: "vg-choix", "aria-label": "Sélectionné", text: "✓" }) : null);
     touchable(carte, () => agrandi(carte, () => fenetreEpingle(id, m)), () => basculer(id), () => choisies.size > 0);
     const rang = el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
@@ -424,13 +428,14 @@ function voletEpingles() {
       return b;
     };
     const fermer = surcouche(feuille, "vg-tri", [el("i", { class: "vf-poignee", "aria-hidden": "true" }), apercu, el("hr"),
-      action(ICONES.Favori, lireFavoris().has(id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { basculerFavoris([id]); fermer(); dessiner(); }),
+      action(ICONES.Favori + (lireFavoris().has(id) ? BARRE : ""), lireFavoris().has(id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { basculerFavoris([id]); fermer(); dessiner(); }),
       action('<path d="M4 5h16v11H9l-5 4z"/>', "Ouvrir dans la discussion", () => { fermer(); ouvrirPuis(() => allerAuMessage(id)); }),
       action('<path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6M4 4l16 16"/>', "Désépingler", async () => { fermer(); await basculerEpingle(id); dessiner(); })]);
     if (apercu.scrollHeight <= apercu.clientHeight) apercu.style.touchAction = "none";   // texte court : on peut glisser dessus
   }
   function dessiner() {
     barre.hidden = !choisies.size;
+    favori.setAttribute("aria-pressed", String([...choisies].every((c) => lireFavoris().has(c))));
     nb.textContent = String(choisies.size);
     const l = elementsEpingles().filter(({ id, m }) => garde(onglet, m, id))
       .sort((a, b) => new Date(b.m?.created_at || 0) - new Date(a.m?.created_at || 0));
@@ -498,7 +503,7 @@ async function voletStickers() {
           const url = URL.createObjectURL(s.blob);
           const b = el("button", { type: "button", class: "vg-tuile contenir", "aria-label": "Voir le sticker" },
             el("img", { src: url, alt: "", draggable: "false", onload: () => { URL.revokeObjectURL(url); b.classList.add("prete"); } }),
-            el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
+            el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }), el("span", { class: "fav-marque", "aria-label": "Favori", text: "★" }));
           b.dataset.id = s.id;
           touchable(b, () => agrandi(b, () => stickers.ouvrirFiche(s, { envoyer: envoyerDepuisVolet(fermer, s), surChange: charger })), () => basculer(s.id), () => choisis.size > 0);
           return b;
@@ -569,7 +574,7 @@ function fenetreFichier(hote, x, { envoyer, lireBlob, telecharger, favori, suppr
       catch (e) { if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
     })),
     ...(envoyer ? [action(ICONES.Renvoyer, "Renvoyer", avecFichier(envoyer))] : []),
-    action(ICONES.Favori, lireFavoris().has(x.id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { fermer(); favori(); }),
+    action(ICONES.Favori + (lireFavoris().has(x.id) ? BARRE : ""), lireFavoris().has(x.id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { fermer(); favori(); }),
     action(ICONES.Supprimer, "Supprimer", () => { fermer(); supprimer(); })]);
   if (hote === document.body) hote.lastElementChild.classList.add("vg-fond-page");
 }
@@ -581,6 +586,154 @@ export function ouvrirFichierDiscussion(m, envoyer) {
     favori: () => basculerFavoris([m.id]),
     supprimer: async () => { selectionner(m.id); await supprimerSelection(); quitterSelection(); },
   });
+}
+
+// La musique de la discussion : deux morceaux qui se suivent s'enchaînent.
+fichiers.definirSuite((c) => {
+  const l = [...msgs.values()].filter((m) => !m.supprime && !masques.has(m.id)).sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  const i = l.findIndex((m) => cheminDe(m) === c);
+  const n = i >= 0 && l[i + 1] ? cheminDe(l[i + 1]) : null;
+  return fichiers.documentDe(n)?.audio ? n : null;
+});
+
+const GENRES = { message: ["Message", '<path d="M4 5h16v11H9l-5 4z"/>'], photo: ["Photo", '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m21 15-5-5L5 21"/>'],
+  sticker: ["Sticker", '<path d="M14 3H3v18h11l7-7V3zM14 21v-7h7"/>'], musique: ["Musique", '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'],
+  fichier: ["Fichier", '<path d="M14 3H6v18h12V7zM14 3v4h4"/>'] };
+export function voletFavoris({ envoyer }) {
+  const { corps, tete, fermer: fermerTout } = ouvrirVolet("Favoris", { plein: true });
+  const feuille = tete.parentElement;
+  const choisis = new Map();   // clé -> élément
+  const prets = new Map();     // clé -> File, préparé dès la sélection
+  let elements = [], onglet = "tout", ancien = false;
+  const liste = el("div");
+  const nb = el("span", { class: "vg-nb" });
+  const bouton = (nom, dessin, faire) => {
+    const b = el("button", { type: "button", class: "vg-btn", "aria-label": nom, onclick: faire });
+    b.innerHTML = svg(dessin);
+    return b;
+  };
+  const blobDe = async (x) => x.blob || (x.chemin ? photos.blobPhoto(x.chemin) : x.doc && (await garderCopie(x.doc)) ? (await local.lireDocument(x.cle)).blob : null);
+  async function preparer(x) {
+    const b = await blobDe(x);
+    if (b) prets.set(x.cle, x.nom ? new File([b], x.nom, { type: fichiers.TYPES[fichiers.extensionDe(x.nom)] || b.type }) : photos.enFichier(b, `onlyus-${prets.size + 1}`));
+  }
+  function avecFichiers(faire) {
+    const sel = [...choisis.values()], medias = sel.filter((x) => x.genre !== "message");
+    if (medias.some((x) => !prets.has(x.cle))) { medias.forEach((x) => preparer(x).catch(() => {})); return toast("Chargement en cours, touchez à nouveau.", "info"); }
+    faire(medias.map((x) => prets.get(x.cle)), sel.filter((x) => x.genre === "message").map((x) => x.texte).join("\n"));
+  }
+  const barre = el("div", { class: "vg-barre", hidden: true },
+    boutonRetour("Annuler la sélection", () => quitter()), nb,
+    bouton("Retirer des favoris", ICONES.Favori, async () => {
+      const sel = [...choisis.values()];
+      for (const x of sel.filter((y) => y.genre === "sticker")) await stickers.noter(x.fiche, { favori: false });
+      const cles = sel.filter((y) => y.genre !== "sticker").map((y) => y.cle);
+      if (cles.length) basculerFavoris(cles);
+      quitter(); charger();
+    }),
+    bouton("Partager", ICONES.Partager, () => avecFichiers(async (files, text) => {
+      const donnees = { ...(files.length ? { files } : {}), ...(text ? { text } : {}) };
+      if (!navigator.canShare?.(donnees)) return toast("Partage impossible sur cet appareil.", "info");
+      try { await navigator.share(donnees); } catch (e) { if (e.name !== "AbortError") toast("Touchez à nouveau pour partager.", "info"); }
+    })),
+    bouton("Supprimer", ICONES.Supprimer, async () => {
+      const ids = [...choisis.values()].map((x) => x.id).filter((id) => msgs.has(id));
+      if (ids.length !== choisis.size) return toast("Ici, seuls les messages récents peuvent être supprimés.", "info");
+      for (const id of ids) selectionner(id);
+      await supprimerSelection(); quitterSelection(); quitter(); charger();
+    }),
+    troisPoints(() => feuille, () => avecFichiers((files) => {
+      if (!files.length) return toast("Sélectionnez une photo ou un fichier à renvoyer.", "info");
+      ouvrirPuis(async () => { for (const f of files) await envoyer(f); });
+    })));
+  barre.querySelector('[aria-label="Retirer des favoris"]').setAttribute("aria-pressed", "true");
+  outilsEntete(tete, () => ({
+    tout: () => { for (const x of visibles()) basculer(x, true); },
+    trier: (m) => { ancien = m === "ancien"; dessiner(); },
+  }));
+  tete.append(barre);
+  const onglets = [["tout", "Tout"], ["message", "Messages"], ["photo", "Photos"], ["sticker", "Stickers"], ["musique", "Musique"], ["fichier", "Fichiers"]].map(([cle, nom], i) =>
+    el("button", { type: "button", role: "tab", "aria-selected": String(!i), text: nom, onclick: (e) => {
+      for (const b of onglets) b.setAttribute("aria-selected", String(b === e.currentTarget));
+      onglet = cle; quitter();
+    } }));
+  corps.append(el("div", { class: "vg-onglets fav-onglets", role: "tablist" }, ...onglets), liste);
+
+  function quitter() { choisis.clear(); dessiner(); }
+  function basculer(x, forcer = false) {
+    if (!choisis.size) couche(quitter, () => choisis.size > 0);
+    if (!forcer && choisis.has(x.cle)) choisis.delete(x.cle);
+    else { choisis.set(x.cle, x); if (x.genre !== "message") preparer(x).catch(() => {}); }
+    dessiner();
+  }
+  const visibles = () => elements.filter((x) => onglet === "tout" || x.genre === onglet)
+    .sort((a, b) => (ancien ? -1 : 1) * (new Date(b.quand || 0) - new Date(a.quand || 0)));
+  function ouvrir(x) {
+    if (x.genre === "musique") {
+      const ordre = visibles().filter((y) => y.genre === "musique").map((y) => y.chemin);
+      return fichiers.jouer(x.chemin, (c) => ordre[ordre.indexOf(c) + 1]);
+    }
+    if (x.genre === "sticker") return stickers.ouvrirFiche(x.fiche, { envoyer: envoyerDepuisVolet(fermerTout, x.fiche), surChange: charger });
+    if (x.genre === "photo") { const m = messageDePhoto(x.chemin); return m?.media ? ouvrirPhoto(m, fermerTout, true) : photos.ouvrirVisionneuse({ chemin: x.chemin }); }
+    if (x.genre === "message") { fermerTout(); return ouvrirPuis(() => allerAuMessage(x.id)); }
+    fenetreFichier(feuille, { id: x.cle, nom: x.nom, taille: x.taille }, {
+      envoyer: (f) => ouvrirPuis(() => envoyer(f)), lireBlob: () => blobDe(x),
+      telecharger: async () => { const b = await blobDe(x); if (b) telechargerFichiers([new File([b], x.nom)]); },
+      favori: () => { basculerFavoris([x.cle]); charger(); },
+      supprimer: async () => {
+        if (!msgs.has(x.id)) return toast("Supprimez ce fichier depuis la fenêtre Fichiers.", "info");
+        selectionner(x.id); await supprimerSelection(); quitterSelection(); charger();
+      },
+    });
+  }
+  function ligne(x) {
+    const [nomGenre, dessin] = GENRES[x.genre];
+    const gauche = el("span", { class: "fav-genre" });
+    gauche.innerHTML = svg(dessin); gauche.append(el("small", { text: nomGenre }));
+    if (x.genre === "musique") { gauche.classList.add("fi-case"); }
+    let image = null;
+    if (x.genre === "photo") { image = el("img", { class: "fav-image", alt: "" }); vignette(x.chemin).then((u) => { if (u) image.src = u; }).catch(() => {}); }
+    if (x.genre === "sticker") { const u = URL.createObjectURL(x.blob); image = el("img", { class: "fav-image", alt: "", src: u, onload: () => URL.revokeObjectURL(u) }); }
+    const choisie = choisis.has(x.cle);
+    const carte = el("button", { type: "button", class: "vg-carte" }, gauche,
+      el("span", { class: "vg-infos" }, el("strong", { text: x.nom || x.auteur || nomGenre }),
+        x.texte || x.taille ? el("span", { class: "vg-txt", text: x.texte || poidsFichier(x.taille) }) : null,
+        el("small", { class: "heure-favori", text: x.quand ? heure(x.quand) : "" })),
+      image, choisie ? el("i", { class: "vg-choix", text: "✓" }) : null);
+    if (x.genre === "musique") carte.dataset.audio = x.chemin;
+    touchable(carte, () => (x.genre === "musique" ? ouvrir(x) : agrandi(carte, () => ouvrir(x))), () => basculer(x), () => choisis.size > 0);
+    return el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
+  }
+  function dessiner() {
+    barre.hidden = !choisis.size;
+    nb.textContent = String(choisis.size);
+    const l = visibles();
+    liste.replaceChildren(...parJour(l, (x) => x.quand, ligne));
+    fichiers.rafraichirLecture();
+    if (!l.length) liste.append(volet_vide("Aucun favori ici."));
+  }
+  async function charger() {
+    const cles = lireFavoris();
+    const tous = new Map((await local.lireMessages({ limite: 100000 }).catch(() => [])).map((m) => [m.id, m]));
+    for (const m of msgs.values()) tous.set(m.id, m);
+    const trouves = new Map();
+    for (const m of tous.values()) {
+      if (m.supprime || masques.has(m.id)) continue;
+      const chemin = cheminDe(m), doc = fichiers.documentDe(chemin), base = { id: m.id, quand: m.created_at, auteur: auteurDe(m.sender_id) };
+      if (doc) { if (cles.has(m.id)) trouves.set(m.id, { ...base, cle: m.id, chemin, genre: doc.audio ? "musique" : "fichier", nom: doc.nom, taille: doc.taille }); }
+      else if (chemin) { if (!stickers.formeDe(chemin) && cles.has(chemin)) trouves.set(chemin, { ...base, cle: chemin, chemin, genre: "photo" }); }
+      else if (cles.has(m.id)) trouves.set(m.id, { ...base, cle: m.id, genre: "message", texte: m.body });
+    }
+    for (const d of await local.lireDocuments().catch(() => [])) {
+      if (cles.has(d.id) && !trouves.has(d.id)) trouves.set(d.id, { cle: d.id, id: d.id, quand: d.created_at, genre: "fichier", nom: d.nom, taille: d.taille, doc: d });
+    }
+    for (const s of (await stickers.lister().catch(() => [])).filter((y) => y.favori)) {
+      trouves.set(s.id, { cle: s.id, genre: "sticker", quand: s.favoriLe || null, blob: s.blob, fiche: s });
+    }
+    elements = [...trouves.values()];
+    dessiner();
+  }
+  charger();
 }
 
 function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.DOCUMENTS }) {
@@ -691,15 +844,20 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
     const principal = el("button", { type: "button", class: "fi-principal" });
     principal.innerHTML = `<span class="${x.garde ? "fi-case" : "fi-case vg-attente"}">${choisi ? "✓" : x.garde ? svg(dessin) : ""}</span>`;
     principal.append(el("span", { class: "fi-infos" }, el("strong", { text: x.nom }),
-      el("small", { text: `${poidsFichier(x.taille)} • ${heure(x.created_at)}` })));
+      el("small", { class: lireFavoris().has(x.id) ? "heure-favori" : "", text: `${poidsFichier(x.taille)} • ${heure(x.created_at)}` })));
     if (x.audio) principal.dataset.audio = x.chemin;
-    touchable(principal, () => (x.audio ? fichiers.jouer(x.chemin) : agrandi(principal, () => options(x))), () => basculer(x.id), () => choisis.size > 0);
+    touchable(principal, () => {
+      if (!x.audio) return agrandi(principal, () => options(x));
+      const ordre = visibles().map((y) => y.chemin);   // depuis la fenêtre : toute la liste s'enchaîne
+      fichiers.jouer(x.chemin, (c) => ordre[ordre.indexOf(c) + 1]);
+    }, () => basculer(x.id), () => choisis.size > 0);
     const plus = el("button", { type: "button", class: "vg-outil vg-plus", "aria-label": "Options du fichier", onclick: () => agrandi(plus, () => options(x)) });
     plus.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');
     return el("div", { class: choisi ? "fi-ligne choisie" : "fi-ligne" }, principal, plus);
   }
   function dessiner() {
     barre.hidden = !choisis.size;
+    barre.querySelector('[aria-label="Favori"]').setAttribute("aria-pressed", String([...choisis].every((c) => lireFavoris().has(c))));
     nb.textContent = String(choisis.size);
     if (!elements) return;
     const l = visibles();

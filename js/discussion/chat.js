@@ -26,7 +26,8 @@ import { messageDePhoto, ouvrirPhoto, idsDe, rendre } from "./chat-bulles.js";
 import { envoyerSticker, envoyerPhotos, envoyer, estReseau, renvoyerAttente } from "./chat-envoi.js";
 import { verifierLecture, signalerDistribution, chargerStatuts, reglageChange, appliquerLecture, appliquerDistribution } from "./chat-statuts.js";
 import { ouvrirListeEpingles, annulerReponse, quitterSelection, supprimerSelection, copierSelection, epinglerSelection, repondreSelection, favoriSelection, telechargerSelection, plusSelection, selectionner, demarrerReponse, majSelection, synchroEtats, appliquerSuppression } from "./chat-actions.js";
-import { photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers, voletFichiers, voletMusique, ouvrirFichierDiscussion } from "./chat-galeries.js";
+import { photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers, voletFichiers, voletMusique, ouvrirFichierDiscussion, voletFavoris } from "./chat-galeries.js";
+window.addEventListener("onlyus:favoris", () => { if (ui.liste?.isConnected) rendre(); });
 window.addEventListener("onlyus:fichier", (e) => ouvrirFichierDiscussion(e.detail, (f) => ui.pieces.choisirFichier(f)));
 
 // ---------- Interface ----------
@@ -86,7 +87,8 @@ export function init(racine) {
     action("Épinglés", '<path d="M9 3h6l-1 6 3.5 3.5V15h-11v-2.5L10 9zM12 15v6"/>', voletEpingles),
     action("Stickers", '<path d="M14 3H7a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h7l7-7V7a4 4 0 0 0-4-4zM14 21v-3a4 4 0 0 1 4-4h3M8 10h.01M15 10h.01M8.500 14c1 1.200 2.200 1.700 3.500 1.600"/>', voletStickers),
     action("Fichier", '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>', () => voletFichiers({ envoyer: (f) => ui.pieces.choisirFichier(f) })),
-    action("Musique", '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', () => voletMusique({ envoyer: (f) => ui.pieces.choisirFichier(f) })));
+    action("Musique", '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', () => voletMusique({ envoyer: (f) => ui.pieces.choisirFichier(f) })),
+    action("Favoris", '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9l-5.3 2.8 1.1-5.9-4.3-4.1 5.9-.8z"/>', () => voletFavoris({ envoyer: (f) => ui.pieces.choisirFichier(f) })));
   racine.append(
     actionsHaut,
     ui.chat = el("div", { class: "chat compact" },

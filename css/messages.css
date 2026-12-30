@@ -19,7 +19,6 @@
 .miniature { flex: none; width: 46px; height: 46px; object-fit: cover; border-radius: 8px; background: var(--c100); }
 .miniature.contenir { object-fit: contain; background: transparent; }
 .miniature.mini-bandeau { width: 34px; height: 34px; border-radius: 6px; }
-.citation-sticker { display: block; height: 42px; width: auto; max-width: 64px; margin-top: 3px; object-fit: contain; }
 .apercu-mini { flex: none; display: flex; align-items: center; }
 .apercu-mini:empty { display: none; }
 

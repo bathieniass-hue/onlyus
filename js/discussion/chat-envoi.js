@@ -54,25 +54,35 @@ async function preparerPhoto({ blob, w, h, legende }, premiere, album, sticker =
   return id;
 }
 
-async function envoyerFichier(f) {
+// Tous les fichiers choisis s'affichent d'abord « en attente », puis partent un par un, le premier en premier.
+const enFile = new Set();
+async function envoyerFichiers(liste) {
   if (!state.me) return;
-  const non = fichiers.refus(f);
-  if (non) return toast(non, "erreur");
-  const ext = fichiers.extensionDe(f.name);
-  const id = crypto.randomUUID(), chemin = fichiers.cheminFichier(state.me.id, id, f);
-  const blob = new Blob([f], { type: fichiers.TYPES[ext] });
   const origine = partage.reponseA ? msgs.get(partage.reponseA) : null;
-  const reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
+  let reply_to = origine && origine.statut === "ok" && !origine.supprime && !masques.has(origine.id) ? origine.id : null;
+  const ids = [], sauvegardes = [], debut = Date.now();
+  for (const f of liste) {
+    const non = fichiers.refus(f);
+    if (non) { toast(non, "erreur"); continue; }
+    const ext = fichiers.extensionDe(f.name);
+    const id = crypto.randomUUID(), chemin = fichiers.cheminFichier(state.me.id, id, f);
+    const blob = new Blob([f], { type: fichiers.TYPES[ext] });
+    photos.retenir(chemin, blob);
+    msgs.set(id, { id, sender_id: state.me.id, body: f.name.slice(0, 200), created_at: new Date(debut + ids.length).toISOString(), statut: "envoi", reply_to, media: { path: chemin, w: null, h: null }, fichier: blob });
+    reply_to = null;   // la réponse ne s'attache qu'au premier
+    ids.push(id); enFile.add(id);
+    sauvegardes.push(local.mettreEnAttente(msgs.get(id)));
+  }
+  if (!ids.length) return;
   partage.reponseA = null;
-  photos.retenir(chemin, blob);
-  msgs.set(id, { id, sender_id: state.me.id, body: f.name.slice(0, 200), created_at: new Date().toISOString(), statut: "envoi", reply_to, media: { path: chemin, w: null, h: null }, fichier: blob });
-  const sauvegarde = local.mettreEnAttente(msgs.get(id));
   rendre({ versBas: true });
   notifier();
-  await sauvegarde;
-  await transmettre(id);
+  try {
+    await Promise.all(sauvegardes);
+    for (const id of ids) { await transmettre(id); enFile.delete(id); }
+  } finally { for (const id of ids) enFile.delete(id); }
 }
-export { envoyerFichier };
+export { envoyerFichiers };
 
 async function envoyer(texte) {
   const body = texte.trim();
@@ -162,11 +172,11 @@ async function transmettre(id) {
 }
 
 // Renvoie les messages restés en attente (réseau revenu, réouverture de l'application…).
-function renvoyerAttente() {
+async function renvoyerAttente() {
   if (!partage.demarre || !state.me) return;
-  for (const m of msgs.values()) {
-    if (m.statut === "envoi" && m.sender_id === state.me.id && !envoisEnVol.has(m.id)) transmettre(m.id);
-  }
+  const attente = [...msgs.values()].filter((m) => m.statut === "envoi" && m.sender_id === state.me.id)
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+  for (const m of attente) if (m.statut === "envoi" && !envoisEnVol.has(m.id) && !enFile.has(m.id)) await transmettre(m.id);
 }
 
 export { envoyer, envoyerSticker, envoyerPhotos, transmettre, estReseau, renvoyerAttente };

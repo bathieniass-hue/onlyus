@@ -59,7 +59,7 @@ export function ecranEnvoi(choix, envoyer) {
   bouton.onclick = async () => {
     const aEnvoyer = liste.map((x) => x.f);
     fermer();
-    for (const f of aEnvoyer) await envoyer(f);
+    await envoyer(aEnvoyer);
   };
   fermerEcran = fermer;
   window.addEventListener("hashchange", fermer);

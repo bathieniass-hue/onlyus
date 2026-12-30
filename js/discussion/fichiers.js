@@ -63,6 +63,8 @@ function peindre() {
 }
 for (const n of ["play", "pause", "ended", "timeupdate"]) lecteur.addEventListener(n, peindre);
 lecteur.addEventListener("ended", () => { const c = suite?.(enCours); if (c) jouer(c, suite); });
+export { lecteur, duree };
+export const enLecture = () => enCours;
 export function arreter(cles) {
   if (!cles.includes(enCours)) return;
   lecteur.pause(); enCours = null; suite = null; peindre();

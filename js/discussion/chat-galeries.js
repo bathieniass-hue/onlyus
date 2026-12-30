@@ -111,18 +111,18 @@ function troisPoints(hote, renvoyer) {
 }
 
 // Fond un peu sombre + panneau : toucher à côté ferme seulement (rien d'autre ne réagit).
-function surcouche(hote, classe, contenu) {
+function surcouche(hote, classe, contenu, apres = () => {}) {
   const panneau = el("div", { class: classe }, ...contenu);
   const fond = el("div", { class: "vg-fond" }, panneau);
   let ouvert = true;
-  const fermer = () => { if (!ouvert) return; ouvert = false; fond.classList.remove("ouvert"); setTimeout(() => fond.remove(), 220); };
+  const fermer = () => { if (!ouvert) return; ouvert = false; apres(); fond.classList.remove("ouvert"); setTimeout(() => fond.remove(), 220); };
   for (const n of ["pointerdown", "pointerup", "wheel"]) fond.addEventListener(n, (e) => e.stopPropagation());
   fond.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === fond) fermer(); });
   if (classe === "vg-tri") {   // glisser vers le bas ferme la fenêtre
     let y0 = null, dy = 0;
     panneau.addEventListener("pointerdown", (e) => {
       const texte = e.target.closest(".vf-texte");
-      y0 = texte && texte.scrollTop > 0 ? null : e.clientY; dy = 0;
+      y0 = (texte && texte.scrollTop > 0) || e.target.closest("input") ? null : e.clientY; dy = 0;
     });
     panneau.addEventListener("pointermove", (e) => {
       if (y0 === null) return;
@@ -788,6 +788,55 @@ export function voletFavoris({ envoyer }) {
   charger();
 }
 
+// Fenêtre de lecture (monte du bas ; glisser vers le bas ou toucher à côté la ferme, la musique continue).
+export function ouvrirLecteur(morceaux, chemin) {
+  let i = Math.max(0, morceaux.findIndex((m) => m.chemin === chemin));
+  const lecteur = fichiers.lecteur;
+  const ordre = morceaux.map((m) => m.chemin);
+  const jouer = () => fichiers.jouer(morceaux[i].chemin, (c) => ordre[ordre.indexOf(c) + 1]);
+  const bouton = (classe, nom, faire) => el("button", { type: "button", class: classe, "aria-label": nom, onclick: faire });
+  const plein = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const nom = el("strong");
+  const barre = el("input", { type: "range", class: "lm-barre", min: "0", max: "1000", value: "0", "aria-label": "Position dans le morceau" });
+  const passe = el("span"), total = el("span");
+  const aller = (pas) => { i += pas; jouer(); peindre(); };
+  const avant = bouton("lm-btn", "Précédent", () => aller(-1)), apresB = bouton("lm-btn", "Suivant", () => aller(1));
+  avant.innerHTML = plein("M7 6v12M18 6.5v11L10 12z"); apresB.innerHTML = plein("M17 6v12M6 6.5v11L14 12z");
+  const pause = bouton("lm-btn lm-pause", "Lecture ou pause", jouer);
+  let tire = false;
+  const pret = () => fichiers.enLecture() === morceaux[i].chemin && isFinite(lecteur.duration) && lecteur.duration > 0;
+  function peindre() {
+    const n = ordre.indexOf(fichiers.enLecture());
+    if (n >= 0 && lecteur.currentTime >= 0 && !tire) i = n;   // enchaînement automatique : le nom suit
+    nom.textContent = morceaux[i].nom;
+    const ici = pret(), joue = fichiers.enLecture() === morceaux[i].chemin && !lecteur.paused;
+    const part = ici ? lecteur.currentTime / lecteur.duration : 0;
+    if (!tire) barre.value = String(Math.round(part * 1000));
+    barre.style.setProperty("--p", `${barre.value / 10}%`);
+    barre.disabled = !ici;
+    passe.textContent = fichiers.duree(ici ? lecteur.currentTime : 0);
+    total.textContent = ici ? fichiers.duree(lecteur.duration) : "–:––";
+    pause.innerHTML = plein(joue ? "M9 6v12M15 6v12" : "M8.5 5.5v13l10.5-6.5z");
+    avant.disabled = i === 0; apresB.disabled = i === morceaux.length - 1;
+  }
+  barre.addEventListener("input", () => { tire = true; if (pret()) lecteur.currentTime = (barre.value / 1000) * lecteur.duration; peindre(); });
+  barre.addEventListener("change", () => { tire = false; peindre(); });
+  const evenements = ["play", "pause", "ended", "timeupdate", "loadedmetadata", "durationchange"];
+  const kase = el("span", { class: "fi-case" });
+  kase.innerHTML = svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>');
+  const fermer = surcouche(document.body, "vg-tri", [el("i", { class: "vf-poignee", "aria-hidden": "true" }),
+    el("div", { class: "lm-tete" }, kase, nom), barre, el("div", { class: "lm-temps" }, passe, total),
+    el("div", { class: "lm-boutons" }, avant, pause, apresB)], () => {
+    for (const n of evenements) lecteur.removeEventListener(n, peindre);
+    window.removeEventListener("hashchange", fermer);
+  });
+  document.body.lastElementChild.classList.add("vg-fond-page", "lm-fond");
+  for (const n of evenements) lecteur.addEventListener(n, peindre);
+  window.addEventListener("hashchange", fermer);
+  if (fichiers.enLecture() !== morceaux[i].chemin || lecteur.paused) jouer();
+  peindre();
+}
+
 function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.DOCUMENTS }) {
   const { corps, tete } = ouvrirVolet(titre, { plein: true });
   const feuille = tete.parentElement;
@@ -900,8 +949,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
     if (x.audio) principal.dataset.audio = x.chemin;
     touchable(principal, () => {
       if (!x.audio) return agrandi(principal, () => options(x));
-      const ordre = visibles().map((y) => y.chemin);   // depuis la fenêtre : toute la liste s'enchaîne
-      fichiers.jouer(x.chemin, (c) => ordre[ordre.indexOf(c) + 1]);
+      ouvrirLecteur(visibles(), x.chemin);   // depuis la fenêtre : toute la liste s'enchaîne
     }, () => basculer(x.id), () => choisis.size > 0);
     const plus = el("button", { type: "button", class: "vg-outil vg-plus", "aria-label": "Options du fichier", onclick: () => agrandi(plus, () => options(x)) });
     plus.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');

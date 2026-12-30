@@ -668,40 +668,78 @@ export function voletFavoris({ envoyer }) {
   }
   const visibles = () => elements.filter((x) => onglet === "tout" || x.genre === onglet)
     .sort((a, b) => (ancien ? -1 : 1) * (new Date(b.quand || 0) - new Date(a.quand || 0)));
-  function ouvrir(x) {
-    if (x.genre === "musique") {
-      const ordre = visibles().filter((y) => y.genre === "musique").map((y) => y.chemin);
-      return fichiers.jouer(x.chemin, (c) => ordre[ordre.indexOf(c) + 1]);
+  const jouerIci = (x) => {
+    const ordre = visibles().filter((y) => y.genre === "musique").map((y) => y.chemin);
+    fichiers.jouer(x.chemin, (c) => ordre[ordre.indexOf(c) + 1]);
+  };
+  const caseDe = (x, classe) => {
+    const c = el("span", { class: classe });
+    c.innerHTML = svg(GENRES[x.genre][1]);
+    return c;
+  };
+  // Toucher un favori : fenêtre du bas, comme pour un épinglé.
+  function fenetre(x) {
+    let apercu;
+    if (x.genre === "message") apercu = el("div", { class: "vf-texte", text: x.texte });
+    else if (x.genre === "photo") {
+      const image = el("img", { class: "vf-image", alt: "" });
+      (photos.estVideo(x.chemin) ? vignette(x.chemin) : photos.urlPhoto(x.chemin)).then((u) => { if (u) image.src = u; }).catch(() => {});
+      apercu = el("button", { type: "button", class: "vf-photo", "aria-label": "Ouvrir la photo", onclick: () => {
+        const m = messageDePhoto(x.chemin);
+        if (m?.media) ouvrirPhoto(m, fermerTout, true); else photos.ouvrirVisionneuse({ chemin: x.chemin });
+      } }, image);
+    } else if (x.genre === "sticker") {
+      const u = URL.createObjectURL(x.blob);
+      apercu = el("button", { type: "button", class: "vf-sticker", "aria-label": "Ouvrir le sticker", onclick: () => { fermer(); stickers.ouvrirFiche(x.fiche, { envoyer: envoyerDepuisVolet(fermerTout, x.fiche), surChange: charger }); } },
+        el("img", { class: "vf-image contenir", alt: "", src: u, onload: () => URL.revokeObjectURL(u) }));
+    } else {
+      const musique = x.genre === "musique";
+      apercu = el("button", { type: "button", class: "ff-tete", onclick: async () => {
+        if (musique) return jouerIci(x);
+        const b = await blobDe(x); if (b) telechargerFichiers([new File([b], x.nom)]);
+      } }, caseDe(x, "fi-case"), el("span", { class: "fi-infos" }, el("strong", { text: x.nom }), el("small", { text: poidsFichier(x.taille) })));
+      if (musique) apercu.dataset.audio = x.chemin;
     }
-    if (x.genre === "sticker") return stickers.ouvrirFiche(x.fiche, { envoyer: envoyerDepuisVolet(fermerTout, x.fiche), surChange: charger });
-    if (x.genre === "photo") { const m = messageDePhoto(x.chemin); return m?.media ? ouvrirPhoto(m, fermerTout, true) : photos.ouvrirVisionneuse({ chemin: x.chemin }); }
-    if (x.genre === "message") { fermerTout(); return ouvrirPuis(() => allerAuMessage(x.id)); }
-    fenetreFichier(feuille, { id: x.cle, nom: x.nom, taille: x.taille }, {
-      envoyer: (f) => ouvrirPuis(() => envoyer(f)), lireBlob: () => blobDe(x),
-      telecharger: async () => { const b = await blobDe(x); if (b) telechargerFichiers([new File([b], x.nom)]); },
-      favori: () => { basculerFavoris([x.cle]); charger(); },
-      supprimer: async () => {
-        if (!msgs.has(x.id)) return toast("Supprimez ce fichier depuis la fenêtre Fichiers.", "info");
-        selectionner(x.id); await supprimerSelection(); quitterSelection(); charger();
-      },
-    });
+    if (x.genre !== "message") preparer(x).catch(() => {});
+    const action = (dessin, texte, faire) => {
+      const b = el("button", { type: "button", class: "vf-action", onclick: faire });
+      b.innerHTML = svg(dessin); b.append(el("span", { text: texte }));
+      return b;
+    };
+    const avec = (faire) => () => {
+      if (x.genre !== "message" && !prets.has(x.cle)) { preparer(x).catch(() => {}); return toast("Chargement en cours, touchez à nouveau.", "info"); }
+      fermer(); faire(prets.get(x.cle));
+    };
+    const fermer = surcouche(feuille, "vg-tri", [el("i", { class: "vf-poignee", "aria-hidden": "true" }), apercu, el("hr"),
+      action(ICONES.Partager, "Partager", avec(async (f) => {
+        const donnees = f ? { files: [f] } : { text: x.texte };
+        if (!navigator.canShare?.(donnees)) return toast("Partage impossible sur cet appareil.", "info");
+        try { await navigator.share(donnees); } catch (e) { if (e.name !== "AbortError") toast("Touchez à nouveau pour partager.", "info"); }
+      })),
+      ...(x.genre !== "message" ? [action(ICONES.Renvoyer, "Renvoyer", avec((f) => ouvrirPuis(() => envoyer(f))))] : []),
+      ...(msgs.has(x.id) ? [action('<path d="M4 5h16v11H9l-5 4z"/>', "Ouvrir dans la discussion", () => { fermer(); ouvrirPuis(() => allerAuMessage(x.id)); })] : []),
+      action(ICONES.Favori + BARRE, "Retirer des favoris", async () => {
+        fermer();
+        if (x.genre === "sticker") await stickers.noter(x.fiche, { favori: false }); else basculerFavoris([x.cle]);
+        charger();
+      })]);
+    fichiers.rafraichirLecture();
   }
   function ligne(x) {
-    const [nomGenre, dessin] = GENRES[x.genre];
-    const gauche = el("span", { class: "fav-genre" });
-    gauche.innerHTML = svg(dessin); gauche.append(el("small", { text: nomGenre }));
-    if (x.genre === "musique") { gauche.classList.add("fi-case"); }
-    let image = null;
-    if (x.genre === "photo") { image = el("img", { class: "fav-image", alt: "" }); vignette(x.chemin).then((u) => { if (u) image.src = u; }).catch(() => {}); }
-    if (x.genre === "sticker") { const u = URL.createObjectURL(x.blob); image = el("img", { class: "fav-image", alt: "", src: u, onload: () => URL.revokeObjectURL(u) }); }
+    let gauche = null;
+    if (x.genre === "photo") { gauche = el("img", { class: "vg-vignette", alt: "" }); vignette(x.chemin).then((u) => { if (u) gauche.src = u; }).catch(() => {}); }
+    else if (x.genre === "sticker") { const u = URL.createObjectURL(x.blob); gauche = el("img", { class: "vg-vignette contenir", alt: "", src: u, onload: () => URL.revokeObjectURL(u) }); }
+    else if (x.genre !== "message") gauche = caseDe(x, "vg-vignette fi-case");
     const choisie = choisis.has(x.cle);
-    const carte = el("button", { type: "button", class: "vg-carte" }, gauche,
-      el("span", { class: "vg-infos" }, el("strong", { text: x.nom || x.auteur || nomGenre }),
-        x.texte || x.taille ? el("span", { class: "vg-txt", text: x.texte || poidsFichier(x.taille) }) : null,
+    const carte = el("button", { type: "button", class: gauche ? "vg-carte avec-image" : "vg-carte" }, gauche,
+      el("span", { class: "vg-infos" }, el("strong", { text: x.auteur || GENRES[x.genre][0] }),
+        el("span", { class: "vg-txt", text: x.texte || x.nom || GENRES[x.genre][0] }),
         el("small", { class: "heure-favori", text: x.quand ? heure(x.quand) : "" })),
-      image, choisie ? el("i", { class: "vg-choix", text: "✓" }) : null);
+      choisie ? el("i", { class: "vg-choix", "aria-label": "Sélectionné", text: "✓" }) : null);
     if (x.genre === "musique") carte.dataset.audio = x.chemin;
-    touchable(carte, () => (x.genre === "musique" ? ouvrir(x) : agrandi(carte, () => ouvrir(x))), () => basculer(x), () => choisis.size > 0);
+    let surCase = false;   // toucher la case musique lance la lecture, le reste ouvre la fenêtre
+    carte.addEventListener("pointerdown", (e) => { surCase = Boolean(e.target.closest(".fi-case")); });
+    touchable(carte, () => (x.genre === "musique" && surCase ? jouerIci(x) : agrandi(carte, () => fenetre(x))), () => basculer(x), () => choisis.size > 0);
     return el("div", { class: choisie ? "vg-epingle choisie" : "vg-epingle" }, carte);
   }
   function dessiner() {

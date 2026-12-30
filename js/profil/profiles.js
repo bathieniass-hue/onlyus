@@ -22,6 +22,10 @@ function appliquer(data) {
   const moi = data.find((p) => p.id === state.user.id) || null;
   state.me = moi;
   state.partner = data.find((p) => p.id !== state.user.id) || null;
+  // Surnom choisi par moi : remplace son nom partout sur mes écrans seulement.
+  let surnom = state.user.user_metadata?.surnom;
+  try { surnom ??= localStorage.getItem(`onlyus-surnom-${state.user.id}`); } catch { /* aucun */ }
+  if (state.partner) state.partner = { ...state.partner, nom_compte: state.partner.display_name, display_name: surnom || state.partner.display_name };
   garderSeulement([moi && moi.avatar_path, state.partner && state.partner.avatar_path]);
 }
 

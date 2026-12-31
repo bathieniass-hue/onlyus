@@ -501,7 +501,7 @@ function photosDeLaDiscussion() {
   return messagesPhotos().reverse().map(cheminDe);   // les plus récentes d'abord (galerie et écran « Photos »)
 }
 
-export { vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers };
+export { touchable, vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers };
 
 // Fichiers (transferts temporaires, 7 jours) et Musique (pas encore d'envoi de musique : liste vide).
 export const messagesDocuments = (audio) => [...msgs.values()]

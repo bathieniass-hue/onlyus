@@ -1,5 +1,5 @@
-// Souvenirs : les photos de la discussion, regroupées par date, moments et envois.
-import { el, toast, lireFavoris } from "../outils/ui.js";
+// Accueil « Souvenirs » et « Musique » : même page, avec deux vues (tout / Collection) et un bouton d’envoi.
+import { el, toast, heure, lireFavoris, basculerFavoris } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
 import { lireHistorique, versMessage } from "./historique.js";
 import * as fichiers from "./fichiers.js";
@@ -7,11 +7,15 @@ import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
 import { ouvrirPhoto, cheminDe } from "./chat-bulles.js";
 import { ouvrirVolet } from "./volet.js";
-import { onglets, boutonIcone } from "./surcouche.js";
-import { vignette } from "./chat-galeries.js";
+import { surcouche, boutonIcone, svg } from "./surcouche.js";
+import * as local from "../outils/local-db.js";
+import { state } from "../outils/state.js";
+import { ouvrirLecteur } from "./lecteur.js";
+import { envoyerPhotos, envoyerFichiers } from "./chat-envoi.js";
+import { ecranEnvoi } from "./envoi-fichiers.js";
+import { vignette, touchable } from "./chat-galeries.js";
 
 const quand = (m) => new Date(m.created_at);
-const nb = (l) => `${l.length} photo${l.length > 1 ? "s" : ""}`;
 function grouper(liste, cle) {
   const g = new Map();
   for (const m of liste) { const c = cle(m); if (c) (g.get(c) || g.set(c, []).get(c)).push(m); }
@@ -39,10 +43,18 @@ function envois(tous) {   // photos envoyées ensemble par la même personne (mo
   return g.filter((x) => x.length > 1).reverse();
 }
 
-const lirePhotos = async () => (await lireHistorique()).filter((m) => {
+const lireMedias = async (musique) => (await lireHistorique()).filter((m) => {
   const c = cheminDe(m);
-  return c && !fichiers.documentDe(c) && !stickers.formeDe(c);
+  if (!c) return false;
+  return musique ? Boolean(fichiers.documentDe(c)?.audio) : !fichiers.documentDe(c) && !stickers.formeDe(c);
 });
+// Épingles communes, relues sur l'appareil (la discussion n'est pas forcément ouverte).
+async function lireEpinglees() {
+  const [epingles, actions] = await Promise.all([local.lireEpingles(), local.lireActions()]);
+  const ids = new Set(epingles.filter((e) => e.pinned).map((e) => e.message_id));
+  for (const a of actions) if (a.type === "pin") { if (a.valeur) ids.add(a.message_id); else ids.delete(a.message_id); }
+  return ids;
+}
 
 function diaporama(liste) {
   const images = liste.filter((m) => !photos.estVideo(cheminDe(m))).reverse();
@@ -68,11 +80,23 @@ function diaporama(liste) {
   suivante();
 }
 
-export function ouvrirSouvenirs() {
-  const { corps, tete, fermer } = ouvrirVolet("Souvenirs", { plein: true });
-  const zone = el("div", { class: "sv" });
-  let tous = null, onglet = "tout", ancien = false, groupe = null;
+const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
+const COEUR = '<path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z"/>';
+const BULLE = '<path d="M4 5h16v11H9l-5 4z"/>';
+
+function ouvrirPage(musique) {
+  const { corps, tete, fermer } = ouvrirVolet(musique ? "Musique" : "Souvenirs", { plein: true });
+  const feuille = tete.parentElement, voile = feuille.parentElement;
+  const zone = el("div", { class: "am" });
+  const mot = musique ? "musique" : "photo";
+  const nb = (l) => `${l.length} ${mot}${l.length > 1 ? "s" : ""}`;
+  let tous = null, epinglees = new Set(), vue = "tout", ancien = false, groupe = null, selection = false;
+  const choisis = new Set();
   const ordre = (l) => (ancien ? [...l].reverse() : l);
+  const cleFavori = (m) => (musique ? m.id : cheminDe(m));
+  const favoris = () => tous.filter((m) => lireFavoris().has(cleFavori(m)));
+  const nom = (m) => fichiers.documentDe(cheminDe(m)).nom;
+  const date = (m) => quand(m).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
   const observer = new IntersectionObserver((entrees) => {
     for (const e of entrees) {
@@ -81,62 +105,148 @@ export function ouvrirSouvenirs() {
       vignette(e.target.dataset.chemin).then((u) => { if (u) e.target.src = u; }).catch(() => {});
     }
   });
-  const image = (m) => { const i = el("img", { alt: "", draggable: "false" }); i.dataset.chemin = cheminDe(m); observer.observe(i); return i; };
-  const ouvrirGroupe = (titre, liste) => {
+  const visuel = (m) => {
+    if (musique) { const n = el("span", { class: "am-note" }); n.innerHTML = svg(NOTE); return n; }
+    const i = el("img", { alt: "", draggable: "false" }); i.dataset.chemin = cheminDe(m); observer.observe(i); return i;
+  };
+  const jouer = (liste, m) => ouvrirLecteur(liste.map((x) => ({ chemin: cheminDe(x), nom: nom(x) })), cheminDe(m));
+  const basculer = (id) => {
+    selection = true;
+    if (!choisis.delete(id)) choisis.add(id);
+    dessiner();
+  };
+  const element = (m, liste) => {
+    const b = el("button", { type: "button", class: `${musique ? "am-titre" : "am-tuile"}${choisis.has(m.id) ? " choisi" : ""}`, "aria-pressed": String(choisis.has(m.id)), "aria-label": musique ? nom(m) : "Voir la photo" },
+      visuel(m), ...(musique ? [el("span", {}, el("strong", { text: nom(m) }),
+        el("small", { text: `${m.sender_id === state.user.id ? "Vous" : state.partner?.display_name || "Ma moitié"} · ${date(m)} ${heure(m.created_at)}` }))] : []));
+    touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, [...liste].reverse(), versMessage)), () => basculer(m.id), () => selection);
+    if (!musique) return b;
+    const aime = lireFavoris().has(m.id);
+    const action = (classe, libelle, trace, faire) => boutonIcone(classe, libelle, svg(trace), faire);
+    return el("div", { class: "am-ligne" }, b,
+      action(`am-icone${aime ? " actif" : ""}`, aime ? "Retirer des favoris" : "Ajouter aux favoris", COEUR, () => { basculerFavoris([m.id]); dessiner(); }),
+      action("am-icone", "Ouvrir dans la discussion", BULLE, () => { fermer(); versMessage(m.id); }));
+  };
+  const grille = (liste) => el("div", { class: musique ? "am-liste" : "am-grille" }, ...ordre(liste).map((m) => element(m, ordre(liste))));
+  const vide = (texte) => el("p", { class: "volet-vide", text: texte });
+  const ouvrirGroupe = (titre, filtre) => {   // filtre : relu à chaque dessin (favoris retirés, nouvel envoi)
     let ouvert = true;
-    const retour = () => { if (!ouvert) return; ouvert = false; groupe = null; dessiner(); };
-    groupe = { titre, liste, retour };
+    const avant = groupe;
+    const retour = () => { if (!ouvert) return; ouvert = false; groupe = avant; choisis.clear(); selection = false; dessiner(); };
+    groupe = { titre, filtre, retour };
     couche(retour, () => ouvert && zone.isConnected);
     dessiner();
   };
-  const carte = (titre, liste) => el("button", { type: "button", class: "sv-carte", onclick: () => ouvrirGroupe(titre, liste) },
-    image(liste[0]), el("strong", { text: titre }), el("small", { text: nb(liste) }));
-  const vedette = (badge, titre, liste) => el("div", { class: "sv-vedette" },
-    el("button", { type: "button", class: "sv-image", "aria-label": `Voir : ${titre}`, onclick: () => ouvrirGroupe(titre, liste) }, image(liste[0]), el("span", { class: "sv-badge", text: badge })),
-    el("button", { type: "button", class: "sv-lecture", "aria-label": "Lancer le diaporama", text: "▶", onclick: () => diaporama(liste) }),
-    el("strong", { text: titre }), el("small", { text: `${nb(liste)} • Diaporama` }));
-  const grille = (liste) => el("div", { class: "sv-grille" }, ...ordre(liste).map((m) =>
-    el("button", { type: "button", class: "sv-tuile", "aria-label": "Voir la photo", onclick: () => ouvrirPhoto(m, fermer, [...liste].reverse(), versMessage) }, image(m))));
-  const rangee = (titre, classe, contenu) => (contenu.length ? [el("h4", { text: titre }), el("div", { class: classe }, ...contenu)] : []);
-  const vide = (texte) => el("p", { class: "volet-vide", text: texte });
+  const carte = (titre, liste, classe = "") => el("button", { type: "button", class: `am-carte ${classe}`, onclick: () => ouvrirGroupe(titre, () => liste) },
+    liste.length ? visuel(liste[0]) : el("span", { class: "am-note" }), el("strong", { text: titre }), el("small", { text: nb(liste) }));
+  const titre = (texte, voirPlus) => el("div", { class: "am-titre-rang" }, el("h4", { text: texte }),
+    ...(voirPlus ? [el("button", { type: "button", text: "Voir plus", onclick: voirPlus })] : []));
+  const defile = (...cartes) => el("div", { class: "am-defile" }, ...cartes);
 
-  function dessiner() {
-    observer.disconnect();
-    filtres.hidden = Boolean(groupe);
-    if (!tous) return;
-    if (groupe) return zone.replaceChildren(
-      el("div", { class: "sv-titre" }, el("button", { type: "button", text: "‹ Retour", onclick: groupe.retour }), el("h4", { text: groupe.titre })),
-      grille(groupe.liste));
-    if (!tous.length) return zone.replaceChildren(vide("Vos photos partagées apparaîtront ici."));
-    const jour = ceJourLa(tous);
-    const annees = ordre(grouper(tous, (m) => String(quand(m).getFullYear())));
-    if (onglet === "jour") return zone.replaceChildren(...(jour.length ? jour.map(([b, l]) => vedette(b, "Ce jour-là", l)) : [vide("Aucune photo à cette date les mois ou années précédents.")]));
-    if (onglet === "annees") return zone.replaceChildren(el("div", { class: "sv-cartes" }, ...annees.map(([a, l]) => carte(a, l))));
-    if (onglet === "albums") {
-      const l = ordre(envois(tous));
-      return zone.replaceChildren(l.length ? el("div", { class: "sv-cartes" }, ...l.map((x) => carte(quand(x[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }), x))) : vide("Les photos envoyées ensemble forment un album."));
-    }
+  function premiere() {
+    const jour = musique ? [] : ceJourLa(tous);
+    const dernier = tous.filter((m) => quand(m).toDateString() === quand(tous[0]).toDateString());
+    const [badge, liste] = jour.length ? jour[0] : [quand(tous[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }), dernier];
+    const nomVedette = jour.length ? "Ce jour-là" : musique ? "Dernières musiques" : "Dernier souvenir";
+    const grande = el("div", { class: "am-vedette" },
+      el("button", { type: "button", class: "am-carte", onclick: () => ouvrirGroupe(nomVedette, () => liste) },
+        visuel(liste[0]), el("span", { class: "am-badge", text: badge }), el("strong", { text: nomVedette }), el("small", { text: nb(liste) })),
+      el("button", { type: "button", class: "am-lecture", "aria-label": musique ? "Écouter" : "Lancer le diaporama", text: "▶", onclick: () => (musique ? jouer(liste, liste[0]) : diaporama(liste)) }));
     const moments = ordre(grouper(tous, saison));
     const fins = tous.filter((m) => [0, 6].includes(quand(m).getDay()));
-    const favoris = tous.filter((m) => lireFavoris().has(cheminDe(m)));
     if (fins.length) moments.push(["Week-ends", fins]);
-    if (favoris.length) moments.push(["Favoris", favoris]);
-    // Sans « ce jour-là » : la dernière journée qui a des photos.
-    const dernier = tous.filter((m) => quand(m).toDateString() === quand(tous[0]).toDateString());
-    zone.replaceChildren(
-      jour.length ? vedette(jour[0][0], "Ce jour-là", jour[0][1]) : vedette(quand(tous[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }), "Dernier souvenir", dernier),
-      ...rangee("Moments forts", "sv-defile", moments.map(([t, l]) => carte(t, l))),
-      ...rangee("Par année", "sv-pastilles", annees.map(([a, l]) => el("button", { type: "button", text: a, onclick: () => ouvrirGroupe(a, l) }))),
-      el("h4", { text: "Souvenirs récents" }), grille(tous.slice(0, 30)));
+    return [defile(grande, ...moments.map(([t, l]) => carte(t, l))), titre(musique ? "Toutes les musiques" : "Toutes les photos"), grille(tous)];
   }
 
-  const filtres = onglets([["tout", "Tout"], ["jour", "Ce jour-là"], ["annees", "Années"], ["albums", "Albums"]], (cle) => { onglet = cle; dessiner(); });
-  const outil = (classe, libelle, trace, faire) => boutonIcone(`vg-outil ${classe}`, libelle,
-    `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${trace}</svg>`, faire);
-  tete.append(
-    outil("vg-loupe", "Rechercher", '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', () => toast("Recherche : bientôt disponible", "info")),
-    outil("vg-plus", "Inverser l’ordre", '<path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/>', () => { ancien = !ancien; toast(ancien ? "Plus anciens d’abord" : "Plus récents d’abord", "info"); dessiner(); }));
+  function collection() {
+    const anciens = [...tous].reverse();
+    const albums = envois(tous);
+    const dateAlbum = (l) => date(l[0]);
+    const personne = (texte) => el("button", { type: "button", class: "am-carte", onclick: () => toast("Bientôt disponible", "info") }, el("strong", { text: texte }));
+    return [
+      titre("Épinglés"),
+      el("div", { class: "am-deux" }, carte("Favoris", favoris()), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)))),
+      titre("Dans la discussion", () => ouvrirGroupe("Dans la discussion", () => [...tous])),
+      defile(...anciens.slice(0, 10).map((m) => element(m, anciens))),
+      titre("Albums", albums.length ? () => ouvrirGroupe("Albums", null) : null),
+      albums.length ? defile(...albums.slice(0, 10).map((l) => carte(dateAlbum(l), l))) : vide("Les envois groupés forment un album."),
+      titre("Personnes"),
+      el("div", { class: "am-trois" }, personne("Moi"), personne("Ma moitié"), personne("Nous deux")),
+    ];
+  }
+
+  function dessiner() {
+    if (!tous) return;
+    observer.disconnect();
+    barreChoix.hidden = !selection;
+    barre.hidden = selection || Boolean(groupe);
+    compte.textContent = `${choisis.size} sélectionné${choisis.size > 1 ? "s" : ""}`;
+    if (groupe) {
+      zone.replaceChildren(
+        el("div", { class: "am-titre-rang" }, el("button", { type: "button", text: "‹ Retour", onclick: groupe.retour }), el("h4", { text: groupe.titre })),
+        !groupe.filtre ? el("div", { class: "am-cartes" }, ...ordre(envois(tous)).map((l) => carte(date(l[0]), l)))
+          : groupe.filtre().length ? grille(groupe.filtre()) : vide(`Aucune ${mot} ici pour le moment.`));
+    } else if (!tous.length) zone.replaceChildren(vide(musique ? "Aucune musique pour le moment." : "Vos photos partagées apparaîtront ici."));
+    else zone.replaceChildren(...(vue === "tout" ? premiere() : collection()));
+  }
+  const charger = () => Promise.all([lireMedias(musique), lireEpinglees().catch(() => new Set())])
+    .then(([l, e]) => { tous = l; epinglees = e; dessiner(); }, () => zone.replaceChildren(vide("Chargement impossible.")));
+
+  // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.
+  const glisseur = el("div", { class: "am-glisseur" }, el("i", { "aria-hidden": "true" }));
+  const choix = [["tout", musique ? "Musique" : "Photos"], ["collection", "Collection"]].map(([cle, texte]) =>
+    el("button", { type: "button", role: "tab", "aria-selected": String(cle === vue), text: texte, onclick: (e) => {
+      vue = cle;
+      for (const x of choix) x.setAttribute("aria-selected", String(x === e.currentTarget));
+      glisseur.classList.toggle("droite", cle === "collection");
+      corps.scrollTop = 0;
+      dessiner();
+    } }));
+  glisseur.append(...choix);
+  const selecteur = el("input", { type: "file", multiple: true, hidden: true, accept: musique ? fichiers.MUSIQUES : "image/*,video/*", onchange: async () => {
+    const liste = [...selecteur.files];
+    selecteur.value = "";
+    if (!liste.length) return;
+    if (musique) return ecranEnvoi(liste, async (f) => { await envoyerFichiers(f); charger(); });
+    if (await envoyerPhotos(liste) !== false) charger();
+  } });
+  const barre = el("div", { class: "am-barre" }, glisseur,
+    boutonIcone("am-ajouter", musique ? "Ajouter des musiques" : "Ajouter des photos", svg('<path d="M12 5v14M5 12h14"/>'), () => selecteur.click()), selecteur);
+
+  const finSelection = () => { choisis.clear(); selection = false; dessiner(); };
+  const compte = el("span");
+  const barreChoix = el("div", { class: "am-choix", hidden: true },
+    el("button", { type: "button", text: "Annuler", onclick: finSelection }), compte,
+    el("button", { type: "button", text: "Favoris", onclick: () => {
+      const cles = tous.filter((m) => choisis.has(m.id)).map(cleFavori);
+      if (cles.length) basculerFavoris(cles);
+      finSelection();
+    } }));
+
+  const menu = (classe, contenu) => surcouche(feuille, classe, contenu);
+  const trier = () => {
+    const fermerTri = menu("vg-tri", [el("h4", { text: "Trier par" }), ...[[false, "Plus récents"], [true, "Moins récents"]].map(([v, texte]) =>
+      el("button", { type: "button", "aria-pressed": String(v === ancien), onclick: () => { ancien = v; fermerTri(); dessiner(); } },
+        el("span", { text: texte }), el("b", { "aria-hidden": "true", text: v === ancien ? "✓" : "" })))]);
+  };
+  tete.append(boutonIcone("vg-outil vg-plus", "Plus d'options", svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>'), () => {
+    const option = (texte, faire) => el("button", { type: "button", text: texte, onclick: () => { fermerMenu(); faire(); } });
+    const fermerMenu = menu("vg-menu", [
+      option("Tout sélectionner", () => {
+        const visibles = groupe ? groupe.filtre?.() || [] : tous || [];
+        if (!visibles.length) return toast("Rien à sélectionner.", "info");
+        selection = true;
+        for (const m of visibles) choisis.add(m.id);
+        dessiner();
+      }),
+      option("Trier par", trier)]);
+  }));
+
   zone.append(vide("Chargement…"));
-  corps.append(filtres, zone);
-  lirePhotos().then((l) => { tous = l; dessiner(); }, () => zone.replaceChildren(vide("Souvenirs indisponibles.")));
+  corps.append(zone);
+  voile.append(barre, barreChoix);
+  charger();
 }
+
+export const ouvrirSouvenirs = () => ouvrirPage(false);
+export const ouvrirPageMusique = () => ouvrirPage(true);

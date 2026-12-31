@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.43.0
+
+- Design : toutes les petites fenêtres du bas ont le même style (poignée, titre centré, trait fin, boutons rapprochés).
+
 ## V0.42.1
 
 - Moteur : onglets, boutons à icône et « Ouvrir dans la discussion » regroupés. Apparence inchangée.

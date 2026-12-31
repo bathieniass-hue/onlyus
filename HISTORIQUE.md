@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.44.0
+
+- Design : Souvenirs, Musique et « Ma moitié » reprennent les cartes arrondies de l’Accueil.
+
 ## V0.43.0
 
 - Design : toutes les petites fenêtres du bas ont le même style (poignée, titre centré, trait fin, boutons rapprochés).

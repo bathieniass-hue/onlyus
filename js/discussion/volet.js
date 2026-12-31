@@ -16,7 +16,7 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   const voile = el("div", { class: "volet" }, feuille);
   if (plein) {
     feuille.classList.add("plein");
-    tete.prepend(boutonRetour("Retour", () => fermer(), "volet-retour"));
+    tete.prepend(boutonRetour("Retour", () => (feuille.retour || fermer)(), "volet-retour"));
   }
 
   let couleurAvant = null;
@@ -32,6 +32,10 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   const estGrand = () => feuille.classList.contains("grand");
   // Agrandit le volet, puis seulement ensuite ouvre la fenêtre demandée.
   feuille.agrandirPuis = (faire) => { if (estGrand()) return faire(); agrandir(true); setTimeout(() => { if (fermerCourant === fermer) faire(); }, 270); };
+
+  // Sous-écran : ouvert en grand, et un glissement vers le bas ne le ferme pas.
+  let fixe = false;
+  feuille.fixer = (oui) => { fixe = oui; if (oui && !estGrand()) agrandir(true); };
 
   const fermer = () => {
     if (fermerCourant !== fermer) return;
@@ -50,6 +54,7 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   let depart = null, y0 = 0, y = 0, glisse = false, avale = false;
   feuille.addEventListener("pointerdown", (e) => {
     avale = false;
+    if (fixe) return;
     if (estGrand() && !tete.contains(e.target)) return;
     depart = e.clientY; y0 = estGrand() ? 0 : yDemi(); y = y0; glisse = false;
   });
@@ -74,11 +79,11 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   feuille.addEventListener("pointerup", fin);
   feuille.addEventListener("pointercancel", fin);
   feuille.addEventListener("click", (e) => { if (avale) { avale = false; e.stopPropagation(); e.preventDefault(); } }, true);
-  feuille.addEventListener("wheel", (e) => { if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
+  feuille.addEventListener("wheel", (e) => { if (fixe) return; if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
 
   // Agrandi et tout en haut du contenu : tirer vers le bas suit le doigt puis ferme le volet ; sinon le contenu défile normalement.
   let t0 = null, tdy = 0;
-  corps.addEventListener("touchstart", (e) => { t0 = estGrand() && corps.scrollTop <= 0 ? e.touches[0].clientY : null; tdy = 0; }, { passive: true });
+  corps.addEventListener("touchstart", (e) => { t0 = !fixe && estGrand() && corps.scrollTop <= 0 ? e.touches[0].clientY : null; tdy = 0; }, { passive: true });
   corps.addEventListener("touchmove", (e) => {
     if (t0 === null) return;
     tdy = e.touches[0].clientY - t0;

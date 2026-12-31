@@ -82,7 +82,12 @@ function diaporama(liste) {
 
 const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
 const COEUR = '<path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z"/>';
-const BULLE = '<path d="M4 5h16v11H9l-5 4z"/>';
+// Emblèmes des cartes « Favoris » et « Épinglés ».
+const embleme = (id, clair, fonce, dessin) => `<svg viewBox="0 0 120 80" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${clair}"/><stop offset="1" stop-color="${fonce}"/></linearGradient></defs>
+<circle cx="60" cy="40" r="37" fill="url(#${id})" opacity=".14"/><circle cx="60" cy="40" r="28" fill="url(#${id})"/><circle cx="60" cy="40" r="24" fill="none" stroke="#fff" stroke-opacity=".45"/>${dessin}
+<path fill="${fonce}" d="M18 14l2.500 6.500L27 23l-6.500 2.500L18 32l-2.500-6.500L9 23l6.500-2.500zM101 50l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><circle cx="100" cy="18" r="3" fill="${clair}"/><circle cx="21" cy="62" r="2.500" fill="${clair}"/></svg>`;
+const EMBLEME_FAVORIS = embleme("am-gf", "#ff8fb1", "#e11d65", '<path fill="#fff" d="M60 54S45 45.500 45 35.500C45 30 49 26.500 53 26.500c3 0 5.500 1.700 7 4.300 1.500-2.600 4-4.300 7-4.300 4 0 8 3.500 8 9C75 45.500 60 54 60 54z"/><path fill="none" stroke="#e11d65" stroke-width="2" stroke-linecap="round" d="M50.500 35c.3-2.200 1.800-3.600 3.800-3.800"/>');
+const EMBLEME_EPINGLES = embleme("am-ge", "#5cc8ff", "#0a4cab", '<g transform="rotate(35 60 40)" fill="#fff"><rect x="51" y="23" width="18" height="6" rx="3"/><path d="M54 29h12l1.500 11c4 1.500 6 4 6 7h-27c0-3 2-5.500 6-7z"/><path d="M58.500 47h3L60 61z"/></g>');
 
 function ouvrirPage(musique) {
   const { corps, tete, fermer } = ouvrirVolet(musique ? "Musique" : "Souvenirs", { plein: true });
@@ -92,6 +97,7 @@ function ouvrirPage(musique) {
   const nb = (l) => `${l.length} ${mot}${l.length > 1 ? "s" : ""}`;
   let tous = null, epinglees = new Set(), vue = "tout", ancien = false, groupe = null, selection = false;
   const choisis = new Set();
+  const nomPage = musique ? "Musique" : "Souvenirs", nomAlbums = musique ? "Compilations" : "Albums";
   const ordre = (l) => (ancien ? [...l].reverse() : l);
   const cleFavori = (m) => (musique ? m.id : cheminDe(m));
   const favoris = () => tous.filter((m) => lireFavoris().has(cleFavori(m)));
@@ -124,21 +130,22 @@ function ouvrirPage(musique) {
     const aime = lireFavoris().has(m.id);
     const action = (classe, libelle, trace, faire) => boutonIcone(classe, libelle, svg(trace), faire);
     return el("div", { class: "am-ligne" }, b,
-      action(`am-icone${aime ? " actif" : ""}`, aime ? "Retirer des favoris" : "Ajouter aux favoris", COEUR, () => { basculerFavoris([m.id]); dessiner(); }),
-      action("am-icone", "Ouvrir dans la discussion", BULLE, () => { fermer(); versMessage(m.id); }));
+      action(`am-icone${aime ? " actif" : ""}`, aime ? "Retirer des favoris" : "Ajouter aux favoris", COEUR, () => { basculerFavoris([m.id]); dessiner(); }));
   };
   const grille = (liste) => el("div", { class: musique ? "am-liste" : "am-grille" }, ...ordre(liste).map((m) => element(m, ordre(liste))));
   const vide = (texte) => el("p", { class: "volet-vide", text: texte });
   const ouvrirGroupe = (titre, filtre) => {   // filtre : relu à chaque dessin (favoris retirés, nouvel envoi)
     let ouvert = true;
-    const avant = groupe;
-    const retour = () => { if (!ouvert) return; ouvert = false; groupe = avant; choisis.clear(); selection = false; dessiner(); };
+    const avant = groupe, position = corps.scrollTop;
+    const retour = () => { if (!ouvert) return; ouvert = false; groupe = avant; choisis.clear(); selection = false; dessiner(); corps.scrollTop = position; };
     groupe = { titre, filtre, retour };
     couche(retour, () => ouvert && zone.isConnected);
     dessiner();
+    corps.scrollTop = 0;
   };
-  const carte = (titre, liste, classe = "") => el("button", { type: "button", class: `am-carte ${classe}`, onclick: () => ouvrirGroupe(titre, () => liste) },
-    liste.length ? visuel(liste[0]) : el("span", { class: "am-note" }), el("strong", { text: titre }), el("small", { text: nb(liste) }));
+  const dessinDe = (trace) => { const n = el("span", { class: "am-embleme" }); n.innerHTML = trace; return n; };
+  const carte = (titre, liste, dessin) => el("button", { type: "button", class: "am-carte", onclick: () => ouvrirGroupe(titre, () => liste) },
+    dessin ? dessinDe(dessin) : visuel(liste[0]), el("strong", { text: titre }), el("small", { text: nb(liste) }));
   const titre = (texte, voirPlus) => el("div", { class: "am-titre-rang" }, el("h4", { text: texte }),
     ...(voirPlus ? [el("button", { type: "button", text: "Voir plus", onclick: voirPlus })] : []));
   const defile = (...cartes) => el("div", { class: "am-defile" }, ...cartes);
@@ -164,12 +171,12 @@ function ouvrirPage(musique) {
     const dateAlbum = (l) => date(l[0]);
     const personne = (texte) => el("button", { type: "button", class: "am-carte", onclick: () => toast("Bientôt disponible", "info") }, el("strong", { text: texte }));
     return [
-      titre("Épinglés"),
-      el("div", { class: "am-deux" }, carte("Favoris", favoris()), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)))),
+      titre("Vos trésors"),
+      el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
       titre("Dans la discussion", () => ouvrirGroupe("Dans la discussion", () => [...tous])),
       defile(...anciens.slice(0, 10).map((m) => element(m, anciens))),
-      titre("Albums", albums.length ? () => ouvrirGroupe("Albums", null) : null),
-      albums.length ? defile(...albums.slice(0, 10).map((l) => carte(dateAlbum(l), l))) : vide("Les envois groupés forment un album."),
+      titre(nomAlbums, albums.length ? () => ouvrirGroupe(nomAlbums, null) : null),
+      albums.length ? defile(...albums.slice(0, 10).map((l) => carte(dateAlbum(l), l))) : vide(`Les envois groupés forment ${musique ? "une compilation" : "un album"}.`),
       titre("Personnes"),
       el("div", { class: "am-trois" }, personne("Moi"), personne("Ma moitié"), personne("Nous deux")),
     ];
@@ -181,9 +188,11 @@ function ouvrirPage(musique) {
     barreChoix.hidden = !selection;
     barre.hidden = selection || Boolean(groupe);
     compte.textContent = `${choisis.size} sélectionné${choisis.size > 1 ? "s" : ""}`;
+    tete.querySelector("h3").textContent = groupe?.titre || nomPage;   // le sous-écran prend la place du titre
+    feuille.retour = groupe?.retour || null;
+    feuille.fixer(Boolean(groupe));
     if (groupe) {
       zone.replaceChildren(
-        el("div", { class: "am-titre-rang" }, el("button", { type: "button", text: "‹ Retour", onclick: groupe.retour }), el("h4", { text: groupe.titre })),
         !groupe.filtre ? el("div", { class: "am-cartes" }, ...ordre(envois(tous)).map((l) => carte(date(l[0]), l)))
           : groupe.filtre().length ? grille(groupe.filtre()) : vide(`Aucune ${mot} ici pour le moment.`));
     } else if (!tous.length) zone.replaceChildren(vide(musique ? "Aucune musique pour le moment." : "Vos photos partagées apparaîtront ici."));

@@ -404,7 +404,8 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am .am-carte { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 10px; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); text-align: left; }
 .am small { color: var(--gris); }
 .am .am-defile > .am-carte { flex: 0 0 140px; }
-.am-carte img, .am-carte .am-note { height: 100px; }
+.am-carte img, .am-carte .am-note, .am-embleme { height: 100px; }
+.am-embleme svg { width: 100%; height: 100%; }
 .am-vedette { position: relative; flex: 0 0 82%; display: flex; }
 .am .am-vedette .am-carte { width: 100%; }
 .am-vedette .am-carte img, .am-vedette .am-carte .am-note { height: 180px; }
@@ -419,10 +420,10 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am-liste { display: flex; flex-direction: column; gap: 10px; padding-inline: 4px; }
 .am-ligne { display: flex; align-items: center; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); padding: 4px 8px; }
 .am .am-titre { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px; text-align: left; }
-.am .am-defile > .am-ligne { flex: 0 0 85%; }
+.am .am-defile > .am-ligne { flex: 0 0 94%; min-width: 0; }
 .am-titre .am-note { flex: 0 0 40px; height: 40px; }
 .am-titre > span:last-child { min-width: 0; display: flex; flex-direction: column; }
-.am-titre strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am-titre strong, .am-titre small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .am .am-titre.choisi { outline: 2px solid var(--c700); border-radius: 16px; }
 .am-icone { flex: 0 0 40px; height: 40px; padding: 8px; }
 .am-icone.actif svg { fill: var(--c700); stroke: var(--c700); }

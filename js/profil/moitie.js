@@ -117,9 +117,9 @@ function reglagesMoitie(fermerEcran) {
   bulle.checked = !bulleMasquee();
 
   return el("div", { class: "mo-reglages" },
-    el("h3", { text: "Médias partagés" }), medias,
-    el("h3", { text: "Sourdine (ce téléphone)" }), etat, choix,
-    el("label", { class: "mo-ligne" }, el("span", { text: "Bulle musicale" }), bulle));
+    el("section", { class: "mo-carte" }, el("h3", { text: "Médias partagés" }), medias),
+    el("section", { class: "mo-carte" }, el("h3", { text: "Sourdine (ce téléphone)" }), etat, choix),
+    el("label", { class: "mo-carte mo-ligne" }, el("span", { text: "Bulle musicale" }), bulle));
 }
 
 export function ouvrirMoitie() {

@@ -414,7 +414,8 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am-note { display: grid; place-items: center; border-radius: 14px; background: var(--c50); color: var(--c700); }
 .am-note svg, .am-icone svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .am-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.am .am-tuile { aspect-ratio: 1; padding: 0; }
+.am .am-tuile { position: relative; aspect-ratio: 1; padding: 0; }
+.am-tuile.choisi .vg-coche { display: grid; background: var(--c500); color: var(--c-fff); }
 .am .am-defile > .am-tuile { flex: 0 0 96px; }
 .am .am-tuile.choisi { outline: 3px solid var(--c700); outline-offset: -3px; border-radius: 14px; opacity: .7; }
 .am-liste { display: flex; flex-direction: column; gap: 10px; padding-inline: 4px; }

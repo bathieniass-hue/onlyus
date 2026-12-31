@@ -1,11 +1,15 @@
 // Accueil « Souvenirs » et « Musique » : même page, avec deux vues (tout / Collection) et un bouton d’envoi.
-import { el, toast, heure, lireFavoris, basculerFavoris } from "../outils/ui.js";
+import { el, toast, heure, lireFavoris, basculerFavoris, boutonRetour, telechargerFichiers } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
 import { lireHistorique, versMessage } from "./historique.js";
 import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
-import { ouvrirPhoto, cheminDe } from "./chat-bulles.js";
+import { ouvrirPhoto, cheminDe, rendre } from "./chat-bulles.js";
+import { selectionner, supprimerSelection, quitterSelection } from "./chat-actions.js";
+import { fusionnerLocal } from "./chat-donnees.js";
+import { msgs } from "./chat-partage.js";
+import * as menus from "./message-menu.js";
 import { ouvrirVolet } from "./volet.js";
 import { surcouche, boutonIcone, svg } from "./surcouche.js";
 import * as local from "../outils/local-db.js";
@@ -13,7 +17,7 @@ import { state } from "../outils/state.js";
 import { ouvrirLecteur } from "./lecteur.js";
 import { envoyerPhotos, envoyerFichiers } from "./chat-envoi.js";
 import { ecranEnvoi } from "./envoi-fichiers.js";
-import { vignette, touchable } from "./chat-galeries.js";
+import { vignette, touchable, troisPoints, ICONES } from "./chat-galeries.js";
 
 const quand = (m) => new Date(m.created_at);
 function grouper(liste, cle) {
@@ -80,6 +84,17 @@ function diaporama(liste) {
   suivante();
 }
 
+// Suppression comme dans la discussion. Un message ancien, pas encore affiché, est chargé le temps de l'opération.
+async function supprimerMessages(liste) {
+  const ajoutes = liste.filter((m) => fusionnerLocal(m)).map((m) => m.id);
+  for (const m of liste) selectionner(m.id);
+  await supprimerSelection();
+  quitterSelection();
+  if (!ajoutes.length) return;
+  for (const id of ajoutes) msgs.delete(id);
+  rendre({ conserverPosition: true });
+}
+
 const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
 const COEUR = '<path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z"/>';
 // Emblèmes des cartes « Favoris » et « Épinglés ».
@@ -123,9 +138,10 @@ function ouvrirPage(musique) {
   };
   const element = (m, liste) => {
     const b = el("button", { type: "button", class: `${musique ? "am-titre" : "am-tuile"}${choisis.has(m.id) ? " choisi" : ""}`, "aria-pressed": String(choisis.has(m.id)), "aria-label": musique ? nom(m) : "Voir la photo" },
-      visuel(m), ...(musique ? [el("span", {}, el("strong", { text: nom(m) }),
+      visuel(m), ...(musique ? [] : [el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" })]), ...(musique ? [el("span", {}, el("strong", { text: nom(m) }),
         el("small", { text: `${m.sender_id === state.user.id ? "Vous" : state.partner?.display_name || "Ma moitié"} · ${date(m)} ${heure(m.created_at)}` }))] : []));
-    touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, [...liste].reverse(), versMessage)), () => basculer(m.id), () => selection);
+    touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, [...liste].reverse(), null, (d, x) => ({ ...d, legende: "", onRepondre: null,
+      onSupprimer: async () => { await supprimerMessages([x]); charger(); } }))), () => basculer(m.id), () => selection);
     if (!musique) return b;
     const aime = lireFavoris().has(m.id);
     const action = (classe, libelle, trace, faire) => boutonIcone(classe, libelle, svg(trace), faire);
@@ -185,7 +201,9 @@ function ouvrirPage(musique) {
   function dessiner() {
     if (!tous) return;
     observer.disconnect();
-    barreChoix.hidden = !selection;
+    barreChoix.hidden = !(selection && musique);
+    if (selection && !choisis.size && !musique) selection = false;
+    majBarre();
     barre.hidden = selection || Boolean(groupe);
     compte.textContent = `${choisis.size} sélectionné${choisis.size > 1 ? "s" : ""}`;
     tete.querySelector("h3").textContent = groupe?.titre || nomPage;   // le sous-écran prend la place du titre
@@ -231,6 +249,58 @@ function ouvrirPage(musique) {
       if (cles.length) basculerFavoris(cles);
       finSelection();
     } }));
+
+  // Photos : la même barre de sélection que dans la discussion, à la place du titre.
+  const prets = new Map();   // chemin -> File, préparé d'avance : le partage exige un geste direct
+  let couchePosee = false;
+  const choisies = () => tous.filter((m) => choisis.has(m.id)).reverse();   // du plus ancien au plus récent
+  const enFichiers = () => choisies().map((m) => prets.get(cheminDe(m)));
+  const bouton = (libelle, icone, faire) => boutonIcone("vg-btn", libelle, ICONES[libelle] ? svg(ICONES[libelle]) : "", faire);
+  const avecIcone = (b, icone) => { if (!b.firstChild) b.append(menus.icone(icone, 22)); return b; };
+  const pretsOuAttendre = () => {
+    const l = enFichiers();
+    if (l.every(Boolean)) return l;
+    toast("Photos en cours de chargement…", "info");
+    return null;
+  };
+  const nbChoisies = el("span", { class: "vg-nb" });
+  const btnFavori = avecIcone(bouton("Favori", "favori", () => { basculerFavoris(choisies().map(cheminDe)); finSelection(); }), "favori");
+  const barreHaut = musique ? null : el("div", { class: "vg-barre", hidden: true },
+    boutonRetour("Annuler la sélection", () => finSelection()), nbChoisies, btnFavori,
+    avecIcone(bouton("Télécharger", "telecharger", () => { const l = pretsOuAttendre(); if (l) { telechargerFichiers(l); finSelection(); } }), "telecharger"),
+    avecIcone(bouton("Partager", "partager", async () => {
+      const l = pretsOuAttendre();
+      if (!l) return;
+      try {
+        if (navigator.canShare?.({ files: l })) await navigator.share({ files: l });
+        else telechargerFichiers(l);
+      } catch (e) { if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
+    }), "partager"),
+    avecIcone(bouton("Supprimer", "supprimer", async () => {
+      await supprimerMessages(choisies());
+      finSelection();
+      charger();
+    }), "supprimer"),
+    troisPoints(() => feuille, async () => {
+      const blobs = await Promise.all(choisies().map((m) => photos.blobPhoto(cheminDe(m))));
+      const l = blobs.map((b, k) => b && photos.enFichier(b, `onlyus-${k + 1}`)).filter(Boolean);
+      if (!l.length) return toast("Photos indisponibles pour le moment.", "info");
+      fermer();
+      envoyerPhotos(l);
+    }));
+  if (barreHaut) tete.append(barreHaut);
+  function majBarre() {
+    if (!barreHaut) return;
+    barreHaut.hidden = !selection;
+    if (!selection) { couchePosee = false; return; }
+    nbChoisies.textContent = String(choisis.size);
+    btnFavori.setAttribute("aria-pressed", String(choisies().every((m) => lireFavoris().has(cheminDe(m)))));
+    if (!couchePosee) { couchePosee = true; couche(finSelection, () => selection && zone.isConnected); }   // Retour du téléphone
+    for (const m of choisies()) {
+      const c = cheminDe(m);
+      if (!prets.has(c)) photos.blobPhoto(c).then((b) => { if (b) prets.set(c, photos.enFichier(b, `onlyus-${prets.size + 1}-${Date.now()}`)); }).catch(() => {});
+    }
+  }
 
   const menu = (classe, contenu) => surcouche(feuille, classe, contenu);
   const trier = () => {

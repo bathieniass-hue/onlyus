@@ -252,12 +252,12 @@ function descripteurPhoto(m, avant) {
 
 // toutesLesPhotos = false (photo touchée dans la discussion) : le défilement ne couvre que les photos reçues ou envoyées
 // ensemble (le bloc de la photo ; une photo seule ne défile pas). true (galerie « Photos », écran « Photos ») : toute la discussion.
-function ouvrirPhoto(m, avant = null, toutesLesPhotos = false, voir = null) {
+function ouvrirPhoto(m, avant = null, toutesLesPhotos = false, voir = null, adapter = (d) => d) {
   const bloc = albumDe(m);
   const toutes = Array.isArray(toutesLesPhotos) ? [...toutesLesPhotos] : toutesLesPhotos ? messagesPhotos() : bloc ? messagesPhotos().filter((x) => albumDe(x) === bloc) : [m];
   let index = toutes.findIndex((x) => x.id === m.id);
   if (index < 0) { toutes.push(m); index = toutes.length - 1; }
-  photos.ouvrirVisionneuse({ liste: toutes.map((x) => ({ ...descripteurPhoto(x, avant), onVoir: voir && (() => { photos.fermerAlbum(); voir(x.id); }) })), index, gaucheSuivante: !toutesLesPhotos });
+  photos.ouvrirVisionneuse({ liste: toutes.map((x) => adapter({ ...descripteurPhoto(x, avant), onVoir: voir && (() => { photos.fermerAlbum(); voir(x.id); }) }, x)), index, gaucheSuivante: !toutesLesPhotos });
 }
 
 function messageDePhoto(chemin) {

@@ -80,7 +80,7 @@ const stickersDeLaDiscussion = () => [...msgs.values()]
   .filter((m) => m.statut === "ok" && !m.supprime && !masques.has(m.id) && stickers.formeDe(cheminDe(m)))
   .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(cheminDe);
 
-const ICONES = {
+export const ICONES = {
   Favori: '<path d="M12 3.2c.5 0 .8.3 1 .7l2.2 4.6 5 .7c.9.1 1.2 1.2.6 1.8l-3.6 3.5.9 5c.2.9-.8 1.5-1.5 1.1L12 18.2l-4.6 2.4c-.8.4-1.7-.2-1.5-1.1l.9-5-3.6-3.5c-.6-.6-.3-1.7.6-1.8l5-.7 2.2-4.6c.2-.4.5-.7 1-.7z"/>',
   'Télécharger': '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   Renvoyer: '<path d="m14 5 6 6-6 6M20 11h-9a7 7 0 0 0-7 7v1"/>',
@@ -501,7 +501,7 @@ function photosDeLaDiscussion() {
   return messagesPhotos().reverse().map(cheminDe);   // les plus récentes d'abord (galerie et écran « Photos »)
 }
 
-export { touchable, vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers };
+export { troisPoints, touchable, vignettes, vignette, photosDeLaDiscussion, grillePhotos, voletPhotos, voletEpingles, voletStickers };
 
 // Fichiers (transferts temporaires, 7 jours) et Musique (pas encore d'envoi de musique : liste vide).
 export const messagesDocuments = (audio) => [...msgs.values()]

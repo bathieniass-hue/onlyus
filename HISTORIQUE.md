@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.47.0
+
+- Souvenirs : sélection comme dans la discussion (favori, télécharger, partager, supprimer, renvoyer).
+- Souvenirs : visionneuse sans barre de réponse, sans légende et sans « Ouvrir dans la discussion ».
+
 ## V0.46.0
 
 - Collection : « Vos trésors » avec emblèmes Favoris et Épinglés ; « Compilations » dans Musique.

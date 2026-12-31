@@ -395,3 +395,28 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 /* Boutons du lecteur : jamais cerclés après un toucher */
 .lm-carte .lm-btn, .lm-carte .lm-btn:is(:focus, :focus-visible, :active, [aria-expanded="true"]), .lm-carte .lm-points, .lm-carte .lm-points:is(:focus, :focus-visible) { border: 0; outline: none; box-shadow: none; background: transparent; }
 .vg-barre .vg-trois[hidden] { display: none; }
+
+/* Souvenirs */
+.sv { padding-bottom: 24px; }
+.sv h4 { margin: 18px 0 8px; font-size: 1rem; }
+.sv button { font: inherit; color: inherit; box-shadow: none; }
+.sv img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--c100); border-radius: 10px; }
+.sv-vedette, .sv-carte { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--bordure); border-radius: 14px; background: none; text-align: left; }
+.sv-vedette { position: relative; margin-top: 8px; }
+.sv-image { position: relative; width: 100%; height: 180px; padding: 0; border: 0; background: none; }
+.sv-badge { position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 20px; background: var(--c700); color: var(--c-fff); font-size: .8rem; }
+.sv .sv-lecture { position: absolute; right: 20px; top: 136px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--c700); color: var(--c-fff); }
+.sv small { color: var(--gris); }
+.sv-defile { display: flex; gap: 10px; overflow-x: auto; touch-action: pan-x pan-y; }
+.sv-defile .sv-carte { flex: 0 0 150px; }
+.sv-carte img { height: 100px; }
+.sv-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 8px; }
+.sv-pastilles { display: flex; flex-wrap: wrap; gap: 10px; }
+.sv-pastilles button, .sv-titre button { width: auto; padding: 6px 16px; border: 1px solid var(--bordure); border-radius: 20px; background: var(--c50); }
+.sv-titre { display: flex; align-items: center; gap: 12px; }
+.sv-titre h4 { margin: 12px 0; }
+.sv-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sv-tuile { aspect-ratio: 1; padding: 0; border: 0; background: none; }
+.sv-diapo { position: fixed; inset: 0; z-index: 96; background: #000; }
+.sv-diapo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sv-fermer { position: absolute; z-index: 1; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; }

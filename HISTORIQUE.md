@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.42.1
+
+- Moteur : onglets, boutons à icône et « Ouvrir dans la discussion » regroupés. Apparence inchangée.
+
 ## V0.42.0
 
 - Moteur : Souvenirs et Musique ne relisent l’historique que s’il a changé.

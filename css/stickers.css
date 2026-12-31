@@ -393,53 +393,67 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .lm-carte .lm-btn, .lm-carte .lm-btn:is(:focus, :focus-visible, :active, [aria-expanded="true"]), .lm-carte .lm-points, .lm-carte .lm-points:is(:focus, :focus-visible) { border: 0; outline: none; box-shadow: none; background: transparent; }
 .vg-barre .vg-trois[hidden] { display: none; }
 
-/* Souvenirs */
-.sv { padding-bottom: 24px; }
-.sv h4 { margin: 18px 0 8px; font-size: 1rem; }
-.sv button { font: inherit; color: inherit; box-shadow: none; }
-.sv img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--c100); border-radius: 10px; }
-.sv-vedette, .sv-carte { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--bordure); border-radius: 14px; background: none; text-align: left; }
-.sv-vedette { position: relative; margin-top: 8px; }
-.sv-image { position: relative; width: 100%; height: 180px; padding: 0; border: 0; background: none; }
-.sv-badge { position: absolute; top: 8px; left: 8px; padding: 3px 10px; border-radius: 20px; background: var(--c700); color: var(--c-fff); font-size: .8rem; }
-.sv .sv-lecture { position: absolute; right: 20px; top: 136px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--c700); color: var(--c-fff); }
-.sv small { color: var(--gris); }
-.sv-defile { display: flex; gap: 10px; overflow-x: auto; touch-action: pan-x pan-y; }
-.sv-defile .sv-carte { flex: 0 0 150px; }
-.sv-carte img { height: 100px; }
-.sv-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 8px; }
-.sv-pastilles { display: flex; flex-wrap: wrap; gap: 10px; }
-.sv-pastilles button, .sv-titre button { width: auto; padding: 6px 16px; border: 1px solid var(--bordure); border-radius: 20px; background: var(--c50); }
-.sv-titre { display: flex; align-items: center; gap: 12px; }
-.sv-titre h4 { margin: 12px 0; }
-.sv-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-.sv-tuile { aspect-ratio: 1; padding: 0; border: 0; background: none; }
+/* Accueil : Souvenirs et Musique */
+.am { padding-bottom: 96px; }
+.am button { font: inherit; color: inherit; box-shadow: none; border: 0; background: none; }
+.am h4 { flex: 1; margin: 0; font-size: 1.05rem; }
+.am img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--c100); border-radius: 14px; }
+.am-titre-rang { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; }
+.am .am-titre-rang button { width: auto; padding: 6px 0; color: var(--c700); font-weight: 600; }
+.am-defile { display: flex; align-items: stretch; gap: 10px; overflow-x: auto; padding: 6px 4px 14px; touch-action: pan-x pan-y; }
+.am .am-carte { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 10px; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); text-align: left; }
+.am small { color: var(--gris); }
+.am .am-defile > .am-carte { flex: 0 0 140px; }
+.am-carte img, .am-carte .am-note { height: 100px; }
+.am-vedette { position: relative; flex: 0 0 82%; display: flex; }
+.am .am-vedette .am-carte { width: 100%; }
+.am-vedette .am-carte img, .am-vedette .am-carte .am-note { height: 180px; }
+.am-badge { position: absolute; top: 18px; left: 18px; padding: 3px 10px; border-radius: 20px; background: var(--c700); color: var(--c-fff); font-size: .8rem; }
+.am .am-lecture { position: absolute; right: 20px; top: 136px; width: 44px; height: 44px; padding: 0; border-radius: 50%; background: var(--c700); color: var(--c-fff); }
+.am-note { display: grid; place-items: center; border-radius: 14px; background: var(--c50); color: var(--c700); }
+.am-note svg, .am-icone svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.am-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.am .am-tuile { aspect-ratio: 1; padding: 0; }
+.am .am-defile > .am-tuile { flex: 0 0 96px; }
+.am .am-tuile.choisi { outline: 3px solid var(--c700); outline-offset: -3px; border-radius: 14px; opacity: .7; }
+.am-liste { display: flex; flex-direction: column; gap: 10px; padding-inline: 4px; }
+.am-ligne { display: flex; align-items: center; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); padding: 4px 8px; }
+.am .am-titre { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px; text-align: left; }
+.am .am-defile > .am-ligne { flex: 0 0 85%; }
+.am-titre .am-note { flex: 0 0 40px; height: 40px; }
+.am-titre > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.am-titre strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am .am-titre.choisi { outline: 2px solid var(--c700); border-radius: 16px; }
+.am-icone { flex: 0 0 40px; height: 40px; padding: 8px; }
+.am-icone.actif svg { fill: var(--c700); stroke: var(--c700); }
+.am-deux, .am-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.am-trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.am .am-trois .am-carte { min-height: 80px; align-items: center; text-align: center; }
+
+/* Bande flottante du bas */
+.am-barre, .am-choix { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); }
+.am-barre[hidden], .am-choix[hidden], .volet:has(.vg-fond) > .am-barre, .volet:has(.vg-fond) > .am-choix { display: none; }
+.am-barre button, .am-choix button { font: inherit; border: 0; background: none; box-shadow: none; }
+.am-glisseur, .am-choix, .am-barre .am-ajouter { background: var(--c-fff); border-radius: 30px; box-shadow: 0 8px 24px rgba(10, 76, 171, .25); }
+.am-glisseur { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 5px; }
+.am-glisseur i { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 25px; background: var(--c700); transition: transform .25s ease; }
+.am-glisseur.droite i { transform: translateX(100%); }
+.am-glisseur button { position: relative; min-height: 44px; padding: 0 20px; color: var(--c900); white-space: nowrap; }
+.am-glisseur button[aria-selected="true"] { color: var(--c-fff); font-weight: 700; }
+.am-barre .am-ajouter { flex: none; display: grid; place-items: center; width: 54px; height: 54px; padding: 0; border-radius: 50%; color: var(--c700); }
+.am-ajouter svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+.am-choix { padding: 6px 16px; white-space: nowrap; }
+.am-choix button { min-height: 44px; color: var(--c700); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .am-glisseur i { transition: none; } }
+
 .sv-diapo { position: fixed; inset: 0; z-index: 96; background: #000; }
 .sv-diapo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .sv-fermer { position: absolute; z-index: 1; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; }
 
-/* Page Musique */
-.pm { padding-bottom: 24px; }
-.pm button { font: inherit; color: inherit; box-shadow: none; }
-.pm-actions { display: flex; gap: 10px; margin: 8px 0; }
-.pm-actions button { flex: 1; min-height: 44px; border: 1px solid var(--bordure); border-radius: 12px; background: none; }
-.pm .pm-actions .pm-principal { border-color: var(--c700); background: var(--c700); color: var(--c-fff); }
-.pm-ligne { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--bordure); }
-.pm-titre { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 0; border: 0; background: none; text-align: left; }
-.pm-titre strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pm-titre small { color: var(--gris); }
-.pm-icone { flex: 0 0 40px; width: 40px; height: 40px; padding: 9px; border: 0; background: none; }
-.pm-icone svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
-.pm-icone.actif svg { fill: var(--c700); stroke: var(--c700); }
-
 /* Même langage que l'Accueil : cartes arrondies avec ombre douce, pour Souvenirs, Musique et « Ma moitié » */
-.sv-vedette, .sv-carte, .pm-ligne, .mo-reglages > .mo-carte { border: 0; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
-.sv-defile, .sv-cartes { padding: 6px 4px 18px; }
-.sv img { border-radius: 16px; }
-.pm { display: flex; flex-direction: column; gap: 10px; padding-inline: 4px; }
-.pm-ligne { padding: 4px 8px 4px 16px; }
-.pm .pm-actions button, .sv .sv-pastilles button, .mo-medias button, .mo-choix button { border-radius: 18px; }
-.pm-icone svg, .mo-btn svg { stroke-width: 2; stroke-linecap: round; }
+.mo-reglages > .mo-carte { border: 0; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.mo-medias button, .mo-choix button { border-radius: 18px; }
+.mo-btn svg { stroke-width: 2; stroke-linecap: round; }
 .mo-reglages > .mo-carte { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
 .mo-carte h3 { margin: 0; }
 .mo-carte.mo-ligne { flex-direction: row; margin: 0; }

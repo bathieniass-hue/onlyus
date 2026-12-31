@@ -4,6 +4,7 @@ import { chargerProfils } from "../profil/profiles.js";
 import { dernierMessage, onChange } from "../discussion/chat.js";
 import { el, dateCourte, toast } from "./ui.js";
 import { creerAvatar } from "../profil/avatar.js";
+import { ouvrirPageMusique } from "../discussion/page-musique.js";
 import { ouvrirSouvenirs } from "../discussion/souvenirs.js";
 import { ouvrirMoitie } from "../profil/moitie.js";
 import { apercuDe } from "../discussion/chat-bulles.js";
@@ -128,7 +129,7 @@ function rendre() {
         el("h2", {}, state.me.display_name, " ", icone("coeur"))),
       carteMoitie,
       el("div", { class: "ac-raccourcis" },
-        raccourci("image", "Souvenirs", ouvrirSouvenirs), raccourci("musique", "Musique"), raccourci("calendrier", "Moments"), raccourci("coeur", "Options")),
+        raccourci("image", "Souvenirs", ouvrirSouvenirs), raccourci("musique", "Musique", ouvrirPageMusique), raccourci("calendrier", "Moments"), raccourci("coeur", "Options")),
       carteMessage,
       el("div", { class: "ac-pied", "aria-hidden": "true" }, icone("coeur"), icone("coeur"))));
   animer();

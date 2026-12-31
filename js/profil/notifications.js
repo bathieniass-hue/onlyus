@@ -2,6 +2,7 @@
 // Principe : le CLIENT NE DÉCIDE RIEN de ce qui concerne la confidentialité. Le mode (complet / discret / désactivé)
 // est enregistré dans Supabase et appliqué par le SERVEUR au moment de construire la notification
 // (voir supabase/06_notifications.sql et edge-function/index.ts).
+import { enSourdine } from "../outils/sourdine.js";
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
 import { el } from "../outils/ui.js";
@@ -258,7 +259,7 @@ export function messageEntrant(msg, vueDiscussion) {
   const mode = modeCourant(), volume = volumeCourant();
   if (!alertesApp()) return;
   if (document.visibilityState !== "visible") { document.title = "● OnlyUs"; return; }
-  if (vueDiscussion) return;
+  if (vueDiscussion || enSourdine()) return;
   if (Date.now() - new Date(msg.created_at).getTime() > FRAICHEUR_MS) return;
   if (mode === "full") {
     const nom = (state.partner && state.partner.display_name) || "Nouveau message";

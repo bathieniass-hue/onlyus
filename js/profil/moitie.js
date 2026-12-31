@@ -4,6 +4,9 @@ import { state } from "../outils/state.js";
 import { el, toast } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
 import { creerAvatar, photo } from "./avatar.js";
+import { naviguer } from "../outils/navigation.js";
+import { enSourdine, finSourdine, regler } from "../outils/sourdine.js";
+import { bulleMasquee, masquerBulle } from "../discussion/bulle-musique.js";
 
 const RETOUR = '<path d="m15 5-7 7 7 7"/>';
 const CRAYON = '<path d="M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4"/>';
@@ -85,6 +88,40 @@ function modifierNom(apres) {
   champ.focus();
 }
 
+// Médias partagés : ouvre la fenêtre correspondante de la discussion.
+function ouvrirMedias(nom) {
+  const ouvrir = () => document.querySelector(`.chat-actions [data-nom="${nom}"]`)?.click();
+  if (location.hash.startsWith("#/discussion")) return setTimeout(ouvrir, 50);
+  addEventListener("hashchange", () => setTimeout(ouvrir, 50), { once: true });
+  naviguer("#/discussion");
+}
+function reglagesMoitie(fermerEcran) {
+  const medias = el("div", { class: "mo-medias" }, ...[["Photos", "Photos"], ["Épinglés", "Épinglés"], ["Fichier", "Fichiers"], ["Musique", "Musique"], ["Favoris", "Favoris"]]
+    .map(([nom, texte]) => el("button", { type: "button", text: texte, onclick: () => { fermerEcran(); ouvrirMedias(nom); } })));
+
+  const etat = el("small"), choix = el("div", { class: "mo-choix" });
+  const dessiner = () => {
+    const fin = finSourdine();
+    etat.textContent = !enSourdine() ? "Désactivée" : fin >= Number.MAX_SAFE_INTEGER ? "Jusqu’à réactivation"
+      : `Jusqu’à ${new Date(fin).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+    const bouton = (texte, fin2) => el("button", { type: "button", text: texte, onclick: async () => {
+      try { await regler(fin2()); } catch { toast("Sourdine non enregistrée.", "erreur"); }
+      dessiner();
+    } });
+    choix.replaceChildren(bouton("1 h", () => Date.now() + 3600000), bouton("8 h", () => Date.now() + 8 * 3600000),
+      bouton("Toujours", () => Number.MAX_SAFE_INTEGER), ...(enSourdine() ? [bouton("Réactiver", () => 0)] : []));
+  };
+  dessiner();
+
+  const bulle = el("input", { type: "checkbox", role: "switch", class: "interrupteur", checked: !bulleMasquee(), onchange: () => masquerBulle(!bulle.checked) });
+  bulle.checked = !bulleMasquee();
+
+  return el("div", { class: "mo-reglages" },
+    el("h3", { text: "Médias partagés" }), medias,
+    el("h3", { text: "Sourdine (ce téléphone)" }), etat, choix,
+    el("label", { class: "mo-ligne" }, el("span", { text: "Bulle musicale" }), bulle));
+}
+
 export function ouvrirMoitie() {
   if (!state.partner || document.querySelector(".mo-ecran")) return;
   const zone = el("div", { class: "mo-corps" });
@@ -94,6 +131,7 @@ export function ouvrirMoitie() {
   };
   const fermer = ecran("", [
     el("div", { class: "mo-haut" }, bouton("mo-btn", "Retour", RETOUR, () => fermer()), bouton("mo-btn", "Modifier le nom", CRAYON, () => modifierNom(dessiner))),
-    zone]);
+    zone,
+    reglagesMoitie(() => fermer())]);
   dessiner();
 }

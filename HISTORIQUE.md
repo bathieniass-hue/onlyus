@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.39.0
+
+- « Ma moitié » : médias partagés, sourdine (1 h, 8 h, toujours) et bulle musicale affichée ou masquée.
+- Sourdine propre à chaque téléphone : notifications sans son ni vibration.
+
 ## V0.38.0
 
 - Icônes : épingle non remplie ; « Désépingler » est la même épingle, barrée.

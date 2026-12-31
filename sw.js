@@ -14,7 +14,7 @@
 // « Message supprimé » reste visible dans la discussion (suppression ensuite possible pour moi seulement).
 // Nouvelle VERSION = nouveau cache : tous les appareils (iPhone, Android, ordinateur) téléchargent les fichiers à jour
 // (js/discussion/chat.js, js/discussion/selection.js, js/outils/home.js, css/style.css) puis l'ancien cache est supprimé à l'activation.
-const VERSION = "onlyus-v0.38.0";
+const VERSION = "onlyus-v0.39.0";
 const CACHE_PHOTO = "onlyus-notif-prive";   // miniature de la photo pour les notifications (voir js/profil/notif-photo.js)
 const SUPABASE_ESM = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.111.0/+esm";
 const CACHE_LIB = "onlyus-lib-2.111.0";   // bibliothèque Supabase : gardée d'une version à l'autre
@@ -57,6 +57,7 @@ const COQUILLE = [
   "js/discussion/receipts.js",
   "js/profil/avatar.js",
   "js/profil/moitie.js",
+  "js/outils/sourdine.js",
   "js/profil/avatar-api.js",
   "js/profil/avatar-image.js",
   "js/profil/notifications.js",
@@ -115,7 +116,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION && k !== CACHE_PHOTO && k !== CACHE_LIB).map((k) => caches.delete(k))))
+    caches.keys().then((cles) => Promise.all(cles.filter((k) => k !== VERSION && k !== CACHE_PHOTO && k !== CACHE_LIB && k !== "onlyus-sourdine").map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
@@ -179,6 +180,13 @@ async function photoExpediteur() {
 }
 
 // Affiche la notification (ou, hors Safari, la laisse au temps réel si l'application est visible).
+async function enSourdine() {
+  try {
+    const r = await (await caches.open("onlyus-sourdine")).match("etat");
+    return Boolean(r) && Number(await r.text()) > Date.now();
+  } catch { return false; }
+}
+
 async function afficher(d) {
   const titre = typeof d.t === "string" && d.t ? d.t.slice(0, 60) : "OnlyUs";
   const corps = typeof d.b === "string" && d.b ? d.b.slice(0, 160) : "Nouveau message";
@@ -196,6 +204,7 @@ async function afficher(d) {
   await self.registration.showNotification(titre, {
     body: corps, tag, icon: photo || ICONE, badge: ICONE, lang: "fr",
     data: { url: "#/discussion/conversation" },
+    silent: await enSourdine(),   // sourdine : la notification arrive sans son ni vibration
   });
 }
 

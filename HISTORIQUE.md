@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.41.0
+
+- Page « Musique » (Accueil) : onglets Tout, Favoris, Reçues et Envoyées, « Tout écouter », aléatoire, favoris et « Ouvrir dans la discussion ».
+
 ## V0.40.0
 
 - Page « Souvenirs » (Accueil) : onglets Tout, Ce jour-là, Années et Albums, carte avec diaporama, moments forts, années et photos récentes.

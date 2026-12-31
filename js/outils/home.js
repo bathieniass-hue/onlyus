@@ -4,6 +4,7 @@ import { chargerProfils } from "../profil/profiles.js";
 import { dernierMessage, onChange } from "../discussion/chat.js";
 import { el, dateCourte, toast } from "./ui.js";
 import { creerAvatar } from "../profil/avatar.js";
+import { ouvrirSouvenirs } from "../discussion/souvenirs.js";
 import { ouvrirMoitie } from "../profil/moitie.js";
 import { apercuDe } from "../discussion/chat-bulles.js";
 import { icone as iconeMessage } from "../discussion/message-menu.js";
@@ -78,8 +79,8 @@ function icone(nom, classe = "") {
 }
 
 // Raccourcis : décor seulement pour l'instant.
-const raccourci = (ico, nom) => el("button", { type: "button", class: `ac-raccourci r-${ico}`,
-  onclick: () => toast(`${nom} : bientôt disponible`, "info", 2000) }, icone(ico), el("span", { text: nom }));
+const raccourci = (ico, nom, faire) => el("button", { type: "button", class: `ac-raccourci r-${ico}`,
+  onclick: faire || (() => toast(`${nom} : bientôt disponible`, "info", 2000)) }, icone(ico), el("span", { text: nom }));
 
 const titre = (ico, texte, fin) => el("div", { class: "ac-titre" }, icone(ico), el("h3", { text: texte }), fin);
 
@@ -127,7 +128,7 @@ function rendre() {
         el("h2", {}, state.me.display_name, " ", icone("coeur"))),
       carteMoitie,
       el("div", { class: "ac-raccourcis" },
-        raccourci("image", "Souvenirs"), raccourci("musique", "Musique"), raccourci("calendrier", "Moments"), raccourci("coeur", "Options")),
+        raccourci("image", "Souvenirs", ouvrirSouvenirs), raccourci("musique", "Musique"), raccourci("calendrier", "Moments"), raccourci("coeur", "Options")),
       carteMessage,
       el("div", { class: "ac-pied", "aria-hidden": "true" }, icone("coeur"), icone("coeur"))));
   animer();

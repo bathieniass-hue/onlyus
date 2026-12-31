@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.40.0
+
+- Page « Souvenirs » (Accueil) : onglets Tout, Ce jour-là, Années et Albums, carte avec diaporama, moments forts, années et photos récentes.
+
 ## V0.39.0
 
 - « Ma moitié » : médias partagés, sourdine (1 h, 8 h, toujours) et bulle musicale affichée ou masquée.

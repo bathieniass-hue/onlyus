@@ -54,6 +54,7 @@ export const compteOuvert = () => (base ? compte : null);
 
 // Ouvre (et migre si besoin) la base du compte. Retourne false si le stockage local est indisponible.
 export function ouvrir(idCompte) {
+  versionMessages++;
   if (!idCompte || !disponible()) return Promise.resolve(false);
   if (compte === idCompte && (base || ouverture)) return ouverture || Promise.resolve(true);
   fermer();
@@ -85,6 +86,7 @@ export function ouvrir(idCompte) {
 }
 
 export function fermer() {
+  versionMessages++;
   if (base) base.close();
   base = null; compte = null;
 }
@@ -95,6 +97,7 @@ async function operation(magasins, mode, fn, essai = 0) {
   if (!base) return null;
   try {
     const tx = base.transaction(magasins, mode);
+    if (mode === "readwrite" && magasins.includes("messages")) versionMessages++;
     const res = await fn(tx);
     await finie(tx);
     return res;
@@ -108,6 +111,7 @@ async function operation(magasins, mode, fn, essai = 0) {
 }
 
 // ---------- Messages confirmés ----------
+export let versionMessages = 0;   // augmente à chaque écriture : les listes gardées en mémoire se relisent
 // reply_to (réponse) et supprime (supprimé pour tout le monde : le texte n'est JAMAIS conservé sur l'appareil).
 const propre = (m) => ({ id: m.id, sender_id: m.sender_id, body: m.supprime ? "" : m.body, created_at: m.created_at,
   lu: Boolean(m.lu), distribue: Boolean(m.distribue), reply_to: m.reply_to || null, supprime: Boolean(m.supprime),
@@ -163,6 +167,7 @@ export function elaguer(garder = MAX_MESSAGES) {
   return new Promise((ok) => {
     try {
       const tx = base.transaction(["messages"], "readwrite");
+      versionMessages++;
       const st = tx.objectStore("messages");
       let retires = 0;
       const rc = st.count();

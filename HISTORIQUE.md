@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.42.0
+
+- Moteur : Souvenirs et Musique ne relisent l’historique que s’il a changé.
+- Lecteur de musique et petites fenêtres sortis de `chat-galeries.js` (`lecteur.js`, `surcouche.js`). Apparence inchangée.
+
 ## V0.41.0
 
 - Page « Musique » (Accueil) : onglets Tout, Favoris, Reçues et Envoyées, « Tout écouter », aléatoire, favoris et « Ouvrir dans la discussion ».

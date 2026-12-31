@@ -420,3 +420,17 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .sv-diapo { position: fixed; inset: 0; z-index: 96; background: #000; }
 .sv-diapo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .sv-fermer { position: absolute; z-index: 1; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; }
+
+/* Page Musique */
+.pm { padding-bottom: 24px; }
+.pm button { font: inherit; color: inherit; box-shadow: none; }
+.pm-actions { display: flex; gap: 10px; margin: 8px 0; }
+.pm-actions button { flex: 1; min-height: 44px; border: 1px solid var(--bordure); border-radius: 12px; background: none; }
+.pm .pm-actions .pm-principal { border-color: var(--c700); background: var(--c700); color: var(--c-fff); }
+.pm-ligne { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--bordure); }
+.pm-titre { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 10px 0; border: 0; background: none; text-align: left; }
+.pm-titre strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-titre small { color: var(--gris); }
+.pm-icone { flex: 0 0 40px; width: 40px; height: 40px; padding: 9px; border: 0; background: none; }
+.pm-icone svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.pm-icone.actif svg { fill: var(--c700); stroke: var(--c700); }

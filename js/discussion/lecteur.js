@@ -95,7 +95,6 @@ export function ouvrirLecteur(morceaux, chemin, { seul = false, sous = null, rep
       if (choisi !== undefined) b.setAttribute("aria-pressed", String(choisi));
       return b;
     })]);
-    fond.lastElementChild.firstElementChild.classList.add("lm-menu");
   }
   let triActif = null;
   const dates = () => new Map(messagesDocuments(true).map((m) => [m.chemin, new Date(m.created_at).getTime()]));

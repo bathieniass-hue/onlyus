@@ -21,6 +21,7 @@ export const svg = (trace) => `<svg class="vg-ico" viewBox="0 0 24 24" aria-hidd
 // Fond un peu sombre + panneau : toucher à côté ferme seulement (rien d'autre ne réagit).
 export function surcouche(hote, classe, contenu, apres = () => {}) {
   const panneau = el("div", { class: classe }, ...contenu);
+  if (classe === "vg-tri" && !panneau.querySelector(":scope > .vf-poignee")) panneau.prepend(el("i", { class: "vf-poignee", "aria-hidden": "true" }));
   const fond = el("div", { class: "vg-fond" }, panneau);
   let ouvert = true;
   const fermer = () => { if (!ouvert) return; ouvert = false; apres(); fond.classList.remove("ouvert"); setTimeout(() => fond.remove(), 220); };

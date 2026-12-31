@@ -1,7 +1,20 @@
-// Petite fenêtre au-dessus d’un écran : fond assombri, fermeture au toucher, au glissement ou par Retour.
+// Éléments d’interface communs (onglets, bouton à icône) et petite fenêtre au-dessus d’un écran : fond assombri, fermeture au toucher, au glissement ou par Retour.
 import { el } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
 
+// Rangée d’onglets ; le premier est choisi au départ. liste : [[clé, nom], …]
+export function onglets(liste, choisir, classe = "") {
+  const boutons = liste.map(([cle, nom], i) => el("button", { type: "button", role: "tab", "aria-selected": String(!i), text: nom, onclick: (e) => {
+    for (const x of boutons) x.setAttribute("aria-selected", String(x === e.currentTarget));
+    choisir(cle);
+  } }));
+  return el("div", { class: `vg-onglets ${classe}`.trim(), role: "tablist" }, ...boutons);
+}
+export function boutonIcone(classe, libelle, dessin, faire) {
+  const b = el("button", { type: "button", class: classe, "aria-label": libelle, onclick: faire });
+  b.innerHTML = dessin;
+  return b;
+}
 export const volet_vide = (texte) => el("p", { class: "volet-vide", text: texte });
 export const svg = (trace) => `<svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
 

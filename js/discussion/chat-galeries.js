@@ -13,7 +13,8 @@ import { sb } from "../outils/supabase.js";
 import { retirer, garderCopie, oublies } from "./pieces.js";
 import * as local from "../outils/local-db.js";
 import { msgs, masques } from "./chat-partage.js";
-import { surcouche, svg, volet_vide } from "./surcouche.js";
+import { surcouche, svg, volet_vide, onglets } from "./surcouche.js";
+import { versMessage } from "./historique.js";
 import { ouvrirLecteur } from "./lecteur.js";
 import { images } from "./coupe.js";
 import { messageDePhoto, ouvrirPhoto, auteurDe, ligneApercu, apercuDe, miniature, messagesPhotos, cheminDe } from "./chat-bulles.js";
@@ -65,14 +66,7 @@ async function creerVignette(chemin) {
   } catch { return photos.urlPhoto(chemin); }   // navigateur sans redimensionnement : la photo entière, comme avant
 }
 const garde = (onglet, m, cle) => onglet === "tout" || (onglet === "favoris" ? lireFavoris().has(cle) : Boolean(m) && (m.sender_id === state.me.id) === (onglet === "envoye"));
-function barreOnglets(choisir) {
-  const boutons = [["tout", "Tout"], ["favoris", "Favoris"], ["recu", "Reçu"], ["envoye", "Envoyé"]].map(([cle, nom], i) =>
-    el("button", { type: "button", role: "tab", "aria-selected": String(!i), text: nom, onclick: (e) => {
-      for (const x of boutons) x.setAttribute("aria-selected", String(x === e.currentTarget));
-      choisir(cle);
-    } }));
-  return el("div", { class: "vg-onglets", role: "tablist" }, ...boutons);
-}
+const barreOnglets = (choisir) => onglets([["tout", "Tout"], ["favoris", "Favoris"], ["recu", "Reçu"], ["envoye", "Envoyé"]], choisir);
 const parJour = (liste, quand, faire) => {
   let dernier = "";
   return liste.flatMap((x) => {
@@ -102,7 +96,6 @@ function caseDocument(audio) {
   c.innerHTML = svg(audio ? '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>' : '<path d="M14 3H6v18h12V7zM14 3v4h4M9 13h6M9 17h6"/>');
   return c;
 }
-const versMessage = (id) => ouvrirPuis(() => allerAuMessage(id));
 // « ⋮ » d'une barre de sélection : Renvoyer, et « Ouvrir dans la discussion » si un seul élément est choisi.
 function troisPoints(hote, renvoyer, unSeul = () => null) {
   const b = el("button", { type: "button", class: "vg-btn vg-trois", "aria-label": "Plus d'options", onclick: () => {
@@ -659,12 +652,9 @@ export function voletFavoris({ envoyer }) {
     trier: (m) => { ancien = m === "ancien"; dessiner(); },
   }));
   tete.append(barre);
-  const onglets = [["tout", "Tout"], ["message", "Messages"], ["photo", "Photos"], ["sticker", "Stickers"], ["musique", "Musique"], ["fichier", "Fichiers"]].map(([cle, nom], i) =>
-    el("button", { type: "button", role: "tab", "aria-selected": String(!i), text: nom, onclick: (e) => {
-      for (const b of onglets) b.setAttribute("aria-selected", String(b === e.currentTarget));
-      onglet = cle; quitter();
-    } }));
-  corps.append(el("div", { class: "vg-onglets fav-onglets", role: "tablist" }, ...onglets), liste);
+  const filtres = onglets([["tout", "Tout"], ["message", "Messages"], ["photo", "Photos"], ["sticker", "Stickers"], ["musique", "Musique"], ["fichier", "Fichiers"]],
+    (cle) => { onglet = cle; quitter(); }, "fav-onglets");
+  corps.append(filtres, liste);
 
   function quitter() { choisis.clear(); dessiner(); }
   function basculer(x, forcer = false) {

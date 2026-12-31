@@ -1,22 +1,17 @@
 // Page Musique (Accueil) : toutes les musiques partagées, ouvertes dans le lecteur.
 import { el, heure, lireFavoris, basculerFavoris } from "../outils/ui.js";
-import { CONVERSATION, naviguer } from "../outils/navigation.js";
 import { state } from "../outils/state.js";
-import { lireHistorique } from "./historique.js";
+import { lireHistorique, versMessage } from "./historique.js";
 import * as fichiers from "./fichiers.js";
 import { cheminDe } from "./chat-bulles.js";
 import { ouvrirVolet } from "./volet.js";
+import { onglets, boutonIcone } from "./surcouche.js";
 import { ouvrirLecteur } from "./lecteur.js";
-import { allerAuMessage } from "./chat-actions.js";
 
 const lireMusiques = async () => (await lireHistorique())
   .filter((m) => fichiers.documentDe(cheminDe(m))?.audio)
   .map((m) => ({ id: m.id, moi: m.sender_id === state.user.id, quand: m.created_at, chemin: cheminDe(m), nom: fichiers.documentDe(cheminDe(m)).nom }));
-function icone(classe, libelle, trace, faire) {
-  const b = el("button", { type: "button", class: classe, "aria-label": libelle, onclick: faire });
-  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;
-  return b;
-}
+const icone = (classe, libelle, trace, faire) => boutonIcone(classe, libelle, `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`, faire);
 const COEUR = '<path d="M12 20S4 15 4 9.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500C20 15 12 20 12 20z"/>';
 const BULLE = '<path d="M4 5h16v11H9l-5 4z"/>';
 
@@ -25,7 +20,6 @@ export function ouvrirPageMusique() {
   const zone = el("div", { class: "pm" });
   let tous = null, onglet = "tout";
   const jouer = (liste, chemin) => ouvrirLecteur(liste.map((x) => ({ chemin: x.chemin, nom: x.nom })), chemin);
-  const voir = (id) => { addEventListener("hashchange", () => setTimeout(() => allerAuMessage(id)), { once: true }); naviguer(CONVERSATION); };
   const vide = (texte) => el("p", { class: "volet-vide", text: texte });
 
   function dessiner() {
@@ -48,16 +42,12 @@ export function ouvrirPageMusique() {
           el("button", { type: "button", class: "pm-titre", onclick: () => jouer(liste, x.chemin) },
             el("strong", { text: x.nom }),
             el("small", { text: `${x.moi ? "Vous" : state.partner?.display_name || "Ma moitié"} · ${new Date(x.quand).toLocaleDateString("fr-FR")} ${heure(x.quand)}` })),
-          coeur, icone("pm-icone", "Ouvrir dans la discussion", BULLE, () => { fermer(); voir(x.id); }));
+          coeur, icone("pm-icone", "Ouvrir dans la discussion", BULLE, () => { fermer(); versMessage(x.id); }));
       }));
   }
 
-  const boutons = [["tout", "Tout"], ["favoris", "Favoris"], ["recu", "Reçues"], ["moi", "Envoyées"]].map(([cle, nom], i) =>
-    el("button", { type: "button", role: "tab", "aria-selected": String(!i), text: nom, onclick: (e) => {
-      for (const x of boutons) x.setAttribute("aria-selected", String(x === e.currentTarget));
-      onglet = cle; dessiner();
-    } }));
+  const filtres = onglets([["tout", "Tout"], ["favoris", "Favoris"], ["recu", "Reçues"], ["moi", "Envoyées"]], (cle) => { onglet = cle; dessiner(); });
   zone.append(vide("Chargement…"));
-  corps.append(el("div", { class: "vg-onglets", role: "tablist" }, ...boutons), zone);
+  corps.append(filtres, zone);
   lireMusiques().then((l) => { tous = l; dessiner(); }, () => zone.replaceChildren(vide("Musique indisponible.")));
 }

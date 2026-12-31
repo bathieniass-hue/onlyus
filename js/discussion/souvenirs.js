@@ -1,15 +1,14 @@
 // Souvenirs : les photos de la discussion, regroupées par date, moments et envois.
 import { el, toast, lireFavoris } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
-import { lireHistorique } from "./historique.js";
+import { lireHistorique, versMessage } from "./historique.js";
 import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
 import { ouvrirPhoto, cheminDe } from "./chat-bulles.js";
 import { ouvrirVolet } from "./volet.js";
+import { onglets, boutonIcone } from "./surcouche.js";
 import { vignette } from "./chat-galeries.js";
-import { allerAuMessage } from "./chat-actions.js";
-import { CONVERSATION, naviguer } from "../outils/navigation.js";
 
 const quand = (m) => new Date(m.created_at);
 const nb = (l) => `${l.length} photo${l.length > 1 ? "s" : ""}`;
@@ -73,7 +72,6 @@ export function ouvrirSouvenirs() {
   const { corps, tete, fermer } = ouvrirVolet("Souvenirs", { plein: true });
   const zone = el("div", { class: "sv" });
   let tous = null, onglet = "tout", ancien = false, groupe = null;
-  const voir = (id) => { addEventListener("hashchange", () => setTimeout(() => allerAuMessage(id)), { once: true }); naviguer(CONVERSATION); };
   const ordre = (l) => (ancien ? [...l].reverse() : l);
 
   const observer = new IntersectionObserver((entrees) => {
@@ -98,13 +96,13 @@ export function ouvrirSouvenirs() {
     el("button", { type: "button", class: "sv-lecture", "aria-label": "Lancer le diaporama", text: "▶", onclick: () => diaporama(liste) }),
     el("strong", { text: titre }), el("small", { text: `${nb(liste)} • Diaporama` }));
   const grille = (liste) => el("div", { class: "sv-grille" }, ...ordre(liste).map((m) =>
-    el("button", { type: "button", class: "sv-tuile", "aria-label": "Voir la photo", onclick: () => ouvrirPhoto(m, fermer, [...liste].reverse(), voir) }, image(m))));
+    el("button", { type: "button", class: "sv-tuile", "aria-label": "Voir la photo", onclick: () => ouvrirPhoto(m, fermer, [...liste].reverse(), versMessage) }, image(m))));
   const rangee = (titre, classe, contenu) => (contenu.length ? [el("h4", { text: titre }), el("div", { class: classe }, ...contenu)] : []);
   const vide = (texte) => el("p", { class: "volet-vide", text: texte });
 
   function dessiner() {
     observer.disconnect();
-    onglets.hidden = Boolean(groupe);
+    filtres.hidden = Boolean(groupe);
     if (!tous) return;
     if (groupe) return zone.replaceChildren(
       el("div", { class: "sv-titre" }, el("button", { type: "button", text: "‹ Retour", onclick: groupe.retour }), el("h4", { text: groupe.titre })),
@@ -132,21 +130,13 @@ export function ouvrirSouvenirs() {
       el("h4", { text: "Souvenirs récents" }), grille(tous.slice(0, 30)));
   }
 
-  const boutons = [["tout", "Tout"], ["jour", "Ce jour-là"], ["annees", "Années"], ["albums", "Albums"]].map(([cle, nom], i) =>
-    el("button", { type: "button", role: "tab", "aria-selected": String(!i), text: nom, onclick: (e) => {
-      for (const x of boutons) x.setAttribute("aria-selected", String(x === e.currentTarget));
-      onglet = cle; dessiner();
-    } }));
-  const onglets = el("div", { class: "vg-onglets", role: "tablist" }, ...boutons);
-  const outil = (classe, libelle, trace, faire) => {
-    const b = el("button", { type: "button", class: `vg-outil ${classe}`, "aria-label": libelle, onclick: faire });
-    b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${trace}</svg>`;
-    return b;
-  };
+  const filtres = onglets([["tout", "Tout"], ["jour", "Ce jour-là"], ["annees", "Années"], ["albums", "Albums"]], (cle) => { onglet = cle; dessiner(); });
+  const outil = (classe, libelle, trace, faire) => boutonIcone(`vg-outil ${classe}`, libelle,
+    `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${trace}</svg>`, faire);
   tete.append(
     outil("vg-loupe", "Rechercher", '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>', () => toast("Recherche : bientôt disponible", "info")),
     outil("vg-plus", "Inverser l’ordre", '<path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/>', () => { ancien = !ancien; toast(ancien ? "Plus anciens d’abord" : "Plus récents d’abord", "info"); dessiner(); }));
   zone.append(vide("Chargement…"));
-  corps.append(onglets, zone);
+  corps.append(filtres, zone);
   lirePhotos().then((l) => { tous = l; dessiner(); }, () => zone.replaceChildren(vide("Souvenirs indisponibles.")));
 }

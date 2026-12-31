@@ -254,7 +254,7 @@ function descripteurPhoto(m, avant) {
 // ensemble (le bloc de la photo ; une photo seule ne défile pas). true (galerie « Photos », écran « Photos ») : toute la discussion.
 function ouvrirPhoto(m, avant = null, toutesLesPhotos = false, voir = null) {
   const bloc = albumDe(m);
-  const toutes = toutesLesPhotos ? messagesPhotos() : bloc ? messagesPhotos().filter((x) => albumDe(x) === bloc) : [m];
+  const toutes = Array.isArray(toutesLesPhotos) ? [...toutesLesPhotos] : toutesLesPhotos ? messagesPhotos() : bloc ? messagesPhotos().filter((x) => albumDe(x) === bloc) : [m];
   let index = toutes.findIndex((x) => x.id === m.id);
   if (index < 0) { toutes.push(m); index = toutes.length - 1; }
   photos.ouvrirVisionneuse({ liste: toutes.map((x) => ({ ...descripteurPhoto(x, avant), onVoir: voir && (() => { photos.fermerAlbum(); voir(x.id); }) })), index, gaucheSuivante: !toutesLesPhotos });

@@ -52,8 +52,15 @@ function ouvrir() {
 const peindre = () => bulle?.classList.toggle("joue", !fichiers.lecteur.paused);
 for (const n of ["play", "pause", "ended"]) fichiers.lecteur.addEventListener(n, peindre);
 
+const CLE_MASQUEE = "onlyus-bulle-masquee";
+export const bulleMasquee = () => { try { return localStorage.getItem(CLE_MASQUEE) === "1"; } catch { return false; } };
+export function masquerBulle(oui) {
+  try { localStorage.setItem(CLE_MASQUEE, oui ? "1" : "0"); } catch { /* non mémorisé */ }
+  if (oui) retirerBulleMusique(); else montrerBulleMusique();
+}
+
 export function montrerBulleMusique() {
-  if (bulle) return;
+  if (bulle || bulleMasquee()) return;
   bulle = el("button", { type: "button", class: "bulle-musique", "aria-label": "Musique" });
   bulle.innerHTML = '<span class="bm-forme"><span class="bm-eau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></span></span>';
   const forme = bulle.firstChild;

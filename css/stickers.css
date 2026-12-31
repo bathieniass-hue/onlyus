@@ -431,3 +431,15 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .pm-icone { flex: 0 0 40px; width: 40px; height: 40px; padding: 9px; border: 0; background: none; }
 .pm-icone svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .pm-icone.actif svg { fill: var(--c700); stroke: var(--c700); }
+
+/* Même langage que l'Accueil : cartes arrondies avec ombre douce, pour Souvenirs, Musique et « Ma moitié » */
+.sv-vedette, .sv-carte, .pm-ligne, .mo-reglages > .mo-carte { border: 0; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); }
+.sv-defile, .sv-cartes { padding: 6px 4px 18px; }
+.sv img { border-radius: 16px; }
+.pm { display: flex; flex-direction: column; gap: 10px; padding-inline: 4px; }
+.pm-ligne { padding: 4px 8px 4px 16px; }
+.pm .pm-actions button, .sv .sv-pastilles button, .mo-medias button, .mo-choix button { border-radius: 18px; }
+.pm-icone svg, .mo-btn svg { stroke-width: 2; stroke-linecap: round; }
+.mo-reglages > .mo-carte { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+.mo-carte h3 { margin: 0; }
+.mo-carte.mo-ligne { flex-direction: row; margin: 0; }

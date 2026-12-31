@@ -2,6 +2,12 @@
 
 Repris des commentaires du code.
 
+## V0.46.0
+
+- Collection : « Vos trésors » avec emblèmes Favoris et Épinglés ; « Compilations » dans Musique.
+- Musique : bouton « Ouvrir dans la discussion » retiré, blocs plus larges, noms longs coupés par « … ».
+- Sous-écrans en grand, avec leur nom en titre ; glisser vers le bas ne les ferme plus.
+
 ## V0.45.0
 
 - Accueil « Souvenirs » et « Musique » : filtres du haut retirés, menu à trois points (tout sélectionner, trier), bande du bas (Photos ou Musique / Collection / +), nouvelle vue Collection.

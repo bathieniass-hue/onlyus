@@ -1,7 +1,8 @@
 // Bulle d'eau flottante : visible partout, déplaçable, se colle au bord le plus proche, ouvre la fenêtre de lecture.
 import { el, toast } from "../outils/ui.js";
 import * as fichiers from "./fichiers.js";
-import { messagesDocuments, ouvrirLecteur, fileMemorisee } from "./chat-galeries.js";
+import { messagesDocuments } from "./chat-galeries.js";
+import { ouvrirLecteur, fileMemorisee } from "./lecteur.js";
 
 const CLE = "onlyus-bulle-musique", MARGE = 8;
 const borner = (v, a, b) => Math.min(b, Math.max(a, v));

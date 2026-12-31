@@ -1,11 +1,10 @@
 // Souvenirs : les photos de la discussion, regroupées par date, moments et envois.
 import { el, toast, lireFavoris } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
-import * as local from "../outils/local-db.js";
+import { lireHistorique } from "./historique.js";
 import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
-import { msgs, masques } from "./chat-partage.js";
 import { ouvrirPhoto, cheminDe } from "./chat-bulles.js";
 import { ouvrirVolet } from "./volet.js";
 import { vignette } from "./chat-galeries.js";
@@ -41,14 +40,10 @@ function envois(tous) {   // photos envoyées ensemble par la même personne (mo
   return g.filter((x) => x.length > 1).reverse();
 }
 
-async function lirePhotos() {
-  const tous = new Map((await local.lireMessages({ limite: 100000 }).catch(() => [])).map((m) => [m.id, m]));
-  for (const m of msgs.values()) tous.set(m.id, m);
-  return [...tous.values()].filter((m) => {
-    const c = cheminDe(m);
-    return c && !m.supprime && !masques.has(m.id) && (!m.statut || m.statut === "ok") && !fichiers.documentDe(c) && !stickers.formeDe(c);
-  }).sort((a, b) => quand(b) - quand(a));
-}
+const lirePhotos = async () => (await lireHistorique()).filter((m) => {
+  const c = cheminDe(m);
+  return c && !fichiers.documentDe(c) && !stickers.formeDe(c);
+});
 
 function diaporama(liste) {
   const images = liste.filter((m) => !photos.estVideo(cheminDe(m))).reverse();

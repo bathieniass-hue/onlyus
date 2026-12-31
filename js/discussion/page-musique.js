@@ -2,22 +2,16 @@
 import { el, heure, lireFavoris, basculerFavoris } from "../outils/ui.js";
 import { CONVERSATION, naviguer } from "../outils/navigation.js";
 import { state } from "../outils/state.js";
-import * as local from "../outils/local-db.js";
+import { lireHistorique } from "./historique.js";
 import * as fichiers from "./fichiers.js";
-import { msgs, masques } from "./chat-partage.js";
 import { cheminDe } from "./chat-bulles.js";
 import { ouvrirVolet } from "./volet.js";
-import { ouvrirLecteur } from "./chat-galeries.js";
+import { ouvrirLecteur } from "./lecteur.js";
 import { allerAuMessage } from "./chat-actions.js";
 
-async function lireMusiques() {
-  const tous = new Map((await local.lireMessages({ limite: 100000 }).catch(() => [])).map((m) => [m.id, m]));
-  for (const m of msgs.values()) tous.set(m.id, m);
-  return [...tous.values()]
-    .filter((m) => !m.supprime && !masques.has(m.id) && (!m.statut || m.statut === "ok") && fichiers.documentDe(cheminDe(m))?.audio)
-    .map((m) => ({ id: m.id, moi: m.sender_id === state.user.id, quand: m.created_at, chemin: cheminDe(m), nom: fichiers.documentDe(cheminDe(m)).nom }))
-    .sort((a, b) => new Date(b.quand) - new Date(a.quand));
-}
+const lireMusiques = async () => (await lireHistorique())
+  .filter((m) => fichiers.documentDe(cheminDe(m))?.audio)
+  .map((m) => ({ id: m.id, moi: m.sender_id === state.user.id, quand: m.created_at, chemin: cheminDe(m), nom: fichiers.documentDe(cheminDe(m)).nom }));
 function icone(classe, libelle, trace, faire) {
   const b = el("button", { type: "button", class: classe, "aria-label": libelle, onclick: faire });
   b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${trace}</svg>`;

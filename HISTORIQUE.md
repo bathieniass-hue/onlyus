@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.45.0
+
+- Accueil « Souvenirs » et « Musique » : filtres du haut retirés, menu à trois points (tout sélectionner, trier), bande du bas (Photos ou Musique / Collection / +), nouvelle vue Collection.
+
 ## V0.44.0
 
 - Design : Souvenirs, Musique et « Ma moitié » reprennent les cartes arrondies de l’Accueil.

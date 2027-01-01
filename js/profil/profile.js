@@ -31,7 +31,7 @@ let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Modifier le profil", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
-  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["verrouillage", "Verrouillage", "Code et empreinte"], ["musique", "Musique", "Ajout à la bibliothèque"], ["maj", "Mise à jour", "Version de l'application"]];
+  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["verrouillage", "Verrouillage", "Code et empreinte"], ["musique", "Bibliothèque", "Photos et musiques"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
 // icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
@@ -152,7 +152,7 @@ function rendre() {
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
     verrouillage: () => [creerEcranVerrou()],
-    musique: () => [creerCarteMusique()],
+    musique: () => [creerCarteBibliotheque()],
     maj: () => [creerEcranMaj()],
     ...Object.fromEntries(Object.entries(ECRANS).map(([id, ecran]) => [id, () => [ecran()]])),
     appareils: () => [
@@ -273,18 +273,20 @@ async function retirerPhoto() {
   if (ok) toast("Photo de profil supprimée.", "succes");
 }
 
-// ---------- Musique : ajout à la bibliothèque (réglages propres à ce téléphone) ----------
-function creerCarteMusique() {
+// ---------- Bibliothèque : ajout des photos et musiques (réglages propres à ce téléphone) ----------
+function creerCarteBibliotheque() {
   const ligne = (nom, titre, detail) => {
-    const champ = el("input", { type: "checkbox", role: "switch", id: `reglage-musique-${nom}`, class: "interrupteur",
+    const champ = el("input", { type: "checkbox", role: "switch", id: `reglage-biblio-${nom}`, class: "interrupteur",
       onchange: () => bibliotheque.regler(nom, champ.checked) });
     champ.checked = bibliotheque.reglages()[nom];
     return el("label", { class: "reglage", for: champ.id }, iconeEntree("musique"),
       el("span", { class: "reglage-texte" }, el("strong", { text: titre }), el("small", { class: "discret", text: detail })), champ);
   };
   return el("article", { class: "carte" },
-    ligne("auto", "Ajouter les musiques reçues", "Les nouvelles vont directement dans ma bibliothèque."),
-    ligne("enregistrer", "Ajouter en enregistrant", "« Télécharger » une musique l’ajoute aussi à ma bibliothèque."));
+    ligne("autoPhotos", "Ajouter les photos reçues", "Les nouvelles vont directement dans mes Souvenirs."),
+    ligne("enregistrerPhotos", "Ajouter les photos enregistrées", "« Télécharger » une photo l’ajoute aussi à mes Souvenirs."),
+    ligne("auto", "Ajouter les musiques reçues", "Les nouvelles vont directement dans ma Musique."),
+    ligne("enregistrer", "Ajouter les musiques enregistrées", "« Télécharger » une musique l’ajoute aussi à ma Musique."));
 }
 
 // ---------- Confidentialité : confirmations de lecture ----------

@@ -2,6 +2,13 @@
 
 Repris des commentaires du code.
 
+## V0.50.0
+
+- Case « + » en première place (photos et musiques) ; les éléments glissent vers leur nouvelle place.
+- Position de défilement gardée (page et bandes).
+- Marque triangle sur les vidéos.
+- Albums / compilations : par mois, puis par deux mois à partir de juin, puis par année ; création à la main.
+
 ## V0.49.0
 
 - Visionneuse : balayage entre photos sans coupure ; un geste en biais ne ferme plus.

@@ -2,6 +2,14 @@
 
 Repris des commentaires du code.
 
+## V0.48.0
+
+- Musique : sélection avec favori, épingler, télécharger, partager, supprimer et renvoyer ; fond bleu clair sans cadre.
+- Souvenirs : sélectionner une photo ne recharge plus les autres.
+- Glisser vers le haut sur les grands blocs agrandit la fenêtre.
+- « + » ajoute à Souvenirs ou Musique, sur ce téléphone, sans rien envoyer.
+- Bande du bas en blanc légèrement assombri.
+
 ## V0.47.0
 
 - Souvenirs : sélection comme dans la discussion (favori, télécharger, partager, supprimer, renvoyer).

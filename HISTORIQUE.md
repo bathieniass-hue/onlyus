@@ -2,6 +2,12 @@
 
 Repris des commentaires du code.
 
+## V0.51.0
+
+- Albums, « Dans la discussion » et Personnes : blocs verticaux, image plein cadre et nom à l'intérieur.
+- « Récents » remplacé par « Dans la discussion » (sans les ajouts faits avec « + »).
+- Texte de la case d'ajout centré ; grand cadre d'ajout du haut retiré.
+
 ## V0.50.0
 
 - Case « + » en première place (photos et musiques) ; les éléments glissent vers leur nouvelle place.

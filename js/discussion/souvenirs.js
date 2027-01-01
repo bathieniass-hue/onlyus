@@ -54,10 +54,15 @@ function periode(m) {
 // Position de défilement gardée par page et par vue, même après fermeture de la fenêtre.
 const memoires = { Souvenirs: { vue: "tout", places: new Map() }, Musique: { vue: "tout", places: new Map() } };
 
+// Supprimés « définitivement » depuis un album : masqués de Souvenirs sur ce téléphone, le message reste dans la discussion.
+const cleRetires = () => `onlyus-souvenirs-retires-${state.user.id}`;
+function lireRetires() { try { return new Set(JSON.parse(localStorage.getItem(cleRetires()) || "[]")); } catch { return new Set(); } }
+
 const lireMedias = async (musique) => [...await lireHistorique(), ...await ajouts.lire().catch(() => [])]
   .sort((a, b) => quand(b) - quand(a)).filter((m) => {
+  const retires = lireRetires();
   const c = cheminDe(m);
-  if (!c) return false;
+  if (!c || retires.has(c)) return false;
   return musique ? Boolean(fichiers.documentDe(c)?.audio) : !fichiers.documentDe(c) && !stickers.formeDe(c);
 });
 // Épingles communes, relues sur l'appareil (la discussion n'est pas forcément ouverte).
@@ -137,6 +142,7 @@ async function epinglerElements(liste, epinglees) {
 }
 
 const NOTE = '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>';
+const IMAGE = '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9.5" r="1.6"/><path d="m4 18 5-5 4 4 3-3 4 4"/>';
 const COEUR = '<path d="M12 20S4 15 4 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 8 2.5C20 15 12 20 12 20z"/>';
 // Emblèmes des cartes « Favoris » et « Épinglés ».
 const embleme = (id, clair, fonce, dessin) => `<svg viewBox="0 0 120 80" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${clair}"/><stop offset="1" stop-color="${fonce}"/></linearGradient></defs>
@@ -256,7 +262,7 @@ function ouvrirPage(musique) {
   const fondDe = (trace) => { const n = el("span", { class: "am-note" }); n.innerHTML = svg(trace); return n; };
   const carteAlbum = (a) => {
     const l = contenuDe(a);
-    return haute(a.nom, nb(l), l.length ? visuel(l[0]) : fondDe(NOTE), () => montrerAlbum(a), l.length ? marqueVideo(l[0]) : []);
+    return haute(a.nom, nb(l), l.length ? visuel(l[0]) : fondDe(musique ? NOTE : IMAGE), () => montrerAlbum(a), l.length ? marqueVideo(l[0]) : []);
   };
   const cartesAlbums = () => [...albums.map(carteAlbum), ...parPeriode().map(([t, l]) =>
     haute(t, nb(l), visuel(l[0]), () => ouvrirGroupe(t, () => tous.filter((m) => periode(m) === t)), marqueVideo(l[0])))];
@@ -271,17 +277,7 @@ function ouvrirPage(musique) {
         const url = photos.estVideo(cheminDe(m)) ? await vignette(cheminDe(m)) : await photos.urlPhoto(cheminDe(m));
         return el("img", { src: url || "", alt: "" });
       },
-      grille: (liste, redessiner) => {
-        const g = el("div", { class: musique ? "am-liste" : "am-grille" }, ...liste.map((m) => {
-          const b = el("button", { type: "button", class: musique ? "am-ligne am-titre" : "am-tuile", "aria-label": musique ? nom(m) : "Voir la photo",
-            onclick: () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, liste, null, (d, x) => ({ ...d, legende: "", onRepondre: null,
-              onSupprimer: async () => { await supprimerElements([x]); await charger(); redessiner(); } }))) },
-            visuel(m), ...marqueVideo(m), ...(musique ? [el("strong", { text: nom(m) })] : []));
-          return b;
-        }));
-        g.classList.add("am");
-        return g;
-      },
+      grille: (liste, redessiner) => grilleAlbum(a, liste, redessiner, ecran),
       ajouter: () => choisirFichiers(async (chemins) => {
         a.chemins.push(...chemins);
         await ajouts.sauverAlbum(a);
@@ -306,6 +302,97 @@ function ouvrirPage(musique) {
       },
       ferme: () => { if (zone.isConnected) charger(); },
     });
+  }
+
+  // Dans un album : « de l'album » ou « définitivement » (de tout Souvenirs, jamais de la discussion).
+  async function retirerDeLAlbum(a, liste) {
+    const choix = await menus.choisir({
+      titre: `Supprimer ${nb(liste)} ?`,
+      texte: "« Définitivement » les enlève de tout Souvenirs. Ce qui a été envoyé dans la discussion y reste.",
+      choix: [{ id: "album", libelle: "Supprimer de l'album" }, { id: "tout", libelle: "Supprimer définitivement" }],
+    });
+    if (!choix) return false;
+    const chemins = new Set(liste.map(cheminDe));
+    const enlever = async (x) => { x.chemins = x.chemins.filter((c) => !chemins.has(c)); await ajouts.sauverAlbum(x); };
+    try {
+      if (choix === "album") await enlever(a);
+      else {
+        for (const x of await ajouts.lireAlbums(musique)) if (x.id !== a.id && x.chemins.some((c) => chemins.has(c))) await enlever(x);
+        await enlever(a);
+        const perso = liste.filter((m) => m.local).map(cheminDe);
+        if (perso.length) { fichiers.arreter(perso); await ajouts.retirer(perso); perso.forEach(photos.oublier); }
+        localStorage.setItem(cleRetires(), JSON.stringify([...new Set([...lireRetires(), ...liste.filter((m) => !m.local).map(cheminDe)])]));
+      }
+    } catch { toast("Suppression impossible.", "erreur"); return false; }
+    await charger();
+    return true;
+  }
+
+  // Éléments d'un album, avec sélection par appui long. La barre du haut n'apparaît qu'une fois un élément choisi.
+  function grilleAlbum(a, liste, redessiner, ecran) {
+    const coches = new Set(), prets = new Map();
+    let posee = false;
+    const pris = () => liste.filter((m) => coches.has(m.id));
+    const enFichier = (b, m, k) => (musique ? new File([b], nom(m), { type: b.type }) : photos.enFichier(b, `onlyus-${k + 1}-${Date.now()}`));
+    const prepares = () => {
+      const l = pris().map((m) => prets.get(m.id));
+      if (l.every(Boolean)) return l;
+      toast("Chargement en cours…", "info");
+      return null;
+    };
+    const finir = () => { coches.clear(); maj(); };
+    const basculer = (id) => { if (!coches.delete(id)) coches.add(id); maj(); };
+    const compte = el("span", { class: "vg-nb" });
+    const action = (libelle, icone, faire) => {
+      const b = boutonIcone("vg-btn", libelle, ICONES[libelle] ? svg(ICONES[libelle]) : "", faire);
+      if (!b.firstChild) b.append(menus.icone(icone, 22));
+      return b;
+    };
+    const favori = action("Favori", "favori", () => { basculerFavoris(pris().map(cleFavori)); finir(); charger(); });
+    const barreAlbum = el("div", { class: "vg-barre al-barre", hidden: true },
+      boutonRetour("Annuler la sélection", finir), compte, favori,
+      musique ? action("Épingler", "epingler", async () => { await epinglerElements(pris(), epinglees); finir(); charger(); }) : "",
+      action("Télécharger", "telecharger", () => { const l = prepares(); if (l) { telechargerFichiers(l); finir(); } }),
+      action("Partager", "partager", async () => {
+        const l = prepares();
+        if (!l) return;
+        try {
+          if (navigator.canShare?.({ files: l })) await navigator.share({ files: l });
+          else telechargerFichiers(l);
+        } catch (e) { if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
+      }),
+      action("Supprimer", "supprimer", async () => { if (await retirerDeLAlbum(a, pris())) redessiner(); }),
+      troisPoints(() => ecran.noeud, async () => {
+        const l = prepares();
+        if (!l) return;
+        ecran.fermer();
+        fermer();
+        if (musique) envoyerFichiers(l); else envoyerPhotos(l);
+      }));
+    const tuiles = liste.map((m) => {
+      const b = el("button", { type: "button", "data-id": m.id, class: musique ? "am-ligne am-titre" : "am-tuile", "aria-pressed": "false", "aria-label": musique ? nom(m) : "Voir la photo" },
+        visuel(m), ...marqueVideo(m), ...(musique ? [el("strong", { text: nom(m) })] : [el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" })]));
+      touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, liste, null, (d, x) => ({ ...d, legende: "", onRepondre: null,
+        onSupprimer: async () => { if (await retirerDeLAlbum(a, [x])) redessiner(); } }))), () => basculer(m.id), () => coches.size > 0);
+      return b;
+    });
+    function maj() {
+      for (const b of tuiles) {
+        const oui = coches.has(b.dataset.id);
+        b.classList.toggle("choisi", oui);
+        b.setAttribute("aria-pressed", String(oui));
+      }
+      barreAlbum.hidden = !coches.size;
+      if (!coches.size) { posee = false; return; }
+      compte.textContent = String(coches.size);
+      favori.setAttribute("aria-pressed", String(pris().every((m) => lireFavoris().has(cleFavori(m)))));
+      if (!posee) { posee = true; couche(finir, () => coches.size > 0 && barreAlbum.isConnected); }   // Retour du téléphone
+      pris().forEach((m, k) => {
+        if (!prets.has(m.id)) photos.blobPhoto(cheminDe(m)).then((b) => { if (b) prets.set(m.id, enFichier(b, m, k)); }).catch(() => {});
+      });
+    }
+    ecran.noeud.append(barreAlbum);
+    return el("div", { class: `am ${musique ? "am-liste" : "am-grille"}` }, ...tuiles);
   }
 
   function premiere() {

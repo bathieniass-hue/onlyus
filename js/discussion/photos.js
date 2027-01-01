@@ -5,6 +5,7 @@
 // - visionneuse plein écran UNIQUE pour toute l'application (V0.16.9) : liste de photos, balayage gauche/droite pour
 //   changer de photo, haut/bas pour fermer, répondre, renvoyer, partager, supprimer.
 // Aucune donnée de discussion ici : chat.js décide quoi envoyer, afficher ou supprimer.
+import * as ajouts from "./ajouts.js";
 import { sb } from "../outils/supabase.js";
 import { el, toast, lireFavoris, basculerFavoris } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
@@ -114,6 +115,10 @@ export function retenir(chemin, blob) {
 }
 
 async function charger(chemin) {
+  if (chemin.startsWith("local/")) {   // ajouté avec « + » : n'existe que sur ce téléphone
+    const b = await ajouts.lireBlob(chemin);
+    return b ? memoriser(chemin, b) : null;
+  }
   const locale = await local.lirePhoto(chemin);
   if (locale) return memoriser(chemin, locale);
   const { data, error } = await sb.storage.from(BUCKET).download(chemin);

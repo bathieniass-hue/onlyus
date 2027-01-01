@@ -51,17 +51,18 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   const echap = (e) => { if (e.key === "Escape") fermer(); };
 
   // Glissement depuis n'importe où quand le volet est à moitié ; depuis l'en-tête seulement quand il est agrandi (le contenu défile alors).
-  let depart = null, y0 = 0, y = 0, glisse = false, avale = false;
+  let depart = null, departX = 0, y0 = 0, y = 0, glisse = false, avale = false;
   feuille.addEventListener("pointerdown", (e) => {
     avale = false;
     if (fixe) return;
     if (estGrand() && !tete.contains(e.target)) return;
-    depart = e.clientY; y0 = estGrand() ? 0 : yDemi(); y = y0; glisse = false;
+    depart = e.clientY; departX = e.clientX; y0 = estGrand() ? 0 : yDemi(); y = y0; glisse = false;
   });
   feuille.addEventListener("pointermove", (e) => {
     if (depart === null) return;
     const dy = e.clientY - depart;
     if (!glisse && Math.abs(dy) < 8) return;
+    if (!glisse && Math.abs(e.clientX - departX) > Math.abs(dy)) { depart = null; return; }   // geste de côté : défilement des blocs
     if (!glisse) { glisse = true; feuille.setPointerCapture(e.pointerId); feuille.classList.add("glisse"); }
     y = Math.min(haut(), Math.max(0, y0 + dy));
     aller(y);

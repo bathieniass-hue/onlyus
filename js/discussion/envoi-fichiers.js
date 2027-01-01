@@ -7,7 +7,7 @@ const NOTE = '<svg class="vg-ico" viewBox="0 0 24 24" aria-hidden="true"><path d
 let fermerEcran = null, numero = 0, ecouter = null;
 export const definirEcoute = (f) => { ecouter = f; };   // fenêtre de lecture, fournie par les galeries
 
-export function ecranEnvoi(choix, envoyer) {
+export function ecranEnvoi(choix, envoyer, verbe = "Envoyer") {
   fermerEcran?.();
   const liste = choix.filter((f) => {
     const non = fichiers.refus(f);
@@ -25,7 +25,7 @@ export function ecranEnvoi(choix, envoyer) {
     ecran.remove();
     fermerEcran = null;
   };
-  const ecran = el("div", { class: "ev-ecran", role: "dialog", "aria-modal": "true", "aria-label": "Envoi de fichiers" },
+  const ecran = el("div", { class: "ev-ecran", role: "dialog", "aria-modal": "true", "aria-label": `${verbe} des fichiers` },
     el("div", { class: "ev-tete" }, boutonRetour("Retour", () => fermer()), titre), el("div", { class: "ev-corps" }, cadre), bouton);
 
   function ligne(x) {
@@ -47,7 +47,7 @@ export function ecranEnvoi(choix, envoyer) {
   }
   function dessiner() {
     titre.textContent = `${liste.length} élément${liste.length > 1 ? "s" : ""}`;
-    bouton.textContent = `Envoyer (${liste.length})`;
+    bouton.textContent = `${verbe} (${liste.length})`;
     cadre.replaceChildren(...liste.map(ligne));
     fichiers.rafraichirLecture();
   }

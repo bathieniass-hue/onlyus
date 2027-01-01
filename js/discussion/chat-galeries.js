@@ -48,7 +48,7 @@ function vignette(chemin) {
 async function creerVignette(chemin) {
   try {
     if (photos.estVideo(chemin)) {   // vidéo : jamais téléchargée juste pour sa vignette
-      const locale = await local.lirePhoto(chemin);
+      const locale = chemin.startsWith("local/") ? await photos.blobPhoto(chemin) : await local.lirePhoto(chemin);
       const url = locale ? (await images(locale))[0] : null;
       if (url) vignettes.set(chemin, url);
       return url;

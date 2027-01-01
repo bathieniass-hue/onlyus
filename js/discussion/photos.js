@@ -190,8 +190,10 @@ export async function supprimerFichier(chemin) {
 /**
  * Ouvre l'aperçu plein écran. Résout avec la liste [{ blob, w, h, legende }] à envoyer, ou null si annulé.
  */
-export function ouvrirApercu(fichiers) {
-  fichiers = [...fichiers].slice(0, MAX_PHOTOS);
+export function ouvrirApercu(fichiers, { ajout = false } = {}) {   // ajout : Souvenirs (rien n'est envoyé, pas de légende)
+  const max = ajout ? 30 : MAX_PHOTOS;
+  if (ajout && fichiers.length > max) toast(`${max} éléments au maximum à la fois.`, "info");
+  fichiers = [...fichiers].slice(0, max);
   if (!fichiers.length) return Promise.resolve(null);
   return new Promise((fin) => {
     const liste = [];
@@ -355,6 +357,11 @@ export function ouvrirApercu(fichiers) {
       if (!liste.length) return annuler();
       afficher();
     });
+    if (ajout) {
+      legende.closest(".ap-champ").hidden = true;
+      btnEnvoyer.classList.add("ajout"); btnEnvoyer.textContent = "Ajouter"; btnEnvoyer.setAttribute("aria-label", "Ajouter");
+      racine.setAttribute("aria-label", "Aperçu avant l'ajout");
+    }
     document.addEventListener("keydown", touche, true);
     window.addEventListener("hashchange", annuler);
     document.body.append(racine);
@@ -568,9 +575,10 @@ export async function ouvrirVisionneuse(opts) {
     voisine.style.transform = "translateX(0)"; image.style.transform = `translateX(${-dir * L}px)`;
     setTimeout(() => {
       i = cible; afficher();
-      image.style.transition = "none"; image.style.transform = ""; cacherVoisine();
-      void image.offsetWidth;
-      image.style.transition = ""; enAnimation = false;
+      image.style.transition = "none"; image.style.transform = "";
+      // la copie glissée reste affichée tant que la nouvelle photo n'est pas décodée : aucune coupure
+      const prete = img.getAttribute("src") && !img.hidden ? img.decode().catch(() => {}) : Promise.resolve();
+      prete.then(() => { cacherVoisine(); image.style.transition = ""; enAnimation = false; });
     }, 190);
   }
   function sortir(dy) {
@@ -593,7 +601,7 @@ export async function ouvrirVisionneuse(opts) {
     g.dx = t.clientX - g.x; g.dy = t.clientY - g.y;
     if (!g.axe) {
       if (Math.hypot(g.dx, g.dy) < 10) return;
-      g.axe = Math.abs(g.dx) > Math.abs(g.dy) ? "x" : "y";
+      g.axe = Math.abs(g.dy) > Math.abs(g.dx) * 1.5 ? "y" : "x";   // en biais : on change de photo, on ne ferme pas
       aGlisse = true;
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     }

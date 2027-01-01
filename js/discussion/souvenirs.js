@@ -17,6 +17,7 @@ import * as local from "../outils/local-db.js";
 import { state } from "../outils/state.js";
 import { ouvrirLecteur } from "./lecteur.js";
 import { envoyerPhotos, envoyerFichiers } from "./chat-envoi.js";
+import { activerRebonds } from "../outils/rebond.js";
 import { ecranEnvoi } from "./envoi-fichiers.js";
 import { vignette, touchable, troisPoints, ICONES } from "./chat-galeries.js";
 
@@ -80,6 +81,20 @@ function diaporama(liste) {
     minuteur = setTimeout(suivante, url ? 3500 : 300);
   }
   scene.append(el("button", { type: "button", class: "sv-fermer", "aria-label": "Fermer", text: "✕", onclick: fermer }));
+  let y0 = null, dy = 0;   // glisser vers le bas ferme le diaporama
+  scene.addEventListener("touchstart", (e) => { y0 = e.touches[0].clientY; dy = 0; scene.style.transition = "none"; }, { passive: true });
+  scene.addEventListener("touchmove", (e) => {
+    if (y0 === null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    if (e.cancelable) e.preventDefault();
+    scene.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const lacher = () => {
+    y0 = null; scene.style.transition = "transform .2s ease-out";
+    if (dy > 90) { scene.style.transform = "translateY(100%)"; setTimeout(fermer, 200); } else scene.style.transform = "";
+  };
+  scene.addEventListener("touchend", lacher);
+  scene.addEventListener("touchcancel", lacher);
   document.body.append(scene);
   addEventListener("hashchange", fermer);
   couche(fermer, () => ouvert);
@@ -202,6 +217,18 @@ function ouvrirPage(musique) {
     ...(voirPlus ? [el("button", { type: "button", text: "Voir plus", onclick: voirPlus })] : []));
   const defile = (...cartes) => el("div", { class: "am-defile" }, ...cartes);
 
+  const carteAjout = () => {
+    const b = el("button", { type: "button", class: "am-carte am-nouveau", onclick: () => selecteur.click() });
+    b.innerHTML = svg('<path d="M12 5v14M5 12h14"/>');
+    b.append(el("strong", { text: "Ajouter des souvenirs" }), el("small", { text: "Photos et vidéos" }));
+    return b;
+  };
+  const suivant = (faire) => {   // fin d'une bande : même effet que « Voir plus »
+    const b = el("button", { type: "button", class: "am-suivant", "aria-label": "Voir plus", onclick: faire });
+    b.innerHTML = svg('<path d="m9 5 7 7-7 7"/>');
+    return b;
+  };
+
   function premiere() {
     const jour = musique ? [] : ceJourLa(tous);
     const dernier = tous.filter((m) => quand(m).toDateString() === quand(tous[0]).toDateString());
@@ -214,7 +241,9 @@ function ouvrirPage(musique) {
     const moments = ordre(grouper(tous, saison));
     const fins = tous.filter((m) => [0, 6].includes(quand(m).getDay()));
     if (fins.length) moments.push(["Week-ends", fins]);
-    return [defile(grande, ...moments.map(([t, l]) => carte(t, l))), titre(musique ? "Toutes les musiques" : "Toutes les photos"), grille(tous)];
+    const bande = defile(...(musique ? [] : [carteAjout()]), grande, ...moments.map(([t, l]) => carte(t, l)));
+    bande.classList.add("am-une");
+    return [bande, titre(musique ? "Toutes les musiques" : "Toutes les photos"), grille(tous)];
   }
 
   function collection() {
@@ -225,9 +254,9 @@ function ouvrirPage(musique) {
       titre("Vos trésors"),
       el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
       titre("Récents", () => ouvrirGroupe("Récents", () => [...tous])),
-      defile(...tous.slice(0, 10).map((m) => element(m, tous))),
+      defile(...tous.slice(0, 10).map((m) => element(m, tous)), suivant(() => ouvrirGroupe("Récents", () => [...tous]))),
       titre(nomAlbums, albums.length ? () => ouvrirGroupe(nomAlbums, null) : null),
-      albums.length ? defile(...albums.slice(0, 10).map((l) => carte(dateAlbum(l), l))) : vide(`Les ajouts et envois groupés forment ${musique ? "une compilation" : "un album"}.`),
+      albums.length ? defile(...albums.slice(0, 10).map((l) => carte(dateAlbum(l), l)), suivant(() => ouvrirGroupe(nomAlbums, null))) : vide(`Les ajouts et envois groupés forment ${musique ? "une compilation" : "un album"}.`),
       titre("Personnes"),
       el("div", { class: "am-trois" }, personne("Moi"), personne("Ma moitié"), personne("Nous deux")),
     ];
@@ -246,7 +275,7 @@ function ouvrirPage(musique) {
       zone.replaceChildren(
         !groupe.filtre ? el("div", { class: "am-cartes" }, ...ordre(envois(tous)).map((l) => carte(date(l[0]), l)))
           : groupe.filtre().length ? grille(groupe.filtre()) : vide(`Aucune ${mot} ici pour le moment.`));
-    } else if (!tous.length) zone.replaceChildren(vide(musique ? "Aucune musique pour le moment." : "Ajoutez des photos avec +."));
+    } else if (!tous.length) zone.replaceChildren(musique ? vide("Aucune musique pour le moment.") : defile(carteAjout()));
     else zone.replaceChildren(...(vue === "tout" ? premiere() : collection()));
   }
   const charger = () => Promise.all([lireMedias(musique), lireEpinglees().catch(() => new Set())])
@@ -268,7 +297,8 @@ function ouvrirPage(musique) {
     selecteur.value = "";
     if (!liste.length) return;
     if (musique) return ecranEnvoi(liste, ajouter, "Ajouter");
-    ajouter(liste);
+    const prets = await photos.ouvrirApercu(liste, { ajout: true });   // validation : retirer, recadrer, puis « Ajouter »
+    if (prets?.length) ajouter(prets);
   } });
   async function ajouter(liste) {
     const debut = Date.now();
@@ -276,12 +306,9 @@ function ouvrirPage(musique) {
     try {
       for (const f of liste) {
         const id = crypto.randomUUID();
-        const video = f.type.startsWith("video/") || photos.estVideo(f.name);
-        if (!musique && !video && !f.type.startsWith("image/")) continue;
-        const ext = video ? (/mov|quicktime/i.test(`${f.name} ${f.type}`) ? "mov" : "mp4") : "jpg";
-        const chemin = musique ? fichiers.cheminFichier("local", id, f) : `local/${id}.${ext}`;
-        const type = musique ? fichiers.TYPES[fichiers.extensionDe(f.name)] : f.type;
-        await ajouts.enregistrer({ chemin, id, sender_id: state.user.id, created_at: new Date(debut + n).toISOString(), blob: new Blob([f], { type }) });
+        const chemin = musique ? fichiers.cheminFichier("local", id, f) : `local/${id}.${f.ext || "jpg"}`;
+        const blob = musique ? new Blob([f], { type: fichiers.TYPES[fichiers.extensionDe(f.name)] }) : f.blob;
+        await ajouts.enregistrer({ chemin, id, sender_id: state.user.id, created_at: new Date(debut + n).toISOString(), blob });
         n++;
       }
     } catch { toast("Enregistrement impossible : vérifiez la place sur le téléphone.", "erreur"); }
@@ -375,6 +402,7 @@ function ouvrirPage(musique) {
 
   zone.append(vide("Chargement…"));
   corps.append(zone);
+  activerRebonds(corps);
   voile.append(barre);
   charger();
 }

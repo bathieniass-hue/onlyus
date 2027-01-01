@@ -83,11 +83,12 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   feuille.addEventListener("wheel", (e) => { if (fixe) return; if (e.deltaY > 0) agrandir(true); else if (corps.scrollTop <= 0) agrandir(false); }, { passive: true });
 
   // Agrandi et tout en haut du contenu : tirer vers le bas suit le doigt puis ferme le volet ; sinon le contenu défile normalement.
-  let t0 = null, tdy = 0;
-  corps.addEventListener("touchstart", (e) => { t0 = !fixe && estGrand() && corps.scrollTop <= 0 ? e.touches[0].clientY : null; tdy = 0; }, { passive: true });
+  let t0 = null, tx = 0, tdy = 0;
+  corps.addEventListener("touchstart", (e) => { t0 = (!fixe || feuille.retour) && estGrand() && corps.scrollTop <= 0 ? e.touches[0].clientY : null; tx = e.touches[0].clientX; tdy = 0; }, { passive: true });
   corps.addEventListener("touchmove", (e) => {
     if (t0 === null) return;
     tdy = e.touches[0].clientY - t0;
+    if (!feuille.classList.contains("glisse") && Math.abs(e.touches[0].clientX - tx) > Math.abs(tdy)) { t0 = null; return; }   // geste de côté
     if (tdy <= 0 || corps.scrollTop > 0) { if (tdy <= 0) t0 = null; return; }
     if (e.cancelable) e.preventDefault();
     feuille.classList.add("glisse");
@@ -96,7 +97,9 @@ export function ouvrirVolet(titre, { plein = false } = {}) {
   const finTouch = () => {
     if (t0 === null) return;
     t0 = null; feuille.classList.remove("glisse");
-    if (tdy > (plein ? 70 : 100)) fermer(); else aller(0);
+    if (tdy <= (plein ? 70 : 100)) aller(0);
+    else if (fixe) { aller(0); feuille.retour(); }   // sous-écran : retour à la page
+    else fermer();
     tdy = 0;
   };
   corps.addEventListener("touchend", finTouch);

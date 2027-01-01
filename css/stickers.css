@@ -473,3 +473,42 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .visionneuse .ap-scene { touch-action: pinch-zoom; }   /* le navigateur ne coupe plus le balayage */
 .sv-diapo { touch-action: none; }
 .apercu-photo .ap-envoyer.ajout { width: auto; margin-left: auto; padding: 0 28px; border-radius: 30px; font-weight: 700; }
+
+/* Case « + » en première place, marque des vidéos, albums */
+.am .am-case, .am .am-case-musique { display: flex; align-items: center; justify-content: center; gap: 6px; border: 2px dashed var(--c500); color: var(--c700); background: var(--c-fff); box-shadow: none; }
+.am .am-case { flex-direction: column; border-radius: 14px; }
+.am .am-case-musique { min-height: 62px; }
+.am-case svg, .am-case-musique svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2.200; stroke-linecap: round; }
+.am .am-nouvel-album { align-items: center; justify-content: center; border: 2px dashed var(--c500); color: var(--c700); }
+.am-nouvel-album svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.am .am-nouvel-album strong { white-space: normal; text-align: center; }
+.am-carte, .al-ecran .am-tuile { position: relative; }
+.am-video { position: absolute; left: 6px; bottom: 6px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .55); pointer-events: none; }
+.am .am-carte > .am-video { bottom: auto; top: 16px; left: 16px; }
+.am-video svg { width: 16px; height: 16px; fill: #fff; stroke: #fff; stroke-width: 3; stroke-linejoin: round; }
+.al-ecran { position: fixed; inset: 0; z-index: 60; overflow-y: auto; overscroll-behavior: contain; background: var(--c-fff); color: var(--c900); padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+.al-couv { position: relative; height: calc(var(--al-h) * .72); overflow: hidden; background: linear-gradient(160deg, #0369a1, #0b2447); color: #fff; }
+.al-fond { position: absolute; inset: 0; }
+.al-fond img { width: 100%; height: 100%; object-fit: cover; }
+.al-couv:not(.vide) .al-fond::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, .28); }
+.al-note { position: absolute; inset: 0; display: grid; place-items: center; }
+.al-note svg { width: 120px; height: 120px; fill: none; stroke: rgba(255, 255, 255, .3); stroke-width: 1.500; }
+.al-nom { position: absolute; top: calc(var(--al-h) * .34); left: 20px; width: calc(100% - 40px); height: 90px; padding: 0; border: 0; outline: 0; background: transparent; color: #fff; caret-color: #fff; text-align: center; text-transform: uppercase; font-family: "Roboto Condensed", "Arial Narrow", sans-serif-condensed, sans-serif; font-weight: 600; text-shadow: 0 2px 12px rgba(0, 0, 0, .35); }
+.al-nom::placeholder { color: rgba(255, 255, 255, .5); }
+.al-date { position: absolute; top: calc(var(--al-h) * .34 + 92px); left: 0; right: 0; margin: 0; text-align: center; }
+.al-valider { position: absolute; top: calc(var(--al-h) * .34 + 124px); left: 50%; translate: -50% 0; padding: 11px 34px; border: 0; border-radius: 30px; background: #fff; color: #0369a1; font-weight: 700; }
+.al-rond { position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); z-index: 2; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .92); color: #10212b; }
+.al-retour { left: 14px; }
+.al-points { right: 14px; }
+.al-ecran svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.200; stroke-linecap: round; stroke-linejoin: round; }
+.al-ecran .al-note svg { width: 120px; height: 120px; }
+.al-ecran .am-video svg { width: 16px; height: 16px; fill: #fff; stroke: #fff; }
+.al-menu { position: fixed; top: calc(62px + env(safe-area-inset-top, 0px)); right: 14px; z-index: 3; background: var(--c-fff); border-radius: 16px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); }
+.al-menu button { padding: 14px 20px; border: 0; background: none; color: var(--c900); }
+.al-contenu .am { padding: 4px 0; }
+.al-grand { display: block; width: 100%; margin: 0; padding: 20px; border: 0; background: var(--c700); color: #fff; font-size: 1.05rem; font-weight: 700; }
+.al-pilule { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 2; display: flex; gap: 14px; padding: 10px 18px; border-radius: 40px; background: color-mix(in srgb, var(--c-fff) 88%, var(--c900)); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.al-outil { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--c900); }
+.al-grand[hidden], .al-pilule[hidden], .al-valider[hidden], .al-menu[hidden], .al-points[hidden] { display: none; }
+.al-ecran .al-nom:focus, .al-ecran .al-nom:focus-visible { outline: 0; border: 0; box-shadow: none; }
+.al-ecran .al-note { align-content: start; padding-top: calc(var(--al-h) * .14); }   /* la note reste au-dessus du nom */

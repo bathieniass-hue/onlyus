@@ -2,6 +2,12 @@
 
 Repris des commentaires du code.
 
+## V0.53.0
+
+- Albums : balayage dans le bon sens.
+- Compilations : couverture réduite, morceaux affichés comme dans Musique.
+- Souvenirs : Personnes actif (Moi, Ma moitié, Nous deux), rangée défilante, photo de profil ; ajout à la main.
+
 ## V0.52.0
 
 - Albums : sélection par appui long ; « Supprimer de l'album » ou « Supprimer définitivement » (la discussion est gardée).

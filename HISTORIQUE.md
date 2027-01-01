@@ -2,6 +2,12 @@
 
 Repris des commentaires du code.
 
+## V0.52.0
+
+- Albums : sélection par appui long ; « Supprimer de l'album » ou « Supprimer définitivement » (la discussion est gardée).
+- Album vide : message, nouveau bouton d'ajout ; icône photo dans Souvenirs.
+- Fermer le clavier valide le nom de l'album.
+
 ## V0.51.0
 
 - Albums, « Dans la discussion » et Personnes : blocs verticaux, image plein cadre et nom à l'intérieur.

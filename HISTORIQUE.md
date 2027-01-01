@@ -2,6 +2,14 @@
 
 Repris des commentaires du code.
 
+## V0.49.0
+
+- Visionneuse : balayage entre photos sans coupure ; un geste en biais ne ferme plus.
+- Rebond en fin de défilement (Souvenirs et Musique).
+- Bande du bas plus visible ; grande bande du haut à hauteur égale, noms sur une ligne.
+- Carte « Ajouter des souvenirs » en premier ; aperçu avant l'ajout des photos.
+- Glisser vers le bas ferme un sous-écran et le diaporama ; flèche en fin de « Récents » et « Albums ».
+
 ## V0.48.0
 
 - Musique : sélection avec favori, épingler, télécharger, partager, supprimer et renvoyer ; fond bleu clair sans cadre.

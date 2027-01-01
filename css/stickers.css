@@ -400,6 +400,7 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am img { display: block; width: 100%; height: 100%; object-fit: cover; background: var(--c100); border-radius: 14px; }
 .am-titre-rang { display: flex; align-items: center; gap: 12px; margin: 16px 0 8px; }
 .am .am-titre-rang button { width: auto; padding: 6px 0; color: var(--c700); font-weight: 600; }
+.volet-feuille:not(.grand) .am-defile { touch-action: pan-x; }   /* glisser vers le haut sur les blocs agrandit la fenêtre */
 .am-defile { display: flex; align-items: stretch; gap: 10px; overflow-x: auto; padding: 6px 4px 14px; touch-action: pan-x pan-y; }
 .am .am-carte { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 10px; border-radius: 22px; background: var(--c-fff); box-shadow: 0 8px 22px rgba(10, 76, 171, .14); text-align: left; }
 .am small { color: var(--gris); }
@@ -425,7 +426,7 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am-titre .am-note { flex: 0 0 40px; height: 40px; }
 .am-titre > span:last-child { min-width: 0; display: flex; flex-direction: column; }
 .am-titre strong, .am-titre small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.am .am-titre.choisi { outline: 2px solid var(--c700); border-radius: 16px; }
+.am .am-ligne.choisi { background: var(--c100); box-shadow: none; }
 .am-icone { flex: 0 0 40px; height: 40px; padding: 8px; }
 .am-icone.actif svg { fill: var(--c700); stroke: var(--c700); }
 .am-deux, .am-cartes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -433,10 +434,10 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am .am-trois .am-carte { min-height: 80px; align-items: center; text-align: center; }
 
 /* Bande flottante du bas */
-.am-barre, .am-choix { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); }
-.am-barre[hidden], .am-choix[hidden], .volet:has(.vg-fond) > .am-barre, .volet:has(.vg-fond) > .am-choix { display: none; }
-.am-barre button, .am-choix button { font: inherit; border: 0; background: none; box-shadow: none; }
-.am-glisseur, .am-choix, .am-barre .am-ajouter { background: var(--c-fff); border-radius: 30px; box-shadow: 0 8px 24px rgba(10, 76, 171, .25); }
+.am-barre { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); }
+.am-barre[hidden], .volet:has(.vg-fond) > .am-barre { display: none; }
+.am-barre button { font: inherit; border: 0; background: none; box-shadow: none; }
+.am-glisseur, .am-barre .am-ajouter { background: color-mix(in srgb, var(--c-fff) 92%, var(--c900)); border-radius: 30px; box-shadow: 0 8px 24px rgba(10, 76, 171, .25); }
 .am-glisseur { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 5px; }
 .am-glisseur i { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 25px; background: var(--c700); transition: transform .25s ease; }
 .am-glisseur.droite i { transform: translateX(100%); }
@@ -444,8 +445,6 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am-glisseur button[aria-selected="true"] { color: var(--c-fff); font-weight: 700; }
 .am-barre .am-ajouter { flex: none; display: grid; place-items: center; width: 54px; height: 54px; padding: 0; border-radius: 50%; color: var(--c700); }
 .am-ajouter svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-.am-choix { padding: 6px 16px; white-space: nowrap; }
-.am-choix button { min-height: 44px; color: var(--c700); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .am-glisseur i { transition: none; } }
 
 .sv-diapo { position: fixed; inset: 0; z-index: 96; background: #000; }

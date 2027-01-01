@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.54.0
+
+- Musique (Accueil) : c’est maintenant ma bibliothèque ; les envois restent dans la discussion. Bouton « Ajouter les musiques reçues ».
+- Nettoyage des fichiers inutilisés ; 4 règles d’accès optimisées et `rls_auto_enable` fermée (déjà appliqué sur la base).
+
 ## V0.53.0
 
 - Albums : balayage dans le bon sens.

@@ -1,5 +1,6 @@
 // Bibliothèque (musiques et photos) : des copies gardées sur CE téléphone, et les réglages d'ajout.
 import * as ajouts from "./ajouts.js";
+import { synchroniser } from "./sauvegarde.js";
 import * as photos from "./photos.js";
 import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
@@ -91,8 +92,9 @@ export function demarrer() {
   if (!demarree) {
     demarree = true;
     onIncoming(() => { balayer(); });
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") balayer(); });
-    window.addEventListener("online", () => { balayer(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { balayer(); synchroniser(); } });
+    window.addEventListener("online", () => { balayer(); synchroniser(); });
   }
   balayer();
+  synchroniser();
 }

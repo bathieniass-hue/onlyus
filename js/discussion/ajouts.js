@@ -1,6 +1,7 @@
 // Éléments ajoutés avec « + » dans Souvenirs et Musique : gardés sur CE téléphone, jamais envoyés ni ajoutés à la discussion.
 // Base à part (comme les stickers) : la base principale ne change pas. Effacée à la déconnexion (voir local-db.js).
 import { state } from "../outils/state.js";
+import * as sauvegarde from "./sauvegarde.js";
 
 let base = null, compte = null;
 function ouvrir() {
@@ -25,8 +26,12 @@ async function operation(mode, faire, magasin = "ajouts") {
   return r?.result;
 }
 
-export const enregistrer = (a) => operation("readwrite", (s) => s.put(a));
-export const retirer = (chemins) => operation("readwrite", (s) => { for (const c of chemins) s.delete(c); });
+export const restaurer = (a) => operation("readwrite", (s) => s.put(a));
+export const enregistrer = (a) => { sauvegarde.reprendre(a.chemin); return restaurer(a).then(() => { sauvegarde.synchroniser(); }); };
+export const oter = (chemin) => operation("readwrite", (s) => s.delete(chemin));   // déjà supprimé sur le serveur
+export const retirer = (chemins) => operation("readwrite", (s) => { for (const c of chemins) s.delete(c); }).then(() => sauvegarde.supprimer(chemins));
+export const tout = () => operation("readonly", (s) => s.getAll()).then((l) => l || []);
+export const marquerSauve = (chemin) => operation("readwrite", (s) => { const r = s.get(chemin); r.onsuccess = () => { if (r.result) s.put({ ...r.result, sauve: true }); }; });
 export const lireBlob = (chemin) => operation("readonly", (s) => s.get(chemin)).then((a) => a?.blob || null);
 export const epingler = (chemins, oui) => operation("readwrite", (s) => {
   for (const c of chemins) { const r = s.get(c); r.onsuccess = () => { if (r.result) s.put({ ...r.result, epingle: oui }); }; }

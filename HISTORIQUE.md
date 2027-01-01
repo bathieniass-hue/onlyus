@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.56.0
+
+- Souvenirs (Accueil) : c’est ma bibliothèque, comme Musique. Bouton « Ajouter les photos reçues », deux réglages pour les photos.
+
 ## V0.55.0
 
 - Réglages « Musique » : ajout automatique des musiques reçues ; « Télécharger » ajoute aussi à la bibliothèque.

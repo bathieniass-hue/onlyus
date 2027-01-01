@@ -1,4 +1,5 @@
 // Discussion : sélection, épingles, réponses et suppressions.
+import { apresEnregistrement } from "./bibliotheque.js";
 import { sb } from "../outils/supabase.js";
 import { state } from "../outils/state.js";
 import { el, toast, traduireErreur, heure, lireFavoris, basculerFavoris, telechargerFichiers } from "../outils/ui.js";
@@ -95,6 +96,7 @@ async function telechargerSelection() {
   }));
   if (!liste.length || liste.some((f) => !f)) return toast("Fichier indisponible. Vérifiez la connexion.", "erreur");
   telechargerFichiers(liste);
+  apresEnregistrement(confirmes().map((m) => m.media?.path));
   quitterSelection();
 }
 

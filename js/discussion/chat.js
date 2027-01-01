@@ -1,5 +1,6 @@
 // Discussion privée : envoi optimiste, temps réel, rattrapage après coupure.
 // Rappel : les messages sont en CLAIR côté serveur (pas de chiffrement de bout en bout en V0.1).
+import { demarrer as demarrerBibliotheque } from "./bibliotheque.js";
 import { ouvrirMoitie } from "../profil/moitie.js";
 import { attendre } from "../outils/attente.js";
 import * as ecrit from "./ecrit.js";
@@ -297,6 +298,7 @@ async function rattraper() {
 }
 
 export async function start() {
+  demarrerBibliotheque();
   if (partage.demarre) return;
   partage.demarre = true;
   montrerBulleMusique();

@@ -6,6 +6,8 @@ import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
 import * as ajouts from "./ajouts.js";
+import * as bibliotheque from "./bibliotheque.js";
+import { enBibliotheque } from "./bibliotheque.js";
 import { ouvrirPhoto, cheminDe, rendre } from "./chat-bulles.js";
 import { selectionner, supprimerSelection, quitterSelection, epinglerSelection } from "./chat-actions.js";
 import { fusionnerLocal } from "./chat-donnees.js";
@@ -60,7 +62,6 @@ const cleRetires = () => `onlyus-souvenirs-retires-${state.user.id}`;
 function lireRetires() { try { return new Set(JSON.parse(localStorage.getItem(cleRetires()) || "[]")); } catch { return new Set(); } }
 
 // Musique : uniquement MA bibliothèque (copies gardées sur ce téléphone). La discussion reste l'historique des envois.
-const enBibliotheque = (c) => (c.startsWith("local/") ? c : `local/${c.split("/").pop()}`);
 const lireMedias = async (musique) => [...(musique ? [] : await lireHistorique()), ...await ajouts.lire().catch(() => [])]
   .sort((a, b) => quand(b) - quand(a)).filter((m) => {
   const retires = lireRetires();
@@ -538,18 +539,8 @@ function ouvrirPage(musique) {
   async function ajouterRecues() {
     if (reception) return;
     reception = true;
-    let n = 0, echecs = 0;
     try {
-      const deja = new Set((await ajouts.lire()).map(cheminDe));
-      for (const m of await lireHistorique()) {
-        const c = cheminDe(m);
-        if (!c || m.sender_id === state.user.id || !fichiers.documentDe(c)?.audio || deja.has(enBibliotheque(c))) continue;
-        const blob = await photos.blobPhoto(c).catch(() => null);
-        if (!blob) { echecs++; continue; }
-        await ajouts.enregistrer({ chemin: enBibliotheque(c), id: m.id, sender_id: m.sender_id, created_at: m.created_at, blob });
-        deja.add(enBibliotheque(c));
-        n++;
-      }
+      const { ajoutees: n, echecs } = await bibliotheque.ajouterRecues();
       toast(echecs ? `${n} ajoutée(s), ${echecs} indisponible(s)` : n ? `${n} musique(s) ajoutée(s)` : "Aucune nouvelle musique reçue.", "info");
     } catch { toast("Enregistrement impossible : vérifiez la place sur le téléphone.", "erreur"); }
     reception = false;

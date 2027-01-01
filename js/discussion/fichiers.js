@@ -1,6 +1,7 @@
 // Fichiers envoyés comme des messages : le nom et la taille sont dans le chemin (aucune colonne ajoutée).
 import { el, toast } from "../outils/ui.js";
 import * as photos from "./photos.js";
+import { apresEnregistrement } from "./bibliotheque.js";
 
 export const AUDIO = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", opus: "audio/ogg", wav: "audio/wav" };
 export const TYPES = { ...AUDIO, pdf: "application/pdf", txt: "text/plain",
@@ -39,6 +40,7 @@ export async function ouvrirDocument(chemin) {
   const a = el("a", { href: URL.createObjectURL(blob), download: documentDe(chemin).nom });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  apresEnregistrement([chemin]);
 }
 // Un seul lecteur pour toute l'application : toucher un autre morceau remplace le précédent.
 const lecteur = new Audio();

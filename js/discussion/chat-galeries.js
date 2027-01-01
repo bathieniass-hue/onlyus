@@ -1,4 +1,5 @@
 // Discussion : volets Photos, Épinglés et Stickers.
+import { apresEnregistrement } from "./bibliotheque.js";
 import { definirEcoute } from "./envoi-fichiers.js";
 import * as fichiers from "./fichiers.js";
 import { ouvrirVolet } from "./volet.js";
@@ -690,7 +691,7 @@ export function voletFavoris({ envoyer }) {
       const musique = x.genre === "musique";
       apercu = el("button", { type: "button", class: "ff-tete", onclick: async () => {
         if (musique) return jouerIci(x, apercu.closest(".vg-fond"));
-        const b = await blobDe(x); if (b) telechargerFichiers([new File([b], x.nom)]);
+        const b = await blobDe(x); if (b) { telechargerFichiers([new File([b], x.nom)]); apresEnregistrement([x.chemin]); }
       } }, caseDe(x, "fi-case"), el("span", { class: "fi-infos" }, el("strong", { text: x.nom }), el("small", { text: poidsFichier(x.taille) })));
       if (musique) apercu.dataset.audio = x.chemin;
     }
@@ -784,7 +785,7 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
   const barre = el("div", { class: "vg-barre", hidden: true },
     boutonRetour("Annuler la sélection", () => quitter()), nb,
     bouton("Favori", () => { basculerFavoris([...choisis]); quitter(); }),
-    bouton("Télécharger", () => surSelection((l) => { telechargerFichiers(l); quitter(); })),
+    bouton("Télécharger", () => surSelection((l) => { telechargerFichiers(l); apresEnregistrement([...choisis].map((id) => elements.find((x) => x.id === id)?.chemin)); quitter(); })),
     bouton("Partager", () => surSelection(async (l) => {
       if (!navigator.canShare?.({ files: l })) return toast("Ce type de fichier ne peut pas être partagé. Utilisez Télécharger.", "info");
       try { await navigator.share({ files: l }); }

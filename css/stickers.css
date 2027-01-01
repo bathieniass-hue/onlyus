@@ -529,3 +529,14 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am .am-ligne.am-haute.choisi { outline: 3px solid var(--c500); outline-offset: -3px; }
 .am-cartes.am-hautes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .am .am-haute .am-bas strong { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; }
+
+/* Album : sélection, album vide et bouton d'ajout */
+.al-ecran > .al-barre { position: fixed; top: 0; left: 0; right: 0; z-index: 4; gap: 2px; margin: 0; padding: calc(10px + env(safe-area-inset-top, 0px)) 8px 8px; flex-wrap: nowrap; }
+.al-ecran > .al-barre[hidden] { display: none; }
+.al-ecran > .al-barre .vg-btn { width: 38px; flex: none; }
+.al-ecran > .vg-fond { position: fixed; }
+.al-ecran:has(> .al-barre:not([hidden])) .al-pilule { display: none; }
+.al-vide { padding: 28px 24px; text-align: center; }
+.al-vide p { margin: 0 0 18px; color: var(--gris); font-weight: 600; }
+.al-vide .al-grand { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: auto; min-height: 50px; padding: 12px 28px; border-radius: 99px; background: linear-gradient(90deg, #0a5ce0, #0d86f5); box-shadow: 0 6px 18px rgba(10, 76, 171, .28); font-size: 1rem; }
+.al-vide[hidden] { display: none; }

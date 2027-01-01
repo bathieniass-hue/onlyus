@@ -437,7 +437,7 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .am-barre { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px); }
 .am-barre[hidden], .volet:has(.vg-fond) > .am-barre { display: none; }
 .am-barre button { font: inherit; border: 0; background: none; box-shadow: none; }
-.am-glisseur, .am-barre .am-ajouter { background: color-mix(in srgb, var(--c-fff) 92%, var(--c900)); border-radius: 30px; box-shadow: 0 8px 24px rgba(10, 76, 171, .25); }
+.am-glisseur, .am-barre .am-ajouter { background: color-mix(in srgb, var(--c-fff) 84%, var(--c900)); border: 1px solid color-mix(in srgb, var(--c-fff) 70%, var(--c900)); border-radius: 30px; box-shadow: 0 8px 24px rgba(10, 76, 171, .25); }
 .am-glisseur { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 5px; }
 .am-glisseur i { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc(50% - 5px); border-radius: 25px; background: var(--c700); transition: transform .25s ease; }
 .am-glisseur.droite i { transform: translateX(100%); }
@@ -458,3 +458,18 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .mo-reglages > .mo-carte { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
 .mo-carte h3 { margin: 0; }
 .mo-carte.mo-ligne { flex-direction: row; margin: 0; }
+
+/* Souvenirs et Musique : grande bande du haut (même hauteur partout, noms sur une ligne), ajout, « suite » et rebond */
+.am .am-carte strong, .am .am-carte small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.am .am-defile > .am-carte { flex-basis: 178px; justify-content: flex-start; }
+.am .am-une .am-carte img, .am .am-une .am-carte .am-note { height: 180px; flex: none; }
+.am .am-une > .am-carte { justify-content: center; }
+.am .am-une > .am-nouveau { flex-basis: 82%; align-items: center; border: 2px dashed var(--c500); color: var(--c700); }
+.am-nouveau svg { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.am .am-suivant { flex: 0 0 56px; align-self: center; height: 56px; display: grid; place-items: center; padding: 0; border-radius: 50%; background: var(--c50); color: var(--c700); }
+.am-suivant svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.am-defile { overscroll-behavior-x: none; }
+.volet-corps:has(> .am) { overscroll-behavior: none; }
+.visionneuse .ap-scene { touch-action: pinch-zoom; }   /* le navigateur ne coupe plus le balayage */
+.sv-diapo { touch-action: none; }
+.apercu-photo .ap-envoyer.ajout { width: auto; margin-left: auto; padding: 0 28px; border-radius: 30px; font-weight: 700; }

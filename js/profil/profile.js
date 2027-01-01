@@ -1,4 +1,5 @@
 // Profil, appareils autorisés, informations de sécurité, déconnexion.
+import * as bibliotheque from "../discussion/bibliotheque.js";
 import { attendre } from "../outils/attente.js";
 import { effacerCompte } from "../outils/local-db.js";
 import { sb } from "../outils/supabase.js";
@@ -30,7 +31,7 @@ let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Modifier le profil", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
-  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["verrouillage", "Verrouillage", "Code et empreinte"], ["maj", "Mise à jour", "Version de l'application"]];
+  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["verrouillage", "Verrouillage", "Code et empreinte"], ["musique", "Musique", "Ajout à la bibliothèque"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
 // icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
@@ -42,6 +43,7 @@ const TRACES = {
   theme: '<path d="M12 4c5 0 9 3 9 7.500S17 19 12 19c-1 0-2-.1-3-.4L4 21l1.300-4.300C4 15.300 3 13.500 3 11.500 3 7 7 4 12 4z"/>',
   securite: '<path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6z"/>',
   verrouillage: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  musique: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   maj: '<path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/>',
 };
 function pointSecurite(trace, titre, texte) {
@@ -150,6 +152,7 @@ function rendre() {
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
     verrouillage: () => [creerEcranVerrou()],
+    musique: () => [creerCarteMusique()],
     maj: () => [creerEcranMaj()],
     ...Object.fromEntries(Object.entries(ECRANS).map(([id, ecran]) => [id, () => [ecran()]])),
     appareils: () => [
@@ -268,6 +271,20 @@ async function retirerPhoto() {
   }
   envoi = false; majPhoto();
   if (ok) toast("Photo de profil supprimée.", "succes");
+}
+
+// ---------- Musique : ajout à la bibliothèque (réglages propres à ce téléphone) ----------
+function creerCarteMusique() {
+  const ligne = (nom, titre, detail) => {
+    const champ = el("input", { type: "checkbox", role: "switch", id: `reglage-musique-${nom}`, class: "interrupteur",
+      onchange: () => bibliotheque.regler(nom, champ.checked) });
+    champ.checked = bibliotheque.reglages()[nom];
+    return el("label", { class: "reglage", for: champ.id }, iconeEntree("musique"),
+      el("span", { class: "reglage-texte" }, el("strong", { text: titre }), el("small", { class: "discret", text: detail })), champ);
+  };
+  return el("article", { class: "carte" },
+    ligne("auto", "Ajouter les musiques reçues", "Les nouvelles vont directement dans ma bibliothèque."),
+    ligne("enregistrer", "Ajouter en enregistrant", "« Télécharger » une musique l’ajoute aussi à ma bibliothèque."));
 }
 
 // ---------- Confidentialité : confirmations de lecture ----------

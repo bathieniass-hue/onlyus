@@ -540,3 +540,22 @@ button.ff-tete { width: 100%; border: 0; background: none; font: inherit; text-a
 .al-vide p { margin: 0 0 18px; color: var(--gris); font-weight: 600; }
 .al-vide .al-grand { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: auto; min-height: 50px; padding: 12px 28px; border-radius: 99px; background: linear-gradient(90deg, #0a5ce0, #0d86f5); box-shadow: 0 6px 18px rgba(10, 76, 171, .28); font-size: 1rem; }
 .al-vide[hidden] { display: none; }
+
+/* Compilations : couverture réduite */
+.al-ecran.al-musique .al-couv { height: calc(var(--al-h) * .38); }
+.al-musique .al-nom { top: calc(var(--al-h) * .12); }
+.al-musique .al-date { top: calc(var(--al-h) * .12 + 92px); }
+.al-musique .al-valider { top: calc(var(--al-h) * .12 + 124px); }
+.al-ecran.al-musique .al-couv .al-note { align-content: start; padding-top: 16px; }
+.al-ecran.al-musique .al-couv .al-note svg { width: 76px; height: 76px; }
+.al-musique .al-contenu .am { padding: 12px 10px; }
+
+/* Personnes : blocs un peu plus grands, photo de profil sur fond décoré */
+.am .am-defile > .am-haute.am-personne { flex: 0 0 150px; width: 150px; height: 216px; }
+.am .am-personne, .al-couv.portrait { background: radial-gradient(circle at 18% 16%, rgba(255, 255, 255, .22) 0 9%, transparent 10%), radial-gradient(circle at 88% 30%, rgba(255, 143, 177, .45) 0 12%, transparent 13%), radial-gradient(circle at 10% 72%, rgba(92, 200, 255, .35) 0 16%, transparent 17%), linear-gradient(160deg, #0369a1, #0b2447); }
+.am-personne .avatar.am-portrait { position: absolute; top: 30px; left: 50%; translate: -50% 0; width: 96px; height: 96px; font-size: 2.2rem; border: 3px solid #fff; }
+.am .am-personne .avatar img { position: static; filter: none; border-radius: 50%; }
+.al-couv.portrait .al-fond::after { display: none; }
+.al-couv.portrait .avatar.al-portrait { position: absolute; top: calc(var(--al-h) * .14); left: 50%; translate: -50% 0; width: calc(var(--al-h) * .26); height: calc(var(--al-h) * .26); font-size: 3.5rem; border: 4px solid #fff; }
+.al-couv.portrait .al-nom { top: calc(var(--al-h) * .43); }
+.al-couv.portrait .al-date { top: calc(var(--al-h) * .43 + 92px); }

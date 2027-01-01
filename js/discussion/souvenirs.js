@@ -59,7 +59,9 @@ const memoires = { Souvenirs: { vue: "tout", places: new Map() }, Musique: { vue
 const cleRetires = () => `onlyus-souvenirs-retires-${state.user.id}`;
 function lireRetires() { try { return new Set(JSON.parse(localStorage.getItem(cleRetires()) || "[]")); } catch { return new Set(); } }
 
-const lireMedias = async (musique) => [...await lireHistorique(), ...await ajouts.lire().catch(() => [])]
+// Musique : uniquement MA bibliothèque (copies gardées sur ce téléphone). La discussion reste l'historique des envois.
+const enBibliotheque = (c) => (c.startsWith("local/") ? c : `local/${c.split("/").pop()}`);
+const lireMedias = async (musique) => [...(musique ? [] : await lireHistorique()), ...await ajouts.lire().catch(() => [])]
   .sort((a, b) => quand(b) - quand(a)).filter((m) => {
   const retires = lireRetires();
   const c = cheminDe(m);
@@ -259,7 +261,7 @@ function ouvrirPage(musique) {
 
   // Albums : ceux créés à la main, puis les périodes automatiques.
   const parPeriode = () => grouper(tous, periode);
-  const contenuDe = (a) => a.chemins.map((c) => tous.find((m) => cheminDe(m) === c)).filter(Boolean);
+  const contenuDe = (a) => a.chemins.map((c) => tous.find((m) => cheminDe(m) === (musique ? enBibliotheque(c) : c))).filter(Boolean);
   const haute = (texte, detail, image, faire, marques = []) => el("button", { type: "button", class: "am-haute", onclick: faire },
     image, ...marques, el("span", { class: "am-bas" }, el("strong", { text: texte }), ...(detail ? [el("small", { text: detail })] : [])));
   const fondDe = (trace) => { const n = el("span", { class: "am-note" }); n.innerHTML = svg(trace); return n; };
@@ -313,16 +315,16 @@ function ouvrirPage(musique) {
   async function retirerDeLAlbum(a, liste) {
     const choix = await menus.choisir({
       titre: `Supprimer ${nb(liste)} ?`,
-      texte: "« Définitivement » les enlève de tout Souvenirs. Ce qui a été envoyé dans la discussion y reste.",
+      texte: "« Définitivement » les enlève de " + (musique ? "votre bibliothèque" : "tout Souvenirs") + ". Ce qui a été envoyé dans la discussion y reste.",
       choix: [{ id: "album", libelle: "Supprimer de l'album" }, { id: "tout", libelle: "Supprimer définitivement" }],
     });
     if (!choix) return false;
     const chemins = new Set(liste.map(cheminDe));
-    const enlever = async (x) => { x.chemins = x.chemins.filter((c) => !chemins.has(c)); await ajouts.sauverAlbum(x); };
+    const enlever = async (x) => { x.chemins = x.chemins.filter((c) => !chemins.has(musique ? enBibliotheque(c) : c)); await ajouts.sauverAlbum(x); };
     try {
       if (choix === "album") await enlever(a);
       else {
-        for (const x of await ajouts.lireAlbums(musique)) if (x.id !== a.id && x.chemins.some((c) => chemins.has(c))) await enlever(x);
+        for (const x of await ajouts.lireAlbums(musique)) if (x.id !== a.id && x.chemins.some((c) => chemins.has(musique ? enBibliotheque(c) : c))) await enlever(x);
         await enlever(a);
         const perso = liste.filter((m) => m.local).map(cheminDe);
         if (perso.length) { fichiers.arreter(perso); await ajouts.retirer(perso); perso.forEach(photos.oublier); }
@@ -404,7 +406,8 @@ function ouvrirPage(musique) {
 
   function premiere() {
     const liste0 = titre(musique ? "Toutes les musiques" : "Toutes les photos");
-    if (!tous.length) return [liste0, avecCase(grille(tous))];
+    const recevoir = musique ? [el("button", { type: "button", class: "am-recevoir", text: "Ajouter les musiques reçues", onclick: ajouterRecues })] : [];
+    if (!tous.length) return [...recevoir, liste0, avecCase(grille(tous))];
     const jour = musique ? [] : ceJourLa(tous);
     const dernier = tous.filter((m) => quand(m).toDateString() === quand(tous[0]).toDateString());
     const [badge, liste] = jour.length ? jour[0] : [quand(tous[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }), dernier];
@@ -418,7 +421,7 @@ function ouvrirPage(musique) {
     if (fins.length) moments.push(["Week-ends", fins]);
     const bande = defile(grande, ...moments.map(([t, l]) => carte(t, l)));
     bande.classList.add("am-une");
-    return [bande, liste0, avecCase(grille(tous))];
+    return [bande, ...recevoir, liste0, avecCase(grille(tous))];
   }
 
   const PERSONNES = [["moi", "Moi"], ["moitie", "Ma moitié"], ["deux", "Nous deux"]];
@@ -444,8 +447,10 @@ function ouvrirPage(musique) {
     return [
       titre("Vos trésors"),
       el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
-      titre("Dans la discussion", recues.length ? dansLaDiscussion : null),
-      recues.length ? defile(...recues.slice(0, 10).map((m) => bloc(m, recues)), suivant(dansLaDiscussion)) : vide(`Aucune ${mot} partagée dans la discussion.`),
+      ...(musique ? [] : [
+        titre("Dans la discussion", recues.length ? dansLaDiscussion : null),
+        recues.length ? defile(...recues.slice(0, 10).map((m) => bloc(m, recues)), suivant(dansLaDiscussion)) : vide("Aucune photo partagée dans la discussion."),
+      ]),
       titre(nomAlbums, () => ouvrirGroupe(nomAlbums, null)),
       defile(...cartesAlbums().slice(0, 10), ajoutAlbum(), suivant(() => ouvrirGroupe(nomAlbums, null))),
       titre("Personnes"),
@@ -485,7 +490,7 @@ function ouvrirPage(musique) {
   }
   let ouvertureFaite = false;
   const charger = () => Promise.all([lireMedias(musique), lireEpinglees().catch(() => new Set()), ajouts.lireAlbums(musique).catch(() => [])])
-    .then(([l, e, al]) => { albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...e, ...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
+    .then(([l, e, al]) => { albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...(musique ? [] : e), ...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
       if (!ouvertureFaite) { ouvertureFaite = true; if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
 
   // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.
@@ -527,6 +532,28 @@ function ouvrirPage(musique) {
     if (n) toast(`${n} ${mot}${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""}`, "info");
     await charger();
     return crees;
+  }
+  // Copie dans la bibliothèque les musiques reçues qui n'y sont pas encore (elles restent aussi dans la discussion).
+  let reception = false;
+  async function ajouterRecues() {
+    if (reception) return;
+    reception = true;
+    let n = 0, echecs = 0;
+    try {
+      const deja = new Set((await ajouts.lire()).map(cheminDe));
+      for (const m of await lireHistorique()) {
+        const c = cheminDe(m);
+        if (!c || m.sender_id === state.user.id || !fichiers.documentDe(c)?.audio || deja.has(enBibliotheque(c))) continue;
+        const blob = await photos.blobPhoto(c).catch(() => null);
+        if (!blob) { echecs++; continue; }
+        await ajouts.enregistrer({ chemin: enBibliotheque(c), id: m.id, sender_id: m.sender_id, created_at: m.created_at, blob });
+        deja.add(enBibliotheque(c));
+        n++;
+      }
+      toast(echecs ? `${n} ajoutée(s), ${echecs} indisponible(s)` : n ? `${n} musique(s) ajoutée(s)` : "Aucune nouvelle musique reçue.", "info");
+    } catch { toast("Enregistrement impossible : vérifiez la place sur le téléphone.", "erreur"); }
+    reception = false;
+    await charger();
   }
   const barre = el("div", { class: "am-barre" }, glisseur,
     boutonIcone("am-ajouter", musique ? "Ajouter des musiques" : "Ajouter des photos", svg(PLUS), () => choisirFichiers()), selecteur);

@@ -343,3 +343,4 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 /* --- Son choisi : encadré --- */
 .pr-ecran .pr-liste .pr-champ[role="radio"] { margin: 2px 12px; width: auto; border: 2px solid transparent !important; border-radius: 14px; }
 .pr-ecran .pr-liste .pr-champ[role="radio"][aria-checked="true"] { border-color: var(--c500) !important; background: var(--c50); }
+.am-recevoir { display: block; width: 100%; min-height: 44px; margin: 12px 0; border: 0; border-radius: 14px; background: #0a4cab; color: #fff; font: inherit; font-weight: 600; }

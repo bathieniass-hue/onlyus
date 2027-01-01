@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.55.0
+
+- Réglages « Musique » : ajout automatique des musiques reçues ; « Télécharger » ajoute aussi à la bibliothèque.
+
 ## V0.54.0
 
 - Musique (Accueil) : c’est maintenant ma bibliothèque ; les envois restent dans la discussion. Bouton « Ajouter les musiques reçues ».

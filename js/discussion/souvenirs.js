@@ -1,7 +1,6 @@
 // Accueil « Souvenirs » et « Musique » : même page, avec deux vues (tout / Collection) et un bouton d’envoi.
 import { el, toast, heure, lireFavoris, basculerFavoris, boutonRetour, telechargerFichiers } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
-import { lireHistorique, versMessage } from "./historique.js";
 import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
@@ -15,7 +14,6 @@ import { msgs } from "./chat-partage.js";
 import * as menus from "./message-menu.js";
 import { ouvrirVolet } from "./volet.js";
 import { surcouche, boutonIcone, svg } from "./surcouche.js";
-import * as local from "../outils/local-db.js";
 import { creerAvatar } from "../profil/avatar.js";
 import { state } from "../outils/state.js";
 import { ouvrirLecteur } from "./lecteur.js";
@@ -57,26 +55,14 @@ function periode(m) {
 // Position de défilement gardée par page et par vue, même après fermeture de la fenêtre.
 const memoires = { Souvenirs: { vue: "tout", places: new Map() }, Musique: { vue: "tout", places: new Map() } };
 
-// Supprimés « définitivement » depuis un album : masqués de Souvenirs sur ce téléphone, le message reste dans la discussion.
-const cleRetires = () => `onlyus-souvenirs-retires-${state.user.id}`;
-function lireRetires() { try { return new Set(JSON.parse(localStorage.getItem(cleRetires()) || "[]")); } catch { return new Set(); } }
 
-// Musique : uniquement MA bibliothèque (copies gardées sur ce téléphone). La discussion reste l'historique des envois.
-const lireMedias = async (musique) => [...(musique ? [] : await lireHistorique()), ...await ajouts.lire().catch(() => [])]
+// Uniquement MA bibliothèque (copies gardées sur ce téléphone). La discussion reste l'historique des envois.
+const lireMedias = async (musique) => (await ajouts.lire().catch(() => []))
   .sort((a, b) => quand(b) - quand(a)).filter((m) => {
-  const retires = lireRetires();
-  const c = cheminDe(m);
-  if (!c || retires.has(c)) return false;
-  return musique ? Boolean(fichiers.documentDe(c)?.audio) : !fichiers.documentDe(c) && !stickers.formeDe(c);
-});
-// Épingles communes, relues sur l'appareil (la discussion n'est pas forcément ouverte).
-async function lireEpinglees() {
-  const [epingles, actions] = await Promise.all([local.lireEpingles(), local.lireActions()]);
-  const ids = new Set(epingles.filter((e) => e.pinned).map((e) => e.message_id));
-  for (const a of actions) if (a.type === "pin") { if (a.valeur) ids.add(a.message_id); else ids.delete(a.message_id); }
-  return ids;
-}
-
+    const c = cheminDe(m);
+    if (!c) return false;
+    return musique ? Boolean(fichiers.documentDe(c)?.audio) : !fichiers.documentDe(c) && !stickers.formeDe(c);
+  });
 function diaporama(liste) {
   const images = liste.filter((m) => !photos.estVideo(cheminDe(m))).reverse();
   if (!images.length) return toast("Aucune photo à faire défiler.", "info");
@@ -262,7 +248,7 @@ function ouvrirPage(musique) {
 
   // Albums : ceux créés à la main, puis les périodes automatiques.
   const parPeriode = () => grouper(tous, periode);
-  const contenuDe = (a) => a.chemins.map((c) => tous.find((m) => cheminDe(m) === (musique ? enBibliotheque(c) : c))).filter(Boolean);
+  const contenuDe = (a) => a.chemins.map((c) => tous.find((m) => cheminDe(m) === enBibliotheque(c))).filter(Boolean);
   const haute = (texte, detail, image, faire, marques = []) => el("button", { type: "button", class: "am-haute", onclick: faire },
     image, ...marques, el("span", { class: "am-bas" }, el("strong", { text: texte }), ...(detail ? [el("small", { text: detail })] : [])));
   const fondDe = (trace) => { const n = el("span", { class: "am-note" }); n.innerHTML = svg(trace); return n; };
@@ -316,20 +302,19 @@ function ouvrirPage(musique) {
   async function retirerDeLAlbum(a, liste) {
     const choix = await menus.choisir({
       titre: `Supprimer ${nb(liste)} ?`,
-      texte: "« Définitivement » les enlève de " + (musique ? "votre bibliothèque" : "tout Souvenirs") + ". Ce qui a été envoyé dans la discussion y reste.",
+      texte: "« Définitivement » les enlève de votre bibliothèque. Ce qui a été envoyé dans la discussion y reste.",
       choix: [{ id: "album", libelle: "Supprimer de l'album" }, { id: "tout", libelle: "Supprimer définitivement" }],
     });
     if (!choix) return false;
     const chemins = new Set(liste.map(cheminDe));
-    const enlever = async (x) => { x.chemins = x.chemins.filter((c) => !chemins.has(musique ? enBibliotheque(c) : c)); await ajouts.sauverAlbum(x); };
+    const enlever = async (x) => { x.chemins = x.chemins.filter((c) => !chemins.has(enBibliotheque(c))); await ajouts.sauverAlbum(x); };
     try {
       if (choix === "album") await enlever(a);
       else {
-        for (const x of await ajouts.lireAlbums(musique)) if (x.id !== a.id && x.chemins.some((c) => chemins.has(musique ? enBibliotheque(c) : c))) await enlever(x);
+        for (const x of await ajouts.lireAlbums(musique)) if (x.id !== a.id && x.chemins.some((c) => chemins.has(enBibliotheque(c)))) await enlever(x);
         await enlever(a);
         const perso = liste.filter((m) => m.local).map(cheminDe);
         if (perso.length) { fichiers.arreter(perso); await ajouts.retirer(perso); perso.forEach(photos.oublier); }
-        localStorage.setItem(cleRetires(), JSON.stringify([...new Set([...lireRetires(), ...liste.filter((m) => !m.local).map(cheminDe)])]));
       }
     } catch { toast("Suppression impossible.", "erreur"); return false; }
     await charger();
@@ -407,7 +392,7 @@ function ouvrirPage(musique) {
 
   function premiere() {
     const liste0 = titre(musique ? "Toutes les musiques" : "Toutes les photos");
-    const recevoir = musique ? [el("button", { type: "button", class: "am-recevoir", text: "Ajouter les musiques reçues", onclick: ajouterRecues })] : [];
+    const recevoir = [el("button", { type: "button", class: "am-recevoir", text: `Ajouter les ${mot}s reçues`, onclick: ajouterRecues })];
     if (!tous.length) return [...recevoir, liste0, avecCase(grille(tous))];
     const jour = musique ? [] : ceJourLa(tous);
     const dernier = tous.filter((m) => quand(m).toDateString() === quand(tous[0]).toDateString());
@@ -436,22 +421,9 @@ function ouvrirPage(musique) {
   };
 
   function collection() {
-    const partagees = () => tous.filter((m) => !m.local);   // uniquement ce qui a été partagé dans la discussion
-    const dansLaDiscussion = () => ouvrirGroupe("Dans la discussion", partagees);
-    const bloc = (m, liste) => {
-      const n = element(m, liste);
-      n.classList.add("am-haute");
-      if (!musique) n.append(el("span", { class: "am-bas" }, el("strong", { text: quand(m).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) })));
-      return n;
-    };
-    const recues = partagees();
     return [
       titre("Vos trésors"),
       el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
-      ...(musique ? [] : [
-        titre("Dans la discussion", recues.length ? dansLaDiscussion : null),
-        recues.length ? defile(...recues.slice(0, 10).map((m) => bloc(m, recues)), suivant(dansLaDiscussion)) : vide("Aucune photo partagée dans la discussion."),
-      ]),
       titre(nomAlbums, () => ouvrirGroupe(nomAlbums, null)),
       defile(...cartesAlbums().slice(0, 10), ajoutAlbum(), suivant(() => ouvrirGroupe(nomAlbums, null))),
       titre("Personnes"),
@@ -490,8 +462,8 @@ function ouvrirPage(musique) {
     }
   }
   let ouvertureFaite = false;
-  const charger = () => Promise.all([lireMedias(musique), lireEpinglees().catch(() => new Set()), ajouts.lireAlbums(musique).catch(() => [])])
-    .then(([l, e, al]) => { albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...(musique ? [] : e), ...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
+  const charger = () => Promise.all([lireMedias(musique), null, ajouts.lireAlbums(musique).catch(() => [])])
+    .then(([l, , al]) => { albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
       if (!ouvertureFaite) { ouvertureFaite = true; if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
 
   // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.
@@ -534,14 +506,14 @@ function ouvrirPage(musique) {
     await charger();
     return crees;
   }
-  // Copie dans la bibliothèque les musiques reçues qui n'y sont pas encore (elles restent aussi dans la discussion).
+  // Copie dans la bibliothèque ce qui a été reçu et n'y est pas encore (cela reste aussi dans la discussion).
   let reception = false;
   async function ajouterRecues() {
     if (reception) return;
     reception = true;
     try {
-      const { ajoutees: n, echecs } = await bibliotheque.ajouterRecues();
-      toast(echecs ? `${n} ajoutée(s), ${echecs} indisponible(s)` : n ? `${n} musique(s) ajoutée(s)` : "Aucune nouvelle musique reçue.", "info");
+      const { ajoutees: n, echecs } = await bibliotheque.ajouterRecues(mot);
+      toast(echecs ? `${n} ajoutée(s), ${echecs} indisponible(s)` : n ? `${n} ${mot}(s) ajoutée(s)` : `Aucune nouvelle ${mot} reçue.`, "info");
     } catch { toast("Enregistrement impossible : vérifiez la place sur le téléphone.", "erreur"); }
     reception = false;
     await charger();

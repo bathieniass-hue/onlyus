@@ -6,6 +6,7 @@
 //   changer de photo, haut/bas pour fermer, répondre, renvoyer, partager, supprimer.
 // Aucune donnée de discussion ici : chat.js décide quoi envoyer, afficher ou supprimer.
 import * as ajouts from "./ajouts.js";
+import { apresEnregistrement } from "./bibliotheque.js";
 import { sb } from "../outils/supabase.js";
 import { el, toast, lireFavoris, basculerFavoris } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
@@ -670,6 +671,7 @@ export async function ouvrirVisionneuse(opts) {
     const a = el("a", { href: URL.createObjectURL(fichier), download: fichier.name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    apresEnregistrement([liste[i].chemin]);
   };
   btnPartager.addEventListener("click", async () => {
     if (!fichier) return toast("Photo en cours de chargement…", "info");

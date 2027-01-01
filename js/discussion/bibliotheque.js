@@ -1,19 +1,23 @@
-// Bibliothèque musicale : des copies gardées sur CE téléphone, et les deux réglages d'ajout.
+// Bibliothèque (musiques et photos) : des copies gardées sur CE téléphone, et les réglages d'ajout.
 import * as ajouts from "./ajouts.js";
 import * as photos from "./photos.js";
 import * as fichiers from "./fichiers.js";
+import * as stickers from "./stickers.js";
 import { lireHistorique } from "./historique.js";
 import { cheminDe } from "./chat-bulles.js";
 import { onIncoming } from "./chat-partage.js";
 import { state } from "../outils/state.js";
-import { toast } from "../outils/ui.js";
+import { toast, lireFavoris, basculerFavoris } from "../outils/ui.js";
 
 // Une même musique a toujours la même clé dans la bibliothèque : jamais de doublon.
 export const enBibliotheque = (c) => (c.startsWith("local/") ? c : `local/${c.split("/").pop()}`);
+// Deux sortes : les musiques et les photos (vidéos comprises, stickers exclus).
 const estMusique = (m) => Boolean(cheminDe(m) && fichiers.documentDe(cheminDe(m))?.audio);
+const estPhoto = (m) => { const c = cheminDe(m); return Boolean(c && !fichiers.documentDe(c) && !stickers.formeDe(c)); };
+const SORTES = { musique: { garde: estMusique, suffixe: "" }, photo: { garde: estPhoto, suffixe: "Photos" } };
 
-// auto : ajouter les musiques reçues (depuis = date d'activation) ; enregistrer : « Télécharger » ajoute aussi.
-const DEFAUTS = { auto: false, enregistrer: true, depuis: "", vus: [] };
+// Par sorte : auto (ajouter les reçues, depuis = date d'activation) et enregistrer (« Télécharger » ajoute aussi).
+const DEFAUTS = { auto: false, enregistrer: true, depuis: "", vus: [], autoPhotos: false, enregistrerPhotos: true, depuisPhotos: "", vusPhotos: [] };
 const cle = () => `onlyus-bibliotheque-${state.user.id}`;
 export function reglages() {
   try { return { ...DEFAUTS, ...JSON.parse(localStorage.getItem(cle()) || "{}") }; } catch { return { ...DEFAUTS }; }
@@ -22,10 +26,11 @@ function noter(changes) {
   try { localStorage.setItem(cle(), JSON.stringify({ ...reglages(), ...changes })); } catch { toast("Réglage non enregistré.", "erreur"); }
 }
 export function regler(nom, oui) {
-  noter(nom === "auto" && oui ? { auto: true, depuis: new Date().toISOString(), vus: [] } : { [nom]: oui });
+  const s = nom.endsWith("Photos") ? "Photos" : "";
+  noter(nom.startsWith("auto") && oui ? { [nom]: true, [`depuis${s}`]: new Date().toISOString(), [`vus${s}`]: [] } : { [nom]: oui });
 }
 
-// Ajoute les musiques de ces messages qui ne sont pas encore dans la bibliothèque.
+// Ajoute les éléments de ces messages qui ne sont pas encore dans la bibliothèque.
 async function ajouter(messages) {
   const deja = new Set((await ajouts.lire()).map(cheminDe));
   const faits = [];
@@ -36,6 +41,8 @@ async function ajouter(messages) {
       const blob = await photos.blobPhoto(cheminDe(m)).catch(() => null);
       if (!blob) { echecs++; continue; }
       await ajouts.enregistrer({ chemin: c, id: m.id, sender_id: m.sender_id, created_at: m.created_at, blob });
+      // Les favoris des photos sont notés par chemin : la copie garde le cœur.
+      if (estPhoto(m) && lireFavoris().has(cheminDe(m)) && !lireFavoris().has(c)) basculerFavoris([c]);
       deja.add(c);
       ajoutees++;
     }
@@ -47,27 +54,35 @@ async function ajouter(messages) {
 let file = Promise.resolve();
 const aLaSuite = (f) => { const p = file.then(f); file = p.catch(() => {}); return p; };
 
-const recues = async () => (await lireHistorique()).filter((m) => m.sender_id !== state.user.id && estMusique(m));
-export const ajouterRecues = () => aLaSuite(async () => ajouter(await recues()));
+// Ce qui a été supprimé « définitivement » de Souvenirs avant la bibliothèque n'est pas repris.
+function lireRetires() { try { return new Set(JSON.parse(localStorage.getItem(`onlyus-souvenirs-retires-${state.user.id}`) || "[]")); } catch { return new Set(); } }
+const recues = async (sorte) => {
+  const retires = lireRetires();
+  return (await lireHistorique()).filter((m) => m.sender_id !== state.user.id && SORTES[sorte].garde(m) && !retires.has(cheminDe(m)));
+};
+export const ajouterRecues = (sorte) => aLaSuite(async () => ajouter(await recues(sorte)));
 
-// Ajout automatique : seulement les nouvelles. Une musique retirée de la bibliothèque n'y revient pas.
+// Ajout automatique : seulement les nouveaux. Ce qui est retiré de la bibliothèque n'y revient pas.
 const balayer = () => aLaSuite(async () => {
   if (!state.user) return;
-  const r = reglages();
-  if (!r.auto) return;
-  const vus = new Set(r.vus);
-  const nouvelles = (await recues()).filter((m) => !vus.has(m.id) && new Date(m.created_at) > new Date(r.depuis));
-  if (!nouvelles.length) return;
-  const { faits } = await ajouter(nouvelles);
-  noter({ vus: [...r.vus, ...faits] });
+  for (const [sorte, { suffixe }] of Object.entries(SORTES)) {
+    const r = reglages(), vusAvant = r[`vus${suffixe}`];
+    if (!r[`auto${suffixe}`]) continue;
+    const vus = new Set(vusAvant);
+    const nouveaux = (await recues(sorte)).filter((m) => !vus.has(m.id) && new Date(m.created_at) > new Date(r[`depuis${suffixe}`]));
+    if (!nouveaux.length) continue;
+    const { faits } = await ajouter(nouveaux);
+    noter({ [`vus${suffixe}`]: [...vusAvant, ...faits] });
+  }
 }).catch(() => { /* réessayé au prochain passage */ });
 
 // Après « Télécharger » dans la discussion.
 export function apresEnregistrement(chemins) {
-  if (!reglages().enregistrer) return;
+  const r = reglages();
   const voulus = new Set(chemins.filter((c) => c && !c.startsWith("local/")));
   if (!voulus.size) return;
-  aLaSuite(async () => ajouter((await lireHistorique()).filter((m) => voulus.has(cheminDe(m)) && estMusique(m))))
+  const voulu = (m) => voulus.has(cheminDe(m)) && ((r.enregistrer && estMusique(m)) || (r.enregistrerPhotos && estPhoto(m)));
+  aLaSuite(async () => ajouter((await lireHistorique()).filter(voulu)))
     .catch(() => toast("Ajout à la bibliothèque impossible.", "erreur"));
 }
 

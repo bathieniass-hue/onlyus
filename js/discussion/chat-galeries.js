@@ -284,6 +284,7 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
     const liste = ordre().map((c) => fichiers.get(c));
     if (liste.some((f) => !f)) return toast("Photos en cours de chargement…", "info");
     telechargerFichiers(liste);
+    apresEnregistrement(ordre());
     quitter();
   }
   async function partager() {

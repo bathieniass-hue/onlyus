@@ -14,6 +14,7 @@ import * as menus from "./message-menu.js";
 import { ouvrirVolet } from "./volet.js";
 import { surcouche, boutonIcone, svg } from "./surcouche.js";
 import * as local from "../outils/local-db.js";
+import { creerAvatar } from "../profil/avatar.js";
 import { state } from "../outils/state.js";
 import { ouvrirLecteur } from "./lecteur.js";
 import { envoyerPhotos, envoyerFichiers } from "./chat-envoi.js";
@@ -158,7 +159,7 @@ function ouvrirPage(musique) {
   const mot = musique ? "musique" : "photo";
   const nb = (l) => `${l.length} ${mot}${l.length > 1 ? "s" : ""}`;
   const memoire = memoires[musique ? "Musique" : "Souvenirs"];
-  let tous = null, albums = [], epinglees = new Set(), vue = memoire.vue, ancien = false, groupe = null, selection = false, rendu = null;
+  let tous = null, albums = [], personnes = [], epinglees = new Set(), vue = memoire.vue, ancien = false, groupe = null, selection = false, rendu = null;
   const noter = () => {
     if (rendu) memoire.places.set(rendu, { haut: corps.scrollTop, bandes: [...zone.querySelectorAll(".am-defile")].map((b) => b.scrollLeft) });
   };
@@ -207,17 +208,19 @@ function ouvrirPage(musique) {
     barre.hidden = selection || Boolean(groupe);
     majBarre();
   }
+  const details = (m) => el("span", {}, el("strong", { text: nom(m) }),
+    el("small", { text: `${m.sender_id === state.user.id ? "Vous" : state.partner?.display_name || "Ma moitié"} · ${date(m)} ${heure(m.created_at)}` }));
+  const coeur = (m, apres) => {
+    const aime = lireFavoris().has(m.id);
+    return boutonIcone(`am-icone${aime ? " actif" : ""}`, aime ? "Retirer des favoris" : "Ajouter aux favoris", svg(COEUR), () => { basculerFavoris([m.id]); apres(); });
+  };
   const element = (m, liste) => {
     const b = el("button", { type: "button", "data-id": musique ? null : m.id, class: `${musique ? "am-titre" : "am-tuile"}${choisis.has(m.id) ? " choisi" : ""}`, "aria-pressed": String(choisis.has(m.id)), "aria-label": musique ? nom(m) : "Voir la photo" },
-      visuel(m), ...marqueVideo(m), ...(musique ? [] : [el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" })]), ...(musique ? [el("span", {}, el("strong", { text: nom(m) }),
-        el("small", { text: `${m.sender_id === state.user.id ? "Vous" : state.partner?.display_name || "Ma moitié"} · ${date(m)} ${heure(m.created_at)}` }))] : []));
+      visuel(m), ...marqueVideo(m), ...(musique ? [] : [el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" })]), ...(musique ? [details(m)] : []));
     touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, [...liste].reverse(), null, (d, x) => ({ ...d, legende: "", onRepondre: null,
       onSupprimer: async () => { await supprimerElements([x]); charger(); } }))), () => basculer(m.id), () => selection);
     if (!musique) return b;
-    const aime = lireFavoris().has(m.id);
-    const action = (classe, libelle, trace, faire) => boutonIcone(classe, libelle, svg(trace), faire);
-    return el("div", { class: `am-ligne${choisis.has(m.id) ? " choisi" : ""}`, "data-id": m.id }, b,
-      action(`am-icone${aime ? " actif" : ""}`, aime ? "Retirer des favoris" : "Ajouter aux favoris", COEUR, () => { basculerFavoris([m.id]); dessiner(); }));
+    return el("div", { class: `am-ligne${choisis.has(m.id) ? " choisi" : ""}`, "data-id": m.id }, b, coeur(m, dessiner));
   };
   const grille = (liste) => el("div", { class: musique ? "am-liste" : "am-grille" }, ...ordre(liste).map((m) => element(m, ordre(liste))));
   const vide = (texte) => el("p", { class: "volet-vide", text: texte });
@@ -270,7 +273,9 @@ function ouvrirPage(musique) {
     () => montrerAlbum({ id: crypto.randomUUID(), nom: "", musique, created_at: new Date().toISOString(), chemins: [] }));
   function montrerAlbum(a) {
     const elements = async () => contenuDe(a);
+    const profil = { moi: state.me, moitie: state.partner }[a.personne];
     const ecran = ouvrirAlbum(a, musique, {
+      portrait: profil !== undefined ? creerAvatar(profil, "al-portrait") : null,
       elements,
       couverture: async (m) => {
         if (musique) { const n = el("span", { class: "al-note" }); n.innerHTML = svg(NOTE); return n; }
@@ -370,17 +375,19 @@ function ouvrirPage(musique) {
         if (musique) envoyerFichiers(l); else envoyerPhotos(l);
       }));
     const tuiles = liste.map((m) => {
-      const b = el("button", { type: "button", "data-id": m.id, class: musique ? "am-ligne am-titre" : "am-tuile", "aria-pressed": "false", "aria-label": musique ? nom(m) : "Voir la photo" },
-        visuel(m), ...marqueVideo(m), ...(musique ? [el("strong", { text: nom(m) })] : [el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" })]));
-      touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, liste, null, (d, x) => ({ ...d, legende: "", onRepondre: null,
+      const b = el("button", { type: "button", "data-id": m.id, class: musique ? "am-titre" : "am-tuile", "aria-pressed": "false", "aria-label": musique ? nom(m) : "Voir la photo" },
+        visuel(m), ...marqueVideo(m), musique ? details(m) : el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" }));
+      touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, [...liste].reverse(), null, (d, x) => ({ ...d, legende: "", onRepondre: null,
         onSupprimer: async () => { if (await retirerDeLAlbum(a, [x])) redessiner(); } }))), () => basculer(m.id), () => coches.size > 0);
-      return b;
+      if (!musique) return b;
+      delete b.dataset.id;
+      return el("div", { class: "am-ligne", "data-id": m.id }, b, coeur(m, redessiner));
     });
     function maj() {
       for (const b of tuiles) {
         const oui = coches.has(b.dataset.id);
         b.classList.toggle("choisi", oui);
-        b.setAttribute("aria-pressed", String(oui));
+        (b.matches("button") ? b : b.firstChild).setAttribute("aria-pressed", String(oui));
       }
       barreAlbum.hidden = !coches.size;
       if (!coches.size) { posee = false; return; }
@@ -414,8 +421,17 @@ function ouvrirPage(musique) {
     return [bande, liste0, avecCase(grille(tous))];
   }
 
+  const PERSONNES = [["moi", "Moi"], ["moitie", "Ma moitié"], ["deux", "Nous deux"]];
+  const cartePersonne = ([cle, texte]) => {
+    if (musique) return haute(texte, "", "", () => toast("Bientôt disponible", "info"));
+    const id = `personne-${cle}`;
+    const a = personnes.find((x) => x.id === id) || { id, personne: cle, nom: texte, musique, created_at: new Date().toISOString(), chemins: [] };
+    const b = haute(texte, nb(contenuDe(a)), cle === "deux" ? "" : creerAvatar(cle === "moi" ? state.me : state.partner, "am-portrait"), () => montrerAlbum(a));
+    b.classList.add("am-personne");
+    return b;
+  };
+
   function collection() {
-    const personne = (texte) => haute(texte, "", "", () => toast("Bientôt disponible", "info"));
     const partagees = () => tous.filter((m) => !m.local);   // uniquement ce qui a été partagé dans la discussion
     const dansLaDiscussion = () => ouvrirGroupe("Dans la discussion", partagees);
     const bloc = (m, liste) => {
@@ -433,7 +449,7 @@ function ouvrirPage(musique) {
       titre(nomAlbums, () => ouvrirGroupe(nomAlbums, null)),
       defile(...cartesAlbums().slice(0, 10), ajoutAlbum(), suivant(() => ouvrirGroupe(nomAlbums, null))),
       titre("Personnes"),
-      el("div", { class: "am-trois" }, personne("Moi"), personne("Ma moitié"), personne("Nous deux")),
+      musique ? el("div", { class: "am-trois" }, ...PERSONNES.map(cartePersonne)) : defile(...PERSONNES.map(cartePersonne)),
     ];
   }
 
@@ -469,7 +485,7 @@ function ouvrirPage(musique) {
   }
   let ouvertureFaite = false;
   const charger = () => Promise.all([lireMedias(musique), lireEpinglees().catch(() => new Set()), ajouts.lireAlbums(musique).catch(() => [])])
-    .then(([l, e, al]) => { albums = al; tous = l; epinglees = new Set([...e, ...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
+    .then(([l, e, al]) => { albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...e, ...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
       if (!ouvertureFaite) { ouvertureFaite = true; if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
 
   // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.

@@ -8,8 +8,9 @@ const PARTAGE = '<circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/
 const AJOUT = '<path d="M13 5H5v14h14v-8M5 16l4-4 5 5M18 2v6M15 5h6"/>';
 const CRAYON = '<path d="M4 20l4-1L19 8l-3-3L5 16z"/>';
 
-/** album : {id, nom, chemins…} ; nom vide = création. actions : {elements, grille, couverture, ajouter, partager, sauver, supprimer, ferme} */
+/** album : {id, nom, chemins…} ; nom vide = création. personne = album fixe (pas de nom à saisir). actions : {portrait, elements, grille, couverture, ajouter, partager, sauver, supprimer, ferme} */
 export function ouvrirAlbum(album, musique, actions) {
+  const fixe = Boolean(album.personne);
   let ouvert = true, cree = Boolean(album.nom);
   const h = innerHeight;   // mesuré avant le clavier : le nom ne bouge plus ensuite
   const nom = el("input", { type: "text", class: "al-nom", maxlength: "40", value: album.nom, placeholder: "Nom", autocomplete: "off", enterkeyhint: "done", "aria-label": "Nom de l'album" });
@@ -30,6 +31,8 @@ export function ouvrirAlbum(album, musique, actions) {
   const points = boutonIcone("al-rond al-points", "Plus d'options", svg(POINTS), () => { menu.hidden = !menu.hidden; });
   const ecran = el("div", { class: "al-ecran", role: "dialog", "aria-modal": "true", "aria-label": "Album" },
     boutonIcone("al-rond al-retour", "Retour", svg(FLECHE), () => fermer()), points, menu, couv, contenu, grand, pilule);
+  ecran.classList.toggle("al-musique", musique);
+  couv.classList.toggle("portrait", Boolean(actions.portrait));
   ecran.style.setProperty("--al-h", `${h}px`);
 
   // La police diminue tant que le nom dépasse : il reste toujours sur une ligne.
@@ -43,12 +46,13 @@ export function ouvrirAlbum(album, musique, actions) {
     const liste = await actions.elements();
     if (!ouvert) return;
     valider.hidden = !nom.readOnly ? false : true;
-    points.hidden = !cree;
+    points.hidden = !cree || fixe;
     grand.hidden = !cree || !nom.readOnly || liste.length > 0;
     pilule.hidden = !cree || !nom.readOnly || !liste.length;
     couv.classList.toggle("vide", !liste.length);
     ecran.querySelector(".al-barre")?.remove();
-    fond.replaceChildren(...(liste.length ? [await actions.couverture(liste[0])] : []));
+    if (fixe) date.textContent = `${liste.length} photo${liste.length > 1 ? "s" : ""}`;
+    fond.replaceChildren(...(actions.portrait ? [actions.portrait] : liste.length ? [await actions.couverture(liste[0])] : []));
     contenu.replaceChildren(...(liste.length ? [actions.grille(liste, dessiner)] : []));
   }
   let enCours = false;
@@ -77,8 +81,8 @@ export function ouvrirAlbum(album, musique, actions) {
   nom.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); confirmer(); } });
   pilule.append(
     boutonIcone("al-outil", "Partager", svg(PARTAGE), () => actions.partager()),
-    boutonIcone("al-outil", musique ? "Ajouter des musiques" : "Ajouter des photos", svg(AJOUT), () => actions.ajouter()),
-    boutonIcone("al-outil", "Renommer", svg(CRAYON), () => { nom.readOnly = false; nom.focus(); dessiner(); }));
+    boutonIcone("al-outil", musique ? "Ajouter des musiques" : "Ajouter des photos", svg(AJOUT), () => actions.ajouter()));
+  if (!fixe) pilule.append(boutonIcone("al-outil", "Renommer", svg(CRAYON), () => { nom.readOnly = false; nom.focus(); dessiner(); }));
 
   function fermer() {
     if (!ouvert) return;

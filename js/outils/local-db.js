@@ -289,6 +289,7 @@ export function effacerCompte(idCompte, raison) {
     setTimeout(() => ok(false), 3000);
     try {
       indexedDB.deleteDatabase(`onlyus-stickers-${idCompte}`);   // bibliothèque de stickers
+      indexedDB.deleteDatabase(`onlyus-ajouts-${idCompte}`);   // ajouts de Souvenirs et Musique
       const r = indexedDB.deleteDatabase(PREFIXE + idCompte);
       r.onsuccess = () => ok(true);
       r.onerror = () => ok(false);

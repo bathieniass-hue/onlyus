@@ -17,6 +17,7 @@ import * as local from "../outils/local-db.js";
 import { state } from "../outils/state.js";
 import { ouvrirLecteur } from "./lecteur.js";
 import { envoyerPhotos, envoyerFichiers } from "./chat-envoi.js";
+import { ouvrirAlbum } from "./album.js";
 import { activerRebonds } from "../outils/rebond.js";
 import { ecranEnvoi } from "./envoi-fichiers.js";
 import { vignette, touchable, troisPoints, ICONES } from "./chat-galeries.js";
@@ -40,14 +41,18 @@ function ceJourLa(tous) {
     .sort((a, b) => b[0] - a[0])
     .map(([n, l]) => [n % 12 ? `Il y a ${n} mois` : `Il y a ${n / 12} an${n > 12 ? "s" : ""}`, l]);
 }
-function envois(tous) {   // photos envoyées ensemble par la même personne (moins d'une minute d'écart)
-  const g = [];
-  for (const m of [...tous].sort((a, b) => quand(a) - quand(b))) {
-    const d = g[g.length - 1], p = d?.[d.length - 1];
-    if (p && p.sender_id === m.sender_id && quand(m) - quand(p) < 60000) d.push(m); else g.push([m]);
-  }
-  return g.filter((x) => x.length > 1).reverse();
+const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+const COURTS = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."];
+// Albums automatiques : par mois jusqu'en mai ; à partir de juin, l'année en cours par deux mois ; année terminée : un seul album.
+function periode(m) {
+  const d = quand(m), a = d.getFullYear(), mois = d.getMonth(), maintenant = new Date();
+  if (a < maintenant.getFullYear()) return `Année ${a}`;
+  if (maintenant.getMonth() < 5) return `${MOIS[mois]} ${a}`;
+  const p = mois - (mois % 2);
+  return `${COURTS[p]}–${COURTS[p + 1]} ${a}`;
 }
+// Position de défilement gardée par page et par vue, même après fermeture de la fenêtre.
+const memoires = { Souvenirs: { vue: "tout", places: new Map() }, Musique: { vue: "tout", places: new Map() } };
 
 const lireMedias = async (musique) => [...await lireHistorique(), ...await ajouts.lire().catch(() => [])]
   .sort((a, b) => quand(b) - quand(a)).filter((m) => {
@@ -146,7 +151,11 @@ function ouvrirPage(musique) {
   const zone = el("div", { class: "am" });
   const mot = musique ? "musique" : "photo";
   const nb = (l) => `${l.length} ${mot}${l.length > 1 ? "s" : ""}`;
-  let tous = null, epinglees = new Set(), vue = "tout", ancien = false, groupe = null, selection = false;
+  const memoire = memoires[musique ? "Musique" : "Souvenirs"];
+  let tous = null, albums = [], epinglees = new Set(), vue = memoire.vue, ancien = false, groupe = null, selection = false, rendu = null;
+  const noter = () => {
+    if (rendu) memoire.places.set(rendu, { haut: corps.scrollTop, bandes: [...zone.querySelectorAll(".am-defile")].map((b) => b.scrollLeft) });
+  };
   const choisis = new Set();
   const nomPage = musique ? "Musique" : "Souvenirs", nomAlbums = musique ? "Compilations" : "Albums";
   const ordre = (l) => (ancien ? [...l].reverse() : l);
@@ -170,6 +179,11 @@ function ouvrirPage(musique) {
     if (chargees.has(cheminDe(m))) i.src = chargees.get(cheminDe(m)); else observer.observe(i);
     return i;
   };
+  const marqueVideo = (m) => {
+    if (musique || !photos.estVideo(cheminDe(m))) return [];
+    const n = el("span", { class: "am-video", "aria-label": "Vidéo" }); n.innerHTML = svg('<path d="M8.500 6.500v11l9-5.500z"/>');
+    return [n];
+  };
   const jouer = (liste, m) => ouvrirLecteur(liste.map((x) => ({ chemin: cheminDe(x), nom: nom(x) })), cheminDe(m));
   const basculer = (id) => {
     selection = true;
@@ -189,7 +203,7 @@ function ouvrirPage(musique) {
   }
   const element = (m, liste) => {
     const b = el("button", { type: "button", "data-id": musique ? null : m.id, class: `${musique ? "am-titre" : "am-tuile"}${choisis.has(m.id) ? " choisi" : ""}`, "aria-pressed": String(choisis.has(m.id)), "aria-label": musique ? nom(m) : "Voir la photo" },
-      visuel(m), ...(musique ? [] : [el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" })]), ...(musique ? [el("span", {}, el("strong", { text: nom(m) }),
+      visuel(m), ...marqueVideo(m), ...(musique ? [] : [el("span", { class: "vg-coche", "aria-hidden": "true", text: "✓" })]), ...(musique ? [el("span", {}, el("strong", { text: nom(m) }),
         el("small", { text: `${m.sender_id === state.user.id ? "Vous" : state.partner?.display_name || "Ma moitié"} · ${date(m)} ${heure(m.created_at)}` }))] : []));
     touchable(b, () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, [...liste].reverse(), null, (d, x) => ({ ...d, legende: "", onRepondre: null,
       onSupprimer: async () => { await supprimerElements([x]); charger(); } }))), () => basculer(m.id), () => selection);
@@ -203,31 +217,96 @@ function ouvrirPage(musique) {
   const vide = (texte) => el("p", { class: "volet-vide", text: texte });
   const ouvrirGroupe = (titre, filtre) => {   // filtre : relu à chaque dessin (favoris retirés, nouvel envoi)
     let ouvert = true;
-    const avant = groupe, position = corps.scrollTop;
-    const retour = () => { if (!ouvert) return; ouvert = false; groupe = avant; choisis.clear(); selection = false; dessiner(); corps.scrollTop = position; };
+    const avant = groupe;
+    memoire.places.delete(titre);
+    const retour = () => { if (!ouvert) return; ouvert = false; groupe = avant; choisis.clear(); selection = false; dessiner(); };
     groupe = { titre, filtre, retour };
     couche(retour, () => ouvert && zone.isConnected);
     dessiner();
-    corps.scrollTop = 0;
   };
   const dessinDe = (trace) => { const n = el("span", { class: "am-embleme" }); n.innerHTML = trace; return n; };
   const carte = (titre, liste, dessin) => el("button", { type: "button", class: "am-carte", onclick: () => ouvrirGroupe(titre, () => liste) },
-    dessin ? dessinDe(dessin) : visuel(liste[0]), el("strong", { text: titre }), el("small", { text: nb(liste) }));
+    dessin ? dessinDe(dessin) : visuel(liste[0]), ...(dessin ? [] : marqueVideo(liste[0])), el("strong", { text: titre }), el("small", { text: nb(liste) }));
   const titre = (texte, voirPlus) => el("div", { class: "am-titre-rang" }, el("h4", { text: texte }),
     ...(voirPlus ? [el("button", { type: "button", text: "Voir plus", onclick: voirPlus })] : []));
   const defile = (...cartes) => el("div", { class: "am-defile" }, ...cartes);
 
-  const carteAjout = () => {
-    const b = el("button", { type: "button", class: "am-carte am-nouveau", onclick: () => selecteur.click() });
-    b.innerHTML = svg('<path d="M12 5v14M5 12h14"/>');
-    b.append(el("strong", { text: "Ajouter des souvenirs" }), el("small", { text: "Photos et vidéos" }));
+  const PLUS = '<path d="M12 5v14M5 12h14"/>';
+  const caseAjout = (classe, texte, detail, faire) => {
+    const b = el("button", { type: "button", class: classe, "aria-label": texte, onclick: faire });
+    b.innerHTML = svg(PLUS);
+    b.append(el("strong", { text: texte }), ...(detail ? [el("small", { text: detail })] : []));
     return b;
   };
+  const carteAjout = () => caseAjout("am-carte am-nouveau", musique ? "Ajouter des musiques" : "Ajouter des souvenirs",
+    musique ? "Depuis le téléphone" : "Photos et vidéos", () => choisirFichiers());
+  // Première case de la liste : les nouveaux arrivent juste après et poussent les autres.
+  const premiereCase = () => caseAjout(musique ? "am-ligne am-case-musique" : "am-tuile am-case", "Ajouter", "", () => choisirFichiers());
   const suivant = (faire) => {   // fin d'une bande : même effet que « Voir plus »
     const b = el("button", { type: "button", class: "am-suivant", "aria-label": "Voir plus", onclick: faire });
     b.innerHTML = svg('<path d="m9 5 7 7-7 7"/>');
     return b;
   };
+
+  const avecCase = (g) => { g.prepend(premiereCase()); return g; };
+
+  // Albums : ceux créés à la main, puis les périodes automatiques.
+  const parPeriode = () => grouper(tous, periode);
+  const contenuDe = (a) => a.chemins.map((c) => tous.find((m) => cheminDe(m) === c)).filter(Boolean);
+  const carteAlbum = (a) => {
+    const l = contenuDe(a);
+    const vide = el("span", { class: "am-note" }); vide.innerHTML = svg(musique ? NOTE : PLUS);
+    return el("button", { type: "button", class: "am-carte", onclick: () => montrerAlbum(a) },
+      l.length ? visuel(l[0]) : vide, el("strong", { text: a.nom }), el("small", { text: nb(l) }));
+  };
+  const cartesAlbums = () => [...albums.map(carteAlbum), ...parPeriode().map(([t, l]) => carte(t, l))];
+  const ajoutAlbum = () => caseAjout("am-carte am-nouvel-album", musique ? "Ajouter une compilation" : "Ajouter un album", "",
+    () => montrerAlbum({ id: crypto.randomUUID(), nom: "", musique, created_at: new Date().toISOString(), chemins: [] }));
+  function montrerAlbum(a) {
+    const elements = async () => contenuDe(a);
+    const ecran = ouvrirAlbum(a, musique, {
+      elements,
+      couverture: async (m) => {
+        if (musique) { const n = el("span", { class: "al-note" }); n.innerHTML = svg(NOTE); return n; }
+        const url = photos.estVideo(cheminDe(m)) ? await vignette(cheminDe(m)) : await photos.urlPhoto(cheminDe(m));
+        return el("img", { src: url || "", alt: "" });
+      },
+      grille: (liste, redessiner) => {
+        const g = el("div", { class: musique ? "am-liste" : "am-grille" }, ...liste.map((m) => {
+          const b = el("button", { type: "button", class: musique ? "am-ligne am-titre" : "am-tuile", "aria-label": musique ? nom(m) : "Voir la photo",
+            onclick: () => (musique ? jouer(liste, m) : ouvrirPhoto(m, fermer, liste, null, (d, x) => ({ ...d, legende: "", onRepondre: null,
+              onSupprimer: async () => { await supprimerElements([x]); await charger(); redessiner(); } }))) },
+            visuel(m), ...marqueVideo(m), ...(musique ? [el("strong", { text: nom(m) })] : []));
+          return b;
+        }));
+        g.classList.add("am");
+        return g;
+      },
+      ajouter: () => choisirFichiers(async (chemins) => {
+        a.chemins.push(...chemins);
+        await ajouts.sauverAlbum(a);
+        await charger();
+        ecran.dessiner();
+      }),
+      partager: async () => {
+        const l = contenuDe(a);
+        const blobs = await Promise.all(l.map((m) => photos.blobPhoto(cheminDe(m))));
+        const f = blobs.map((b, k) => b && (musique ? new File([b], nom(l[k]), { type: b.type }) : photos.enFichier(b, `onlyus-${k + 1}`))).filter(Boolean);
+        if (!f.length) return toast("Fichiers indisponibles pour le moment.", "info");
+        try {
+          if (navigator.canShare?.({ files: f })) await navigator.share({ files: f });
+          else telechargerFichiers(f);
+        } catch (e) { if (e.name === "NotAllowedError") telechargerFichiers(f); else if (e.name !== "AbortError") toast("Partage impossible sur cet appareil.", "erreur"); }
+      },
+      sauver: () => ajouts.sauverAlbum(a),
+      supprimer: async () => {
+        const oui = await menus.confirmer({ titre: `Supprimer « ${a.nom} » ?`, texte: `Les ${mot}s restent dans la page.`, bouton: "Supprimer" });
+        if (oui) await ajouts.retirerAlbum(a.id);
+        return oui;
+      },
+      ferme: () => { if (zone.isConnected) charger(); },
+    });
+  }
 
   function premiere() {
     const jour = musique ? [] : ceJourLa(tous);
@@ -241,22 +320,20 @@ function ouvrirPage(musique) {
     const moments = ordre(grouper(tous, saison));
     const fins = tous.filter((m) => [0, 6].includes(quand(m).getDay()));
     if (fins.length) moments.push(["Week-ends", fins]);
-    const bande = defile(...(musique ? [] : [carteAjout()]), grande, ...moments.map(([t, l]) => carte(t, l)));
+    const bande = defile(carteAjout(), grande, ...moments.map(([t, l]) => carte(t, l)));
     bande.classList.add("am-une");
-    return [bande, titre(musique ? "Toutes les musiques" : "Toutes les photos"), grille(tous)];
+    return [bande, titre(musique ? "Toutes les musiques" : "Toutes les photos"), avecCase(grille(tous))];
   }
 
   function collection() {
-    const albums = envois(tous);
-    const dateAlbum = (l) => date(l[0]);
     const personne = (texte) => el("button", { type: "button", class: "am-carte", onclick: () => toast("Bientôt disponible", "info") }, el("strong", { text: texte }));
     return [
       titre("Vos trésors"),
       el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
       titre("Récents", () => ouvrirGroupe("Récents", () => [...tous])),
       defile(...tous.slice(0, 10).map((m) => element(m, tous)), suivant(() => ouvrirGroupe("Récents", () => [...tous]))),
-      titre(nomAlbums, albums.length ? () => ouvrirGroupe(nomAlbums, null) : null),
-      albums.length ? defile(...albums.slice(0, 10).map((l) => carte(dateAlbum(l), l)), suivant(() => ouvrirGroupe(nomAlbums, null))) : vide(`Les ajouts et envois groupés forment ${musique ? "une compilation" : "un album"}.`),
+      titre(nomAlbums, () => ouvrirGroupe(nomAlbums, null)),
+      defile(...cartesAlbums().slice(0, 10), ajoutAlbum(), suivant(() => ouvrirGroupe(nomAlbums, null))),
       titre("Personnes"),
       el("div", { class: "am-trois" }, personne("Moi"), personne("Ma moitié"), personne("Nous deux")),
     ];
@@ -264,6 +341,11 @@ function ouvrirPage(musique) {
 
   function dessiner() {
     if (!tous) return;
+    const cle = groupe?.titre || vue;
+    // Même vue redessinée : on retient où était chaque élément pour le faire glisser vers sa nouvelle place.
+    const anciennes = cle === rendu ? new Map([...zone.querySelectorAll("[data-id]")].map((n) => [n.dataset.id, n.getBoundingClientRect()])) : null;
+    noter();
+    rendu = null;
     observer.disconnect();
     if (!choisis.size) selection = false;
     majBarre();
@@ -273,35 +355,51 @@ function ouvrirPage(musique) {
     feuille.fixer(Boolean(groupe));
     if (groupe) {
       zone.replaceChildren(
-        !groupe.filtre ? el("div", { class: "am-cartes" }, ...ordre(envois(tous)).map((l) => carte(date(l[0]), l)))
+        !groupe.filtre ? el("div", { class: "am-cartes" }, ajoutAlbum(), ...ordre(cartesAlbums()))
           : groupe.filtre().length ? grille(groupe.filtre()) : vide(`Aucune ${mot} ici pour le moment.`));
-    } else if (!tous.length) zone.replaceChildren(musique ? vide("Aucune musique pour le moment.") : defile(carteAjout()));
+    } else if (!tous.length) zone.replaceChildren(musique ? vide("Aucune musique pour le moment.") : defile(carteAjout()));   // vide : la grande case suffit
     else zone.replaceChildren(...(vue === "tout" ? premiere() : collection()));
+    const place = memoire.places.get(cle);
+    zone.querySelectorAll(".am-defile").forEach((b, k) => { b.scrollLeft = place?.bandes[k] || 0; });
+    corps.scrollTop = place?.haut || 0;
+    rendu = cle;
+    if (!anciennes) return;
+    for (const n of zone.querySelectorAll("[data-id]")) {
+      const a = anciennes.get(n.dataset.id), b = n.getBoundingClientRect();
+      if (!a) n.animate([{ opacity: 0, scale: ".5" }, { opacity: 1, scale: "1" }], { duration: 380, easing: "ease-out" });
+      else if (a.x !== b.x || a.y !== b.y) n.animate([{ translate: `${a.x - b.x}px ${a.y - b.y}px` }, { translate: "0 0" }], { duration: 380, easing: "cubic-bezier(.2, .8, .3, 1)" });
+    }
   }
-  const charger = () => Promise.all([lireMedias(musique), lireEpinglees().catch(() => new Set())])
-    .then(([l, e]) => { tous = l; epinglees = new Set([...e, ...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner(); }, () => zone.replaceChildren(vide("Chargement impossible.")));
+  let ouvertureFaite = false;
+  const charger = () => Promise.all([lireMedias(musique), lireEpinglees().catch(() => new Set()), ajouts.lireAlbums(musique).catch(() => [])])
+    .then(([l, e, al]) => { albums = al; tous = l; epinglees = new Set([...e, ...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
+      if (!ouvertureFaite) { ouvertureFaite = true; if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
 
   // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.
   const glisseur = el("div", { class: "am-glisseur" }, el("i", { "aria-hidden": "true" }));
   const choix = [["tout", musique ? "Musique" : "Photos"], ["collection", "Collection"]].map(([cle, texte]) =>
     el("button", { type: "button", role: "tab", "aria-selected": String(cle === vue), text: texte, onclick: (e) => {
-      vue = cle;
+      vue = memoire.vue = cle;
       for (const x of choix) x.setAttribute("aria-selected", String(x === e.currentTarget));
       glisseur.classList.toggle("droite", cle === "collection");
-      corps.scrollTop = 0;
       dessiner();
     } }));
+  if (vue === "collection") glisseur.classList.add("droite");
   glisseur.append(...choix);
+  let apres = null;   // ajout depuis un album : reçoit les chemins créés
+  const choisirFichiers = (suite = null) => { apres = suite; selecteur.click(); };
   const selecteur = el("input", { type: "file", multiple: true, hidden: true, accept: musique ? fichiers.MUSIQUES : "image/*,video/*", onchange: async () => {
-    const liste = [...selecteur.files];
+    const liste = [...selecteur.files], suite = apres;
     selecteur.value = "";
+    apres = null;
     if (!liste.length) return;
-    if (musique) return ecranEnvoi(liste, ajouter, "Ajouter");
+    const ajouterPuis = async (l) => { const c = await ajouter(l); if (c.length) await suite?.(c); };
+    if (musique) return ecranEnvoi(liste, ajouterPuis, "Ajouter");
     const prets = await photos.ouvrirApercu(liste, { ajout: true });   // validation : retirer, recadrer, puis « Ajouter »
-    if (prets?.length) ajouter(prets);
+    if (prets?.length) ajouterPuis(prets);
   } });
   async function ajouter(liste) {
-    const debut = Date.now();
+    const debut = Date.now(), crees = [];
     let n = 0;
     try {
       for (const f of liste) {
@@ -309,14 +407,16 @@ function ouvrirPage(musique) {
         const chemin = musique ? fichiers.cheminFichier("local", id, f) : `local/${id}.${f.ext || "jpg"}`;
         const blob = musique ? new Blob([f], { type: fichiers.TYPES[fichiers.extensionDe(f.name)] }) : f.blob;
         await ajouts.enregistrer({ chemin, id, sender_id: state.user.id, created_at: new Date(debut + n).toISOString(), blob });
+        crees.push(chemin);
         n++;
       }
     } catch { toast("Enregistrement impossible : vérifiez la place sur le téléphone.", "erreur"); }
     if (n) toast(`${n} ${mot}${n > 1 ? "s" : ""} ajoutée${n > 1 ? "s" : ""}`, "info");
-    charger();
+    await charger();
+    return crees;
   }
   const barre = el("div", { class: "am-barre" }, glisseur,
-    boutonIcone("am-ajouter", musique ? "Ajouter des musiques" : "Ajouter des photos", svg('<path d="M12 5v14M5 12h14"/>'), () => selecteur.click()), selecteur);
+    boutonIcone("am-ajouter", musique ? "Ajouter des musiques" : "Ajouter des photos", svg(PLUS), () => choisirFichiers()), selecteur);
 
   const finSelection = () => { choisis.clear(); selection = false; majChoix(); };
 
@@ -403,6 +503,7 @@ function ouvrirPage(musique) {
   zone.append(vide("Chargement…"));
   corps.append(zone);
   activerRebonds(corps);
+  corps.addEventListener("scroll", noter, { capture: true, passive: true });
   voile.append(barre);
   charger();
 }

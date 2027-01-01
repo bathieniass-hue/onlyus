@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.57.0
+
+- Souvenirs sauvegardés sur le serveur (table et espace `souvenirs`, privés à chaque compte), repris sur un nouvel appareil.
+
 ## V0.56.0
 
 - Souvenirs (Accueil) : c’est ma bibliothèque, comme Musique. Bouton « Ajouter les photos reçues », deux réglages pour les photos.

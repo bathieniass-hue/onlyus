@@ -238,8 +238,6 @@ function ouvrirPage(musique) {
     b.append(el("strong", { text: texte }), ...(detail ? [el("small", { text: detail })] : []));
     return b;
   };
-  const carteAjout = () => caseAjout("am-carte am-nouveau", musique ? "Ajouter des musiques" : "Ajouter des souvenirs",
-    musique ? "Depuis le téléphone" : "Photos et vidéos", () => choisirFichiers());
   // Première case de la liste : les nouveaux arrivent juste après et poussent les autres.
   const premiereCase = () => caseAjout(musique ? "am-ligne am-case-musique" : "am-tuile am-case", "Ajouter", "", () => choisirFichiers());
   const suivant = (faire) => {   // fin d'une bande : même effet que « Voir plus »
@@ -253,14 +251,16 @@ function ouvrirPage(musique) {
   // Albums : ceux créés à la main, puis les périodes automatiques.
   const parPeriode = () => grouper(tous, periode);
   const contenuDe = (a) => a.chemins.map((c) => tous.find((m) => cheminDe(m) === c)).filter(Boolean);
+  const haute = (texte, detail, image, faire, marques = []) => el("button", { type: "button", class: "am-haute", onclick: faire },
+    image, ...marques, el("span", { class: "am-bas" }, el("strong", { text: texte }), ...(detail ? [el("small", { text: detail })] : [])));
+  const fondDe = (trace) => { const n = el("span", { class: "am-note" }); n.innerHTML = svg(trace); return n; };
   const carteAlbum = (a) => {
     const l = contenuDe(a);
-    const vide = el("span", { class: "am-note" }); vide.innerHTML = svg(musique ? NOTE : PLUS);
-    return el("button", { type: "button", class: "am-carte", onclick: () => montrerAlbum(a) },
-      l.length ? visuel(l[0]) : vide, el("strong", { text: a.nom }), el("small", { text: nb(l) }));
+    return haute(a.nom, nb(l), l.length ? visuel(l[0]) : fondDe(NOTE), () => montrerAlbum(a), l.length ? marqueVideo(l[0]) : []);
   };
-  const cartesAlbums = () => [...albums.map(carteAlbum), ...parPeriode().map(([t, l]) => carte(t, l))];
-  const ajoutAlbum = () => caseAjout("am-carte am-nouvel-album", musique ? "Ajouter une compilation" : "Ajouter un album", "",
+  const cartesAlbums = () => [...albums.map(carteAlbum), ...parPeriode().map(([t, l]) =>
+    haute(t, nb(l), visuel(l[0]), () => ouvrirGroupe(t, () => tous.filter((m) => periode(m) === t)), marqueVideo(l[0])))];
+  const ajoutAlbum = () => caseAjout("am-haute am-nouvel-album", musique ? "Ajouter une compilation" : "Ajouter un album", "",
     () => montrerAlbum({ id: crypto.randomUUID(), nom: "", musique, created_at: new Date().toISOString(), chemins: [] }));
   function montrerAlbum(a) {
     const elements = async () => contenuDe(a);
@@ -309,6 +309,8 @@ function ouvrirPage(musique) {
   }
 
   function premiere() {
+    const liste0 = titre(musique ? "Toutes les musiques" : "Toutes les photos");
+    if (!tous.length) return [liste0, avecCase(grille(tous))];
     const jour = musique ? [] : ceJourLa(tous);
     const dernier = tous.filter((m) => quand(m).toDateString() === quand(tous[0]).toDateString());
     const [badge, liste] = jour.length ? jour[0] : [quand(tous[0]).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }), dernier];
@@ -320,18 +322,27 @@ function ouvrirPage(musique) {
     const moments = ordre(grouper(tous, saison));
     const fins = tous.filter((m) => [0, 6].includes(quand(m).getDay()));
     if (fins.length) moments.push(["Week-ends", fins]);
-    const bande = defile(carteAjout(), grande, ...moments.map(([t, l]) => carte(t, l)));
+    const bande = defile(grande, ...moments.map(([t, l]) => carte(t, l)));
     bande.classList.add("am-une");
-    return [bande, titre(musique ? "Toutes les musiques" : "Toutes les photos"), avecCase(grille(tous))];
+    return [bande, liste0, avecCase(grille(tous))];
   }
 
   function collection() {
-    const personne = (texte) => el("button", { type: "button", class: "am-carte", onclick: () => toast("Bientôt disponible", "info") }, el("strong", { text: texte }));
+    const personne = (texte) => haute(texte, "", "", () => toast("Bientôt disponible", "info"));
+    const partagees = () => tous.filter((m) => !m.local);   // uniquement ce qui a été partagé dans la discussion
+    const dansLaDiscussion = () => ouvrirGroupe("Dans la discussion", partagees);
+    const bloc = (m, liste) => {
+      const n = element(m, liste);
+      n.classList.add("am-haute");
+      if (!musique) n.append(el("span", { class: "am-bas" }, el("strong", { text: quand(m).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) })));
+      return n;
+    };
+    const recues = partagees();
     return [
       titre("Vos trésors"),
       el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
-      titre("Récents", () => ouvrirGroupe("Récents", () => [...tous])),
-      defile(...tous.slice(0, 10).map((m) => element(m, tous)), suivant(() => ouvrirGroupe("Récents", () => [...tous]))),
+      titre("Dans la discussion", recues.length ? dansLaDiscussion : null),
+      recues.length ? defile(...recues.slice(0, 10).map((m) => bloc(m, recues)), suivant(dansLaDiscussion)) : vide(`Aucune ${mot} partagée dans la discussion.`),
       titre(nomAlbums, () => ouvrirGroupe(nomAlbums, null)),
       defile(...cartesAlbums().slice(0, 10), ajoutAlbum(), suivant(() => ouvrirGroupe(nomAlbums, null))),
       titre("Personnes"),
@@ -355,10 +366,9 @@ function ouvrirPage(musique) {
     feuille.fixer(Boolean(groupe));
     if (groupe) {
       zone.replaceChildren(
-        !groupe.filtre ? el("div", { class: "am-cartes" }, ajoutAlbum(), ...ordre(cartesAlbums()))
+        !groupe.filtre ? el("div", { class: "am-cartes am-hautes" }, ajoutAlbum(), ...ordre(cartesAlbums()))
           : groupe.filtre().length ? grille(groupe.filtre()) : vide(`Aucune ${mot} ici pour le moment.`));
-    } else if (!tous.length) zone.replaceChildren(musique ? vide("Aucune musique pour le moment.") : defile(carteAjout()));   // vide : la grande case suffit
-    else zone.replaceChildren(...(vue === "tout" ? premiere() : collection()));
+    } else zone.replaceChildren(...(vue === "tout" ? premiere() : collection()));
     const place = memoire.places.get(cle);
     zone.querySelectorAll(".am-defile").forEach((b, k) => { b.scrollLeft = place?.bandes[k] || 0; });
     corps.scrollTop = place?.haut || 0;

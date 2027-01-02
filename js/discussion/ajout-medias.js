@@ -28,6 +28,27 @@ export function fenetreAjout(choix) {
   const feuille = el("div", { class: `sa-feuille n${choix.length}`, role: "dialog", "aria-label": "Ajouter" });
   const { n, fermer } = calque("sa-voile", feuille);
   n.addEventListener("click", (e) => { if (e.target === n) fermer(); });
+  // Tirer la fenêtre vers le bas la ferme.
+  let depart = null, dy = 0, quand = 0;
+  feuille.addEventListener("touchstart", (e) => { if (e.touches.length === 1) { depart = e.touches[0].clientY; dy = 0; quand = performance.now(); } }, { passive: true });
+  feuille.addEventListener("touchmove", (e) => {
+    if (depart === null) return;
+    dy = Math.max(0, e.touches[0].clientY - depart);
+    if (dy > 6 && e.cancelable) e.preventDefault();
+    feuille.style.transition = "none";
+    feuille.style.transform = `translateY(${dy}px)`;
+  }, { passive: false });
+  const lacher = () => {
+    if (depart === null) return;
+    depart = null;
+    feuille.style.transition = "transform .2s";
+    const vite = dy > 30 && dy / (performance.now() - quand) > 0.5;
+    if (dy > feuille.offsetHeight / 4 || vite) { feuille.style.transform = "translateY(100%)"; setTimeout(fermer, 200); }
+    else feuille.style.transform = "";
+  };
+  feuille.addEventListener("touchend", lacher);
+  feuille.addEventListener("touchcancel", lacher);
+  feuille.append(el("div", { class: "sa-poignee", "aria-hidden": "true" }));
   feuille.append(...choix.map(([cle, texte, faire]) => el("button", { type: "button", class: `sp-tuile sa-${cle}`, onclick: () => { fermer(); faire(); } },
     el("span", { class: "sp-pastille" }, dessin(ICONES[cle])), el("span", { text: texte }))));
 }
@@ -95,7 +116,7 @@ export async function appareilPhoto(prise, secours) {
   const quitter = el("button", { type: "button", class: "sp-bouton cam", "aria-label": "Fermer l'appareil photo", text: "✕" });
   const tourner = el("button", { type: "button", class: "sp-bouton cam", "aria-label": "Changer de caméra", text: "⟲" });
   const declencheur = el("button", { type: "button", class: "cam-declencheur", "aria-label": "Prendre la photo" }, el("span"));
-  const c = calque("camera-photo sa-camera", el("div", { class: "cam-haut" }, quitter, tourner), video, el("div", { class: "cam-bas" }, declencheur));
+  const c = calque("camera-photo sa-appareil", el("div", { class: "cam-haut" }, quitter, tourner), video, el("div", { class: "cam-bas" }, declencheur));
   const arreter = () => { flux?.getTracks().forEach((t) => t.stop()); flux = null; };
   c.quandFerme(arreter);
   quitter.onclick = c.fermer;

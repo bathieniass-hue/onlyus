@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.66.0
+
+- Personnes : première photo ajoutée en couverture (Nous deux) et en arrière-plan (Moi, Ma moitié). Barre d’album plus plate. Avis « Épinglés » sans bloc.
+
 ## V0.65.0
 
 - Messages Favoris / Épinglés agrandis, masquables, « Ouvrir les réglages » mène au Profil (réglage mis en évidence).

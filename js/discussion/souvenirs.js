@@ -142,7 +142,7 @@ const EMBLEME_FAVORIS = embleme("am-gf", "#ff8fb1", "#e11d65", '<path fill="#fff
 const EMBLEME_EPINGLES = embleme("am-ge", "#5cc8ff", "#0a4cab", '<g transform="rotate(35 60 40)" fill="#fff"><rect x="51" y="23" width="18" height="6" rx="3"/><path d="M54 29h12l1.500 11c4 1.500 6 4 6 7h-27c0-3 2-5.500 6-7z"/><path d="M58.500 47h3L60 61z"/></g>');
 
 function ouvrirPage(musique) {
-  const { corps, tete, fermer } = ouvrirVolet(musique ? "Musique" : "Souvenirs", { plein: true });
+  const { corps, tete, fermer } = ouvrirVolet(musique ? "Ma musique" : "Mes souvenirs", { plein: true });
   const feuille = tete.parentElement, voile = feuille.parentElement;
   const zone = el("div", { class: "am" });
   const mot = musique ? "musique" : "photo";
@@ -424,6 +424,10 @@ function ouvrirPage(musique) {
     return [
       titre("Vos trésors"),
       el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
+      titre("Dans la discussion"),
+      el("button", { type: "button", class: "am-recevoir", text: musique ? "Voir les musiques échangées" : "Voir les photos échangées",
+        // La fenêtre même de la discussion : on regarde, rien n'est ajouté à la bibliothèque.
+        onclick: () => import("./chat-galeries.js").then((g) => (musique ? g.voletMusique({}) : g.voletPhotos())) }),
       titre(nomAlbums, () => ouvrirGroupe(nomAlbums, null)),
       defile(...cartesAlbums().slice(0, 10), ajoutAlbum(), suivant(() => ouvrirGroupe(nomAlbums, null))),
       titre("Personnes"),

@@ -134,7 +134,7 @@ body[data-ecran="app"][data-vue="profil"]:has(#vue-profil .page.pr),
 body[data-ecran="app"][data-vue="discussion"]:has(#vue-discussion.compacte) { background: var(--c-dcecff); }
 
 /* invitation */
-.invitation-carte { position: fixed; left: 16px; right: 16px; bottom: calc(90px + env(safe-area-inset-bottom)); z-index: 140; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: var(--c-fff); color: #10212b; text-align: center; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
+.invitation-carte { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 18px; background: var(--c-fff); color: #10212b; text-align: center; box-shadow: 0 8px 30px rgba(0, 0, 0, .3); }
 .invitation-carte strong { font-size: 1.6rem; letter-spacing: 2px; user-select: all; }
 
 /* écran d'installation */
@@ -344,3 +344,7 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 .pr-ecran .pr-liste .pr-champ[role="radio"] { margin: 2px 12px; width: auto; border: 2px solid transparent !important; border-radius: 14px; }
 .pr-ecran .pr-liste .pr-champ[role="radio"][aria-checked="true"] { border-color: var(--c500) !important; background: var(--c50); }
 .am-recevoir { display: block; width: 100%; min-height: 44px; margin: 12px 0; border: 0; border-radius: 14px; background: #0a4cab; color: #fff; font: inherit; font-weight: 600; }
+.invitation-carte strong.long { font-size: .85rem; letter-spacing: 0; overflow-wrap: anywhere; }
+.ac-raccourcis { grid-template-columns: repeat(3, 1fr); }
+.ac-raccourci { padding: 14px 4px; font-size: .85rem; }
+.ac-raccourci .ac-ico { width: 68px; height: 68px; padding: 16px; border-radius: 22px; }

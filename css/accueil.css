@@ -348,7 +348,9 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 .ac-raccourcis { grid-template-columns: repeat(3, 1fr); }
 .ac-raccourci { padding: 14px 4px; font-size: .85rem; }
 .ac-raccourci .ac-ico { width: 68px; height: 68px; padding: 16px; border-radius: 22px; }
-.am-note { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: .72rem; grid-column: 1 / -1; }
-.am-note span { flex: 1; }
-.am-note button { border: 0; background: none; color: #3b82f6; font: inherit; font-weight: 600; }
-.am-note.am-plein { flex-direction: column; justify-content: center; min-height: 60vh; text-align: center; font-size: 1rem; }
+.am-note { position: relative; display: flex; flex-direction: column; gap: 14px; margin: 0 0 14px; padding: 40px 16px 16px; font-size: 1.05rem; text-align: center; grid-column: 1 / -1; }
+.am-note .am-note-x { position: absolute; top: 4px; right: 6px; width: 40px; height: 40px; border: 0; background: none; color: inherit; font-size: 1.6rem; line-height: 1; }
+.am-note .am-note-ouvrir { min-height: 48px; border: 0; border-radius: 14px; background: #0a4cab; color: #fff; font: inherit; font-weight: 600; }
+.am-note.am-plein { justify-content: center; gap: 24px; min-height: 70vh; font-size: 1.3rem; }
+.vg-menu .vg-enregistrer { display: flex; align-items: center; gap: 10px; }
+.vg-enregistrer svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; }

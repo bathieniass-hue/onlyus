@@ -117,6 +117,7 @@ async function oublie() {
   if (!confirm("Se déconnecter ? Il faudra vous reconnecter avec votre mot de passe.")) return;
   try {
     await retirerAvantDeconnexion();
+    await sb.rpc("quitter_appareil");
     const { error } = await sb.auth.signOut({ scope: "local" });
     if (error) throw error;
   } catch { return ecran?.dire("Déconnexion impossible. Vérifiez votre connexion."); }

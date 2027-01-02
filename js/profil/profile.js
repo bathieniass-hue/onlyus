@@ -197,9 +197,9 @@ function rendre() {
       el("nav", { class: "entrees", "aria-label": "Réglages du profil" }, ...ENTREES.filter(([id]) => id !== "infos").map(([id, titre, detail]) =>
         el("a", { class: `entree entree-${id}`, href: `#/profil/${id}` }, iconeEntree(id), el("span", {}, el("strong", { text: titre }), el("small", { text: id === "maj" && majDispo() ? "Nouvelle version disponible" : detail })), el("i", { text: "›" })))),
       el("button", { class: "btn btn-secondaire", type: "button", text: "Se déconnecter", onclick: async () => {
-        const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Vous devrez vous reconnecter pour retrouver la discussion sur cet appareil.", bouton: "Déconnecter" });
+        const oui = await confirmer({ titre: "Se déconnecter ?", texte: "Cet appareil devra être de nouveau autorisé pour retrouver la discussion.", bouton: "Déconnecter" });
         if (!oui) return;
-        await attendre("sortie", async () => { await retirerAvantDeconnexion(); await sb.auth.signOut({ scope: "local" }); });
+        await attendre("sortie", async () => { await retirerAvantDeconnexion(); await sb.rpc("quitter_appareil"); await sb.auth.signOut({ scope: "local" }); });
       } }),
       el("p", { class: "discret version", text: `OnlyUs v${VERSION}` }))));
   majBarre();

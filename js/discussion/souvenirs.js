@@ -421,7 +421,9 @@ function ouvrirPage(musique) {
     if (musique) return haute(texte, "", "", () => toast("Bientôt disponible", "info"));
     const id = `personne-${cle}`;
     const a = personnes.find((x) => x.id === id) || { id, personne: cle, nom: texte, musique, created_at: new Date().toISOString(), chemins: [] };
-    const b = haute(texte, nb(contenuDe(a)), cle === "deux" ? "" : creerAvatar(cle === "moi" ? state.me : state.partner, "am-portrait"), () => montrerAlbum(a));
+    const l = contenuDe(a);   // « Nous deux » : la première photo ajoutée, comme un album
+    const image = cle !== "deux" ? creerAvatar(cle === "moi" ? state.me : state.partner, "am-portrait") : l.length ? visuel(l[0]) : "";
+    const b = haute(texte, nb(l), image, () => montrerAlbum(a), cle === "deux" && l.length ? marqueVideo(l[0]) : []);
     b.classList.add("am-personne");
     return b;
   };
@@ -484,10 +486,10 @@ function ouvrirPage(musique) {
     if (!nom || bibliotheque.reglages()[nom + (musique ? "" : "Photos")]) return null;
     if (notesMasquees.has(nom + mot)) return null;
     const plein = nom === "epingles" && !g.filtre().length;
-    const n = el("div", { class: plein ? "am-note am-plein" : "am-note" },
-      el("button", { type: "button", class: "am-note-x", "aria-label": "Masquer", text: "×", onclick: () => { notesMasquees.add(nom + mot); n.remove(); } }),
+    const n = el("div", { class: plein ? "am-avis am-plein" : "am-avis" },
+      ...(plein ? [] : [el("button", { type: "button", class: "am-avis-x", "aria-label": "Masquer", text: "×", onclick: () => { notesMasquees.add(nom + mot); n.remove(); } })]),
       el("span", { text: `Les ${nom === "favoris" ? "favoris" : "épinglés"} de la discussion ne sont pas ajoutés automatiquement.` }),
-      el("button", { type: "button", class: "am-note-ouvrir", text: "Ouvrir les réglages", onclick: () => versReglage(nom, g.titre) }));
+      el("button", { type: "button", class: "am-avis-ouvrir", text: "Ouvrir les réglages", onclick: () => versReglage(nom, g.titre) }));
     return n;
   }
   // Réglage dans le Profil : il clignote deux fois ; « Retour » rouvre cet écran.

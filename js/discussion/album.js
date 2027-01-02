@@ -52,7 +52,10 @@ export function ouvrirAlbum(album, musique, actions) {
     couv.classList.toggle("vide", !liste.length);
     ecran.querySelector(".al-barre")?.remove();
     if (fixe) date.textContent = `${liste.length} photo${liste.length > 1 ? "s" : ""}`;
-    fond.replaceChildren(...(actions.portrait ? [actions.portrait] : liste.length ? [await actions.couverture(liste[0])] : []));
+    const couverture = liste.length ? await actions.couverture(liste[0]) : null;
+    // Moi / Ma moitié : la première photo ajoutée, assombrie, derrière le portrait.
+    if (actions.portrait) couverture?.classList.add("al-arriere");
+    fond.replaceChildren(...[couverture, actions.portrait].filter(Boolean));
     contenu.replaceChildren(...(liste.length ? [actions.grille(liste, dessiner)] : []));
   }
   let enCours = false;

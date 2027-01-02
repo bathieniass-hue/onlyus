@@ -78,32 +78,29 @@ const delai = () => (Date.now() - creeLe() < 86400000 ? 8000 : 20000);
 const parCode = el("button", { type: "button", class: "btn btn-invitation", text: "Créer une invitation", onclick: () => attendre("invitation", async () => {
   const { data, error } = await sb.rpc("creer_invitation");
   if (error) return toast(/fetch|load failed|network/i.test(error.message) ? "Vérifiez votre connexion." : "Impossible de créer le code.", "erreur");
-  localStorage.setItem(OUVERTE, String(Date.now()));
-  carte?.remove();
-  carte = el("div", { class: "invitation-carte", role: "dialog", "aria-label": "Code d'invitation" },
-    el("p", { text: "Code d'invitation (24 h, une seule fois)" }), el("strong", { text: data }),
-    el("button", { type: "button", class: "btn btn-secondaire", text: "Fermer", onclick: () => carte.remove() }));
-  document.body.append(carte);
+  montrer("Code d'invitation (24 h, une seule fois)", data, "Copier le code");
 }) });
 
 const parLien = el("button", { type: "button", class: "btn btn-invitation", text: "Inviter par un lien", onclick: () => attendre("invitation", async () => {
   const { data, error } = await sb.rpc("creer_invitation_lien");
   if (error) return toast(/fetch|load failed|network/i.test(error.message) ? "Vérifiez votre connexion." : "Impossible de créer le lien.", "erreur");
-  localStorage.setItem(OUVERTE, String(Date.now()));
   const url = `${location.origin}${location.pathname}#inv=${data}`;
-  const envoyer = async () => {
-    try {
-      if (navigator.share) await navigator.share({ title: "OnlyUs", url });
-      else { await navigator.clipboard.writeText(url); toast("Lien copié.", "succes"); }
-    } catch (e) { if (e?.name !== "AbortError") toast("Envoi impossible.", "erreur"); }
-  };
-  carte?.remove();
-  carte = el("div", { class: "invitation-carte", role: "dialog", "aria-label": "Lien d'invitation" },
-    el("p", { text: "Lien prêt (24 h, une seule fois)" }),
-    el("button", { type: "button", class: "btn btn-principal", text: "Envoyer le lien", onclick: envoyer }),
-    el("button", { type: "button", class: "btn btn-secondaire", text: "Fermer", onclick: () => carte.remove() }));
-  document.body.append(carte);
+  montrer("Lien d'invitation (24 h, une seule fois)", url, "Copier le lien", navigator.share && el("button", { type: "button", class: "btn btn-principal", text: "Envoyer le lien",
+    onclick: () => navigator.share({ title: "OnlyUs", url }).catch((e) => { if (e.name !== "AbortError") toast("Envoi impossible.", "erreur"); }) }));
 }) });
+
+// La carte reste sous les boutons, dans Profil > Appareils connectés.
+function montrer(titre, valeur, copie, envoi) {
+  localStorage.setItem(OUVERTE, String(Date.now()));
+  carte?.remove();
+  carte = el("div", { class: "invitation-carte", role: "group", "aria-label": titre },
+    el("p", { text: titre }), el("strong", { class: valeur.length > 4 ? "long" : "", text: valeur }),
+    el("button", { type: "button", class: "btn btn-secondaire", text: copie,
+      onclick: () => navigator.clipboard.writeText(valeur).then(() => toast("Copié.", "succes"), () => toast("Copie impossible : appuyez longuement sur le texte.", "erreur")) }),
+    ...(envoi ? [envoi] : []),
+    el("button", { type: "button", class: "btn btn-secondaire", text: "Fermer", onclick: () => carte.remove() }));
+  inviter.append(carte);
+}
 const inviter = el("div", {}, parLien, parCode);
 
 function fermerFenetre() { fenetre?.remove(); fenetre = null; }

@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.59.0
+
+- Invitation : après le code, toujours l’écran d’attente puis la validation par le propriétaire, même pour un téléphone déjà approuvé.
+
 ## V0.58.0
 
 - Le serveur transmet les nouveaux fichiers sans les garder : effacés quand tous les appareils approuvés ont leur copie.

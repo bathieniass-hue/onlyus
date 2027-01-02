@@ -132,7 +132,7 @@ async function appliquerRegles(sorte, suffixe) {
 // Bouton « Ajouter » de la discussion.
 export function ajouterChemins(chemins) {
   const voulus = new Set(chemins.filter(Boolean));
-  aLaSuite(async () => {
+  return aLaSuite(async () => {
     const liste = (await lireHistorique()).filter((m) => voulus.has(cheminDe(m)) && (estPhoto(m) || estMusique(m)));
     const { echecs } = await ajouter(liste);
     for (const a of await ajouts.tout()) if (a.regle && liste.some((m) => enBibliotheque(cheminDe(m)) === a.chemin)) await ajouts.restaurer({ ...a, regle: null });

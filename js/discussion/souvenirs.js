@@ -5,6 +5,7 @@ import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
 import * as ajouts from "./ajouts.js";
+import { fenetreAjout, ecranSelection } from "./ajout-medias.js";
 import { lireHistorique } from "./historique.js";
 import * as bibliotheque from "./bibliotheque.js";
 import { enBibliotheque } from "./bibliotheque.js";
@@ -279,7 +280,7 @@ function ouvrirPage(musique) {
       },
       grille: (liste, redessiner) => grilleAlbum(a, liste, redessiner, ecran),
       ajouter: () => choisirFichiers(async (chemins) => {
-        a.chemins.push(...chemins);
+        a.chemins = [...new Set([...a.chemins, ...chemins])];
         await ajouts.sauverAlbum(a);
         await charger();
         ecran.dessiner();
@@ -422,8 +423,10 @@ function ouvrirPage(musique) {
     const id = `personne-${cle}`;
     const a = personnes.find((x) => x.id === id) || { id, personne: cle, nom: texte, musique, created_at: new Date().toISOString(), chemins: [] };
     const l = contenuDe(a);   // « Nous deux » : la première photo ajoutée, comme un album
-    const image = cle !== "deux" ? creerAvatar(cle === "moi" ? state.me : state.partner, "am-portrait") : l.length ? visuel(l[0]) : "";
-    const b = haute(texte, nb(l), image, () => montrerAlbum(a), cle === "deux" && l.length ? marqueVideo(l[0]) : []);
+    const image = l.length ? visuel(l[0]) : "";
+    const portrait = cle === "deux" ? null : creerAvatar(cle === "moi" ? state.me : state.partner, "am-portrait");
+    if (portrait && image) image.classList.add("am-arriere");
+    const b = haute(texte, nb(l), image, () => montrerAlbum(a), portrait ? [portrait] : l.length ? marqueVideo(l[0]) : []);
     b.classList.add("am-personne");
     return b;
   };
@@ -525,7 +528,33 @@ function ouvrirPage(musique) {
   if (vue === "collection") glisseur.classList.add("droite");
   glisseur.append(...choix);
   let apres = null;   // ajout depuis un album : reçoit les chemins créés
-  const choisirFichiers = (suite = null) => { apres = suite; selecteur.click(); };
+  // Fenêtre « Ajouter » : suite est fourni quand on ajoute depuis un album, une compilation ou une personne.
+  const choisirFichiers = (suite = null) => {
+    const duTelephone = (camera) => {
+      apres = suite;
+      selecteur.toggleAttribute("capture", camera);
+      selecteur.multiple = !camera;
+      selecteur.click();
+    };
+    const prendre = async (source) => {
+      const lus = await (source === "discussion" ? lireEchanges(musique) : lireMedias(musique));
+      ecranSelection({
+        titre: source === "discussion" ? "Dans la discussion" : musique ? "Ma musique" : "Mes souvenirs",
+        chemins: lus.map(cheminDe), musique, vignette,
+        valider: async (choisis) => {
+          if (source === "discussion") await bibliotheque.ajouterChemins(choisis);
+          await suite?.(choisis.map(enBibliotheque));
+          await charger();
+        },
+      });
+    };
+    fenetreAjout([
+      ...(musique ? [] : [["camera", "Caméra", () => duTelephone(true)]]),
+      ["discussion", "Dans la discussion", () => prendre("discussion")],
+      ["telephone", "Importer du téléphone", () => duTelephone(false)],
+      ...(suite ? [["bibliotheque", musique ? "Dans ma musique" : "Dans mes souvenirs", () => prendre("bibliotheque")]] : []),
+    ]);
+  };
   const selecteur = el("input", { type: "file", multiple: true, hidden: true, accept: musique ? fichiers.MUSIQUES : "image/*,video/*", onchange: async () => {
     const liste = [...selecteur.files], suite = apres;
     selecteur.value = "";

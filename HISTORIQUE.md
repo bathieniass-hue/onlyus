@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.67.0
+
+- « Ajouter » : fenêtre du bas (caméra, discussion, téléphone, bibliothèque) et écran de sélection réutilisable.
+- Moi / Ma moitié : première photo assombrie en arrière-plan des cartes.
+
 ## V0.66.0
 
 - Personnes : première photo ajoutée en couverture (Nous deux) et en arrière-plan (Moi, Ma moitié). Barre d’album plus plate. Avis « Épinglés » sans bloc.

@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.69.0
+
+- Fenêtre « Ajouter » : bouton Caméra remis à sa place ; glisser vers le bas pour fermer.
+
 ## V0.68.0
 
 - Fenêtre « Ajouter » au style de la discussion ; caméra intégrée ; sélection plus facile, éléments choisis assombris.

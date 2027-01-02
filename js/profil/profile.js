@@ -31,7 +31,7 @@ let envoi = false;        // envoi ou suppression en cours
 let sous = "";            // sous-écran affiché ("" = Profil principal)
 const ENTREES = [["infos", "Modifier le profil", "Photo, pseudo, statut"], ["confidentialite", "Confidentialité", "Confirmations de lecture"],
   ["notifications", "Notifications", "Alertes et sons"], ["theme", "Thème de discussion", "Police, taille et fond"],
-  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["verrouillage", "Verrouillage", "Code et empreinte"], ["musique", "Bibliothèque", "Photos et musiques"], ["maj", "Mise à jour", "Version de l'application"]];
+  ["appareils", "Appareils connectés", "Vos autres appareils"], ["securite", "Sécurité", "Protection du compte"], ["verrouillage", "Verrouillage", "Code et empreinte"], ["souvenirs", "Mes souvenirs", "Photos et vidéos"], ["musique", "Ma musique", "Ajouts automatiques"], ["maj", "Mise à jour", "Version de l'application"]];
 const SOUS_THEME = [["theme-police", "Police"], ["theme-taille", "Taille des messages"]];   // écrans du thème, hors liste du profil
 let carteNotif = null;    // section « Notifications » (V0.4)
 // icônes des lignes du Profil (SVG fixes, aucun contenu utilisateur).
@@ -44,6 +44,7 @@ const TRACES = {
   securite: '<path d="M12 3 4 6v6c0 5 3.500 8 8 9 4.500-1 8-4 8-9V6z"/>',
   verrouillage: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   musique: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  souvenirs: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-8 8"/>',
   maj: '<path d="M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5"/>',
 };
 function pointSecurite(trace, titre, texte) {
@@ -152,7 +153,8 @@ function rendre() {
     notifications: () => [carteNotif.carte],
     theme: () => [creerMenuTheme()],
     verrouillage: () => [creerEcranVerrou()],
-    musique: () => [creerCarteBibliotheque()],
+    souvenirs: () => [bibliotheque.carteReglages("photo", () => iconeEntree("souvenirs"))],
+    musique: () => [bibliotheque.carteReglages("musique", () => iconeEntree("musique"))],
     maj: () => [creerEcranMaj()],
     ...Object.fromEntries(Object.entries(ECRANS).map(([id, ecran]) => [id, () => [ecran()]])),
     appareils: () => [
@@ -274,21 +276,6 @@ async function retirerPhoto() {
 }
 
 // ---------- Bibliothèque : ajout des photos et musiques (réglages propres à ce téléphone) ----------
-function creerCarteBibliotheque() {
-  const ligne = (nom, titre, detail) => {
-    const champ = el("input", { type: "checkbox", role: "switch", id: `reglage-biblio-${nom}`, class: "interrupteur",
-      onchange: () => bibliotheque.regler(nom, champ.checked) });
-    champ.checked = bibliotheque.reglages()[nom];
-    return el("label", { class: "reglage", for: champ.id }, iconeEntree("musique"),
-      el("span", { class: "reglage-texte" }, el("strong", { text: titre }), el("small", { class: "discret", text: detail })), champ);
-  };
-  return el("article", { class: "carte" },
-    ligne("autoPhotos", "Ajouter les photos reçues", "Les nouvelles vont directement dans mes Souvenirs."),
-    ligne("enregistrerPhotos", "Ajouter les photos enregistrées", "« Télécharger » une photo l’ajoute aussi à mes Souvenirs."),
-    ligne("auto", "Ajouter les musiques reçues", "Les nouvelles vont directement dans ma Musique."),
-    ligne("enregistrer", "Ajouter les musiques enregistrées", "« Télécharger » une musique l’ajoute aussi à ma Musique."));
-}
-
 // ---------- Confidentialité : confirmations de lecture ----------
 function construireConfidentialite() {
   champReglage = el("input", { type: "checkbox", role: "switch", id: "reglage-lu", class: "interrupteur", onchange: basculerReglage });

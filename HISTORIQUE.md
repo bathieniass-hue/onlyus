@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.61.0
+
+- Invitation par lien : « Se connecter », attente, puis validation par le propriétaire. Le code à 4 chiffres reste disponible.
+
 ## V0.60.0
 
 - La déconnexion retire l’approbation du téléphone. Un appareil refusé ou retiré (hors compte propriétaire) ne peut revenir qu’avec une invitation.

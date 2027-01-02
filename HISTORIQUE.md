@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.64.0
+
+- Profil : « Mes souvenirs » et « Ma musique » séparés ; réglages « Garder les favoris » et « Garder les épinglés ».
+- Boutons « Ajouter » dans la discussion.
+
 ## V0.63.0
 
 - Collection > « Dans la discussion » : derniers éléments échangés, « Voir plus » et flèche en plein écran, retour à la collection.

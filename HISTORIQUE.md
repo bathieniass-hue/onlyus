@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.60.0
+
+- La déconnexion retire l’approbation du téléphone. Un appareil refusé ou retiré (hors compte propriétaire) ne peut revenir qu’avec une invitation.
+
 ## V0.59.0
 
 - Invitation : après le code, toujours l’écran d’attente puis la validation par le propriétaire, même pour un téléphone déjà approuvé.

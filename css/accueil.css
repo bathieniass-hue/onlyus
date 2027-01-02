@@ -358,3 +358,32 @@ html[data-glisse="retour"]::view-transition-new(profil) { animation-name: entree
 .al-ecran .al-pilule { padding-top: 2px; padding-bottom: 2px; }
 .al-ecran .al-pilule .al-outil { height: 42px; }
 .al-couv.portrait .al-fond img.al-arriere { filter: brightness(.6); }
+.am .am-personne img.am-arriere { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.55); }
+.sa-voile { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; background: rgba(0, 0, 0, .5); animation: sa-fond .22s; }
+.sa-feuille { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px)); background: var(--c-fff); border-radius: 24px 24px 0 0; animation: sa-monte .25s cubic-bezier(.2,.8,.2,1); }
+.sa-feuille button { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 18px; background: var(--c50); color: var(--c900); font: inherit; font-weight: 600; }
+.sa-feuille svg { width: 40px; height: 40px; fill: none; stroke: #0a4cab; stroke-width: 1.8; }
+@keyframes sa-fond { from { background: transparent; } }
+@keyframes sa-monte { from { transform: translateY(100%); } }
+.sa-ecran, .sa-apercu { position: fixed; inset: 0; z-index: 201; padding-top: env(safe-area-inset-top, 0px); overflow-y: auto; background: var(--c-fff); color: var(--c900); }
+.sa-apercu { z-index: 202; display: flex; align-items: center; justify-content: center; background: #000; color: #fff; }
+.sa-apercu img, .sa-apercu video { max-width: 100%; max-height: 100%; }
+.sa-apercu > .sa-retour { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; z-index: 1; color: #fff; }
+.sa-son { display: flex; flex-direction: column; gap: 20px; padding: 24px; text-align: center; overflow-wrap: anywhere; }
+.sa-son button, .sa-valider { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #0a4cab; color: #fff; font: inherit; font-weight: 600; }
+.sa-valider:disabled { opacity: .4; }
+.sa-ecran header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--c-fff); }
+.sa-ecran h3 { flex: 1; margin: 0; font-size: 1.1rem; }
+.sa-retour { width: 44px; height: 44px; border: 0; background: none; font-size: 2rem; color: inherit; }
+.sa-tout { margin: 0 12px 10px; border: 0; background: none; color: #0a4cab; font: inherit; font-weight: 600; }
+.sa-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.sa-liste { display: flex; flex-direction: column; padding: 0 12px; }
+.sa-case { position: relative; }
+.sa-voir { width: 100%; padding: 0; border: 0; background: var(--c50); color: inherit; font: inherit; }
+.sa-grille .sa-voir { aspect-ratio: 1; }
+.sa-grille img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sa-voir i { position: absolute; left: 8px; bottom: 6px; color: #fff; font-style: normal; }
+.sa-liste .sa-voir { min-height: 56px; margin-bottom: 6px; padding: 8px 56px 8px 12px; text-align: left; border-radius: 12px; overflow-wrap: anywhere; }
+.sa-rond { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border: 2px solid #fff; border-radius: 50%; background: rgba(0, 0, 0, .25); color: #fff; font-weight: 700; }
+.sa-liste .sa-rond { top: 12px; }
+.sa-rond[aria-pressed="true"] { background: #0a4cab; }

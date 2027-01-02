@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.62.0
+
+- Invitation : lien et code visibles avec « Copier », la carte reste dans Appareils connectés.
+- Accueil : trois blocs (Mes souvenirs, Ma musique, Options). « Dans la discussion » revient dans Collection.
+
 ## V0.61.0
 
 - Invitation par lien : « Se connecter », attente, puis validation par le propriétaire. Le code à 4 chiffres reste disponible.

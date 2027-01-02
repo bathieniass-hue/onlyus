@@ -34,6 +34,28 @@ async function entrerAvecCode(champ, bouton) {
   } finally { bouton.disabled = false; }
 }
 
+// Lien d'invitation : …#inv=<jeton>. Rien n'est consommé avant l'appui sur « Se connecter » (les aperçus de messagerie sont sans effet).
+const jeton = location.hash.match(/^#inv=([0-9a-f]{64})$/i)?.[1];
+if (location.hash.startsWith("#inv=")) history.replaceState(null, "", location.pathname + location.search);
+
+async function entrerAvecLien(bouton) {
+  bouton.disabled = true;
+  const { data, error } = await sb.functions.invoke("invitation", { body: { lien: jeton } });
+  if (error || !data?.token_hash) {
+    bouton.disabled = false;
+    const refuse = [400, 403].includes(error?.context?.status);
+    return toast(refuse ? "Ce lien a déjà été utilisé ou a expiré. Demandez-en un nouveau." : "Le serveur ne répond pas. Réessayez.", "erreur");
+  }
+  localStorage.setItem(CODE, jeton);
+  const { error: e2 } = await sb.auth.verifyOtp({ token_hash: data.token_hash, type: "email" });
+  if (e2) { localStorage.removeItem(CODE); return toast("La connexion a échoué. Demandez un nouveau lien.", "erreur"); }
+  bouton.remove();
+}
+if (jeton) {
+  const b = el("button", { type: "button", class: "btn btn-principal", text: "Se connecter", onclick: () => attendre("code", () => entrerAvecLien(b)) });
+  $("#form-connexion")?.prepend(b);
+}
+
 // Écran de connexion : « J'ai une invitation » (la connexion classique reste en place)
 const formulaire = $("#form-connexion");
 if (formulaire) {
@@ -53,7 +75,7 @@ const creeLe = () => { try { return Number(localStorage.getItem(OUVERTE)) || 0; 
 let dernier = 0;
 const delai = () => (Date.now() - creeLe() < 86400000 ? 8000 : 20000);
 
-const inviter = el("button", { type: "button", class: "btn btn-invitation", text: "Créer une invitation", onclick: () => attendre("invitation", async () => {
+const parCode = el("button", { type: "button", class: "btn btn-invitation", text: "Créer une invitation", onclick: () => attendre("invitation", async () => {
   const { data, error } = await sb.rpc("creer_invitation");
   if (error) return toast(/fetch|load failed|network/i.test(error.message) ? "Vérifiez votre connexion." : "Impossible de créer le code.", "erreur");
   localStorage.setItem(OUVERTE, String(Date.now()));
@@ -63,6 +85,26 @@ const inviter = el("button", { type: "button", class: "btn btn-invitation", text
     el("button", { type: "button", class: "btn btn-secondaire", text: "Fermer", onclick: () => carte.remove() }));
   document.body.append(carte);
 }) });
+
+const parLien = el("button", { type: "button", class: "btn btn-invitation", text: "Inviter par un lien", onclick: () => attendre("invitation", async () => {
+  const { data, error } = await sb.rpc("creer_invitation_lien");
+  if (error) return toast(/fetch|load failed|network/i.test(error.message) ? "Vérifiez votre connexion." : "Impossible de créer le lien.", "erreur");
+  localStorage.setItem(OUVERTE, String(Date.now()));
+  const url = `${location.origin}${location.pathname}#inv=${data}`;
+  const envoyer = async () => {
+    try {
+      if (navigator.share) await navigator.share({ title: "OnlyUs", url });
+      else { await navigator.clipboard.writeText(url); toast("Lien copié.", "succes"); }
+    } catch (e) { if (e?.name !== "AbortError") toast("Envoi impossible.", "erreur"); }
+  };
+  carte?.remove();
+  carte = el("div", { class: "invitation-carte", role: "dialog", "aria-label": "Lien d'invitation" },
+    el("p", { text: "Lien prêt (24 h, une seule fois)" }),
+    el("button", { type: "button", class: "btn btn-principal", text: "Envoyer le lien", onclick: envoyer }),
+    el("button", { type: "button", class: "btn btn-secondaire", text: "Fermer", onclick: () => carte.remove() }));
+  document.body.append(carte);
+}) });
+const inviter = el("div", {}, parLien, parCode);
 
 function fermerFenetre() { fenetre?.remove(); fenetre = null; }
 

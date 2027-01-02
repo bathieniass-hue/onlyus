@@ -9,7 +9,8 @@ import { lireHistorique } from "./historique.js";
 import { cheminDe } from "./chat-bulles.js";
 import { onIncoming } from "./chat-partage.js";
 import { state } from "../outils/state.js";
-import { toast, lireFavoris, basculerFavoris } from "../outils/ui.js";
+import { actions, epingles } from "./chat-partage.js";
+import { el, toast, lireFavoris, basculerFavoris } from "../outils/ui.js";
 
 // Une même musique a toujours la même clé dans la bibliothèque : jamais de doublon.
 export const enBibliotheque = (c) => (c.startsWith("local/") ? c : `local/${c.split("/").pop()}`);
@@ -19,7 +20,7 @@ const estPhoto = (m) => { const c = cheminDe(m); return Boolean(c && !fichiers.d
 const SORTES = { musique: { garde: estMusique, suffixe: "" }, photo: { garde: estPhoto, suffixe: "Photos" } };
 
 // Par sorte : auto (ajouter les reçues, depuis = date d'activation) et enregistrer (« Télécharger » ajoute aussi).
-const DEFAUTS = { auto: false, enregistrer: true, depuis: "", vus: [], autoPhotos: false, enregistrerPhotos: true, depuisPhotos: "", vusPhotos: [] };
+const DEFAUTS = { auto: false, enregistrer: true, depuis: "", vus: [], favoris: false, epingles: false, pris: [], favorisPhotos: false, epinglesPhotos: false, prisPhotos: [], autoPhotos: false, enregistrerPhotos: true, depuisPhotos: "", vusPhotos: [] };
 const cle = () => `onlyus-bibliotheque-${state.user.id}`;
 export function reglages() {
   try { return { ...DEFAUTS, ...JSON.parse(localStorage.getItem(cle()) || "{}") }; } catch { return { ...DEFAUTS }; }
@@ -33,7 +34,7 @@ export function regler(nom, oui) {
 }
 
 // Ajoute les éléments de ces messages qui ne sont pas encore dans la bibliothèque.
-async function ajouter(messages) {
+async function ajouter(messages, regle = null) {
   const deja = new Set((await ajouts.lire()).map(cheminDe));
   const faits = [];
   let ajoutees = 0, echecs = 0;
@@ -42,7 +43,7 @@ async function ajouter(messages) {
     if (!deja.has(c)) {
       const blob = await photos.blobPhoto(cheminDe(m)).catch(() => null);
       if (!blob) { echecs++; continue; }
-      await ajouts.enregistrer({ chemin: c, id: m.id, sender_id: m.sender_id, created_at: m.created_at, blob });
+      await ajouts.enregistrer({ chemin: c, id: m.id, sender_id: m.sender_id, created_at: m.created_at, blob, regle });
       // Les favoris des photos sont notés par chemin : la copie garde le cœur.
       if (estPhoto(m) && lireFavoris().has(cheminDe(m)) && !lireFavoris().has(c)) basculerFavoris([c]);
       deja.add(c);
@@ -65,12 +66,14 @@ const recues = async (sorte) => {
 export const ajouterRecues = (sorte) => aLaSuite(async () => ajouter(await recues(sorte)));
 
 // Ajout automatique : seulement les nouveaux. Ce qui est retiré de la bibliothèque n'y revient pas.
-const balayer = () => aLaSuite(async () => {
+export const balayer = () => aLaSuite(async () => {
   if (!state.user) return;
   for (const [sorte, { suffixe }] of Object.entries(SORTES)) {
     const r = reglages(), vusAvant = r[`vus${suffixe}`];
+    await appliquerRegles(sorte, suffixe);
     if (!r[`auto${suffixe}`]) continue;
     const vus = new Set(vusAvant);
+    await Promise.resolve();
     const nouveaux = (await recues(sorte)).filter((m) => !vus.has(m.id) && new Date(m.created_at) > new Date(r[`depuis${suffixe}`]));
     if (!nouveaux.length) continue;
     const { faits } = await ajouter(nouveaux);
@@ -92,6 +95,7 @@ let demarree = false;
 export function demarrer() {
   if (!demarree) {
     demarree = true;
+    window.addEventListener("onlyus:favoris", () => { balayer(); });
     onIncoming(() => { balayer(); relayer(); });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { balayer(); synchroniser(); relayer(); } });
     window.addEventListener("online", () => { balayer(); synchroniser(); relayer(); });
@@ -99,4 +103,54 @@ export function demarrer() {
   balayer();
   synchroniser();
   relayer();
+}
+
+// Favoris et épinglés de la discussion : ajoutés tout seuls, retirés quand le cœur ET l'épingle sont enlevés.
+// Seules les copies venues de cette règle (champ « regle ») sont retirées ; les ajouts à la main restent.
+const epingle = (m) => actions.get("pin:" + m.id)?.valeur ?? epingles.get(m.id)?.pinned;
+const favori = (m) => lireFavoris().has(m.id) || lireFavoris().has(cheminDe(m));
+async function appliquerRegles(sorte, suffixe) {
+  const r = reglages(), pris = new Set(r[`pris${suffixe}`]);
+  const ici = new Map((await ajouts.tout()).map((a) => [a.chemin, a]));
+  const aRetirer = [];
+  for (const m of (await lireHistorique()).filter(SORTES[sorte].garde)) {
+    const c = enBibliotheque(cheminDe(m)), a = ici.get(c), fav = favori(m), pin = epingle(m) === true;
+    if ((r[`favoris${suffixe}`] && fav) || (r[`epingles${suffixe}`] && pin)) {
+      if (a) { if (a.regle && pin && !a.regle.pin) await ajouts.restaurer({ ...a, regle: { pin: true } }); continue; }
+      if (pris.has(m.id)) continue;   // retiré à la main de la bibliothèque : on ne l'y remet pas
+      if ((await ajouter([m], { pin })).faits.length) pris.add(m.id);
+    } else if (!fav && !pin) {
+      // Une épingle n'est tenue pour retirée que si le retrait est connu (jamais sur une liste pas encore chargée).
+      if (a?.regle && (!a.regle.pin || epingle(m) === false)) { aRetirer.push(c); pris.delete(m.id); }
+      else if (!a) pris.delete(m.id);
+    }
+  }
+  if (aRetirer.length) await ajouts.retirer(aRetirer);
+  noter({ [`pris${suffixe}`]: [...pris] });
+}
+
+// Bouton « Ajouter » de la discussion.
+export function ajouterChemins(chemins) {
+  const voulus = new Set(chemins.filter(Boolean));
+  aLaSuite(async () => {
+    const liste = (await lireHistorique()).filter((m) => voulus.has(cheminDe(m)) && (estPhoto(m) || estMusique(m)));
+    const { echecs } = await ajouter(liste);
+    for (const a of await ajouts.tout()) if (a.regle && liste.some((m) => enBibliotheque(cheminDe(m)) === a.chemin)) await ajouts.restaurer({ ...a, regle: null });
+    toast(!liste.length || echecs ? "Certains éléments n’ont pas pu être ajoutés." : liste.every(estMusique) ? "Ajouté à ma musique" : "Ajouté à mes souvenirs", "info");
+  }).catch(() => toast("Ajout impossible.", "erreur"));
+}
+
+export function carteReglages(sorte, icone = () => "") {
+  const s = SORTES[sorte].suffixe, quoi = sorte === "musique" ? "musiques" : "photos", ou = sorte === "musique" ? "ma musique" : "mes souvenirs";
+  const ligne = (nom, titre, detail) => {
+    const champ = el("input", { type: "checkbox", role: "switch", id: `reglage-${nom}${s}-${crypto.randomUUID()}`, class: "interrupteur",
+      onchange: () => { regler(nom + s, champ.checked); balayer(); } });
+    champ.checked = reglages()[nom + s];
+    return el("label", { class: "reglage", for: champ.id }, icone(), el("span", { class: "reglage-texte" }, el("strong", { text: titre }), el("small", { class: "discret", text: detail })), champ);
+  };
+  return el("article", { class: "carte" },
+    ligne("auto", `Ajouter les ${quoi} reçues`, `Les nouvelles vont directement dans ${ou}.`),
+    ligne("enregistrer", `Ajouter les ${quoi} enregistrées`, `« Télécharger » les ajoute aussi à ${ou}.`),
+    ligne("favoris", "Garder les favoris", `Les favoris de la discussion vont dans ${ou} ; retirer le cœur les enlève.`),
+    ligne("epingles", "Garder les épinglés", `Les épinglés de la discussion vont dans ${ou} ; désépingler les enlève.`));
 }

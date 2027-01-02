@@ -463,6 +463,8 @@ function ouvrirPage(musique) {
       zone.replaceChildren(
         !groupe.filtre ? el("div", { class: "am-cartes am-hautes" }, ajoutAlbum(), ...ordre(cartesAlbums()))
           : groupe.filtre().length ? grille(groupe.filtre()) : vide(`Aucune ${mot} ici pour le moment.`));
+      const note = noteReglage(groupe);
+      if (note) { if (note.classList.contains("am-plein")) zone.replaceChildren(note); else zone.prepend(note); }
     } else zone.replaceChildren(...(vue === "tout" ? premiere() : collection()));
     const place = memoire.places.get(cle);
     zone.querySelectorAll(".am-defile").forEach((b, k) => { b.scrollLeft = place?.bandes[k] || 0; });
@@ -475,10 +477,20 @@ function ouvrirPage(musique) {
       else if (a.x !== b.x || a.y !== b.y) n.animate([{ translate: `${a.x - b.x}px ${a.y - b.y}px` }, { translate: "0 0" }], { duration: 380, easing: "cubic-bezier(.2, .8, .3, 1)" });
     }
   }
+  // Réglage désactivé : Favoris et Épinglés proposent de l'activer.
+  function noteReglage(g) {
+    const nom = g.titre === "Favoris" ? "favoris" : g.titre === "Épinglés" ? "epingles" : null;
+    if (!nom || bibliotheque.reglages()[nom + (musique ? "" : "Photos")]) return null;
+    const plein = nom === "epingles" && !g.filtre().length;
+    const n = el("div", { class: plein ? "am-note am-plein" : "am-note" },
+      el("span", { text: `Les ${nom === "favoris" ? "favoris" : "épinglés"} de la discussion ne sont pas ajoutés automatiquement.` }),
+      el("button", { type: "button", text: "Ouvrir les réglages", onclick: () => n.replaceWith(bibliotheque.carteReglages(mot)) }));
+    return n;
+  }
   let ouvertureFaite = false;
   const charger = () => Promise.all([lireMedias(musique), lireEchanges(musique), ajouts.lireAlbums(musique).catch(() => [])])
     .then(([l, d, al]) => { echanges = d; albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
-      if (!ouvertureFaite) { ouvertureFaite = true; if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
+      if (!ouvertureFaite) { ouvertureFaite = true; bibliotheque.balayer().then(charger); if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
 
   // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.
   const glisseur = el("div", { class: "am-glisseur" }, el("i", { "aria-hidden": "true" }));

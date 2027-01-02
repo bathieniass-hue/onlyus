@@ -6,7 +6,7 @@
 //   changer de photo, haut/bas pour fermer, répondre, renvoyer, partager, supprimer.
 // Aucune donnée de discussion ici : chat.js décide quoi envoyer, afficher ou supprimer.
 import * as ajouts from "./ajouts.js";
-import { apresEnregistrement } from "./bibliotheque.js";
+import { apresEnregistrement, ajouterChemins } from "./bibliotheque.js";
 import { sb } from "../outils/supabase.js";
 import { el, toast, lireFavoris, basculerFavoris } from "../outils/ui.js";
 import { couche } from "../outils/navigation.js";
@@ -488,7 +488,9 @@ export async function ouvrirVisionneuse(opts) {
   });
   const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, champ, btnFichier, btnPhotos), btnEnvoyer), entreeFichier);
   const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
-    el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger, btnFavori, btnPlus),
+    el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger,
+      ...(liste[0]?.chemin?.startsWith("local/") ? [] : [el("button", { type: "button", class: "ap-bouton", "aria-label": "Ajouter à mes souvenirs", text: "＋", onclick: () => ajouterChemins([liste[i].chemin]) })]),
+      btnFavori, btnPlus),
     voileMenu, voileMenu, menuPlus, scene, legendeEl, pied, emojis.panneau);
 
   let fichier = null, jeton = 0, enAnimation = false;

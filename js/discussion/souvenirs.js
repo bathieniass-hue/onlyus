@@ -5,6 +5,7 @@ import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
 import * as ajouts from "./ajouts.js";
+import { lireHistorique } from "./historique.js";
 import * as bibliotheque from "./bibliotheque.js";
 import { enBibliotheque } from "./bibliotheque.js";
 import { ouvrirPhoto, cheminDe, rendre } from "./chat-bulles.js";
@@ -57,12 +58,15 @@ const memoires = { Souvenirs: { vue: "tout", places: new Map() }, Musique: { vue
 
 
 // Uniquement MA bibliothèque (copies gardées sur ce téléphone). La discussion reste l'historique des envois.
-const lireMedias = async (musique) => (await ajouts.lire().catch(() => []))
+const trier = (liste, musique) => liste
   .sort((a, b) => quand(b) - quand(a)).filter((m) => {
     const c = cheminDe(m);
     if (!c) return false;
     return musique ? Boolean(fichiers.documentDe(c)?.audio) : !fichiers.documentDe(c) && !stickers.formeDe(c);
   });
+const lireMedias = async (musique) => trier(await ajouts.lire().catch(() => []), musique);
+// Ce qui a été échangé dans la discussion : seulement pour le voir, jamais ajouté à la bibliothèque.
+const lireEchanges = async (musique) => trier(await lireHistorique().catch(() => []), musique);
 function diaporama(liste) {
   const images = liste.filter((m) => !photos.estVideo(cheminDe(m))).reverse();
   if (!images.length) return toast("Aucune photo à faire défiler.", "info");
@@ -148,6 +152,7 @@ function ouvrirPage(musique) {
   const mot = musique ? "musique" : "photo";
   const nb = (l) => `${l.length} ${mot}${l.length > 1 ? "s" : ""}`;
   const memoire = memoires[musique ? "Musique" : "Souvenirs"];
+  let echanges = [];
   let tous = null, albums = [], personnes = [], epinglees = new Set(), vue = memoire.vue, ancien = false, groupe = null, selection = false, rendu = null;
   const noter = () => {
     if (rendu) memoire.places.set(rendu, { haut: corps.scrollTop, bandes: [...zone.querySelectorAll(".am-defile")].map((b) => b.scrollLeft) });
@@ -421,13 +426,18 @@ function ouvrirPage(musique) {
   };
 
   function collection() {
+    const dansLaDiscussion = () => ouvrirGroupe("Dans la discussion", () => echanges);   // plein écran ; « Retour » revient ici
+    const bloc = (m) => {
+      const n = element(m, echanges);
+      n.classList.add("am-haute");
+      if (!musique) n.append(el("span", { class: "am-bas" }, el("strong", { text: quand(m).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) })));
+      return n;
+    };
     return [
       titre("Vos trésors"),
       el("div", { class: "am-deux" }, carte("Favoris", favoris(), EMBLEME_FAVORIS), carte("Épinglés", tous.filter((m) => epinglees.has(m.id)), EMBLEME_EPINGLES)),
-      titre("Dans la discussion"),
-      el("button", { type: "button", class: "am-recevoir", text: musique ? "Voir les musiques échangées" : "Voir les photos échangées",
-        // La fenêtre même de la discussion : on regarde, rien n'est ajouté à la bibliothèque.
-        onclick: () => import("./chat-galeries.js").then((g) => (musique ? g.voletMusique({}) : g.voletPhotos())) }),
+      titre("Dans la discussion", echanges.length ? dansLaDiscussion : null),
+      echanges.length ? defile(...echanges.slice(0, 10).map(bloc), suivant(dansLaDiscussion)) : vide(`Aucune ${mot} partagée dans la discussion.`),
       titre(nomAlbums, () => ouvrirGroupe(nomAlbums, null)),
       defile(...cartesAlbums().slice(0, 10), ajoutAlbum(), suivant(() => ouvrirGroupe(nomAlbums, null))),
       titre("Personnes"),
@@ -466,8 +476,8 @@ function ouvrirPage(musique) {
     }
   }
   let ouvertureFaite = false;
-  const charger = () => Promise.all([lireMedias(musique), null, ajouts.lireAlbums(musique).catch(() => [])])
-    .then(([l, , al]) => { albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
+  const charger = () => Promise.all([lireMedias(musique), lireEchanges(musique), ajouts.lireAlbums(musique).catch(() => [])])
+    .then(([l, d, al]) => { echanges = d; albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
       if (!ouvertureFaite) { ouvertureFaite = true; if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
 
   // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.

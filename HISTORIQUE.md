@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.68.0
+
+- Fenêtre « Ajouter » au style de la discussion ; caméra intégrée ; sélection plus facile, éléments choisis assombris.
+
 ## V0.67.0
 
 - « Ajouter » : fenêtre du bas (caméra, discussion, téléphone, bibliothèque) et écran de sélection réutilisable.

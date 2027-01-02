@@ -98,12 +98,19 @@ function caseDocument(audio) {
   return c;
 }
 // « ⋮ » d'une barre de sélection : Renvoyer, et « Ouvrir dans la discussion » si un seul élément est choisi.
-function troisPoints(hote, renvoyer, unSeul = () => null) {
+const ENREGISTRER = '<path d="M12 3v11m-4-4 4 4 4-4M5 15v5h14v-5"/>';
+function troisPoints(hote, renvoyer, unSeul = () => null, enregistrer = () => null) {
   const b = el("button", { type: "button", class: "vg-btn vg-trois", "aria-label": "Plus d'options", onclick: () => {
     const id = unSeul();
     const choix = (texte, faire) => el("button", { type: "button", text: texte, onclick: () => { fermer(); faire(); } });
     const fermer = surcouche(hote(), "vg-menu", [...(renvoyer ? [choix("Renvoyer", renvoyer)] : []),
       ...(id ? [choix("Ouvrir dans la discussion", () => versMessage(id))] : [])]);
+    const e = enregistrer();
+    if (e) {
+      const b = choix(e.texte, e.faire);
+      b.innerHTML = `${svg(ENREGISTRER)}<span>${e.texte}</span>`; b.classList.add("vg-enregistrer");
+      hote().lastElementChild.querySelector(".vg-menu").append(b);
+    }
   } });
   b.innerHTML = svg('<path d="M12 5h.01M12 12h.01M12 19h.01"/>');
   return b;
@@ -170,10 +177,10 @@ function grillePhotos(corps, fermer, { tete = null, sticker = false, depart = "t
   const barre = el("div", { class: "vg-barre", hidden: true },
     tete ? boutonRetour("Annuler la sélection", () => quitter()) : el("button", { type: "button", class: "vg-x", "aria-label": "Annuler la sélection", text: "✕", onclick: () => quitter() }), nb,
     ...(tete ? [el("button", { type: "button", class: "vg-btn", "aria-label": "Favori", text: "☆", onclick: () => favori() })] : []),
-    ...(tete && !sticker ? [el("button", { type: "button", class: "vg-btn vg-biblio", "aria-label": "Ajouter à mes souvenirs", text: "＋", onclick: () => { ajouterChemins(ordre()); quitter(); } })] : []),
     ...(sticker ? [] : [bouton("telecharger", "Télécharger", () => telecharger()), bouton("partager", "Partager", () => partager())]), bouton("supprimer", "Supprimer", () => supprimer()),
     ...(sticker && !tete ? [] : [troisPoints(() => tete?.parentElement || corps, sticker ? null : () => renvoyer(),
-      () => (tete && choisies.size === 1 ? messageDePhoto([...choisies][0])?.id : null))]));
+      () => (tete && choisies.size === 1 ? messageDePhoto([...choisies][0])?.id : null),
+      () => (tete && !sticker ? { texte: "Enregistrer dans mes souvenirs", faire: () => { ajouterChemins(ordre()); quitter(); } } : null))]));
   for (const b of barre.querySelectorAll(".vg-btn")) if (ICONES[b.getAttribute("aria-label")]) b.innerHTML = svg(ICONES[b.getAttribute("aria-label")]);
   if (tete) {   // sélection : la barre remplace le titre, sur la même bande
     tete.append(barre);
@@ -561,7 +568,7 @@ function fenetreFichier(hote, x, { envoyer, lireBlob, telecharger, favori, suppr
     ...(envoyer ? [action(ICONES.Renvoyer, "Renvoyer", avecFichier(envoyer))] : []),
     ...(voir ? [action('<path d="M4 5h16v11H9l-5 4z"/>', "Ouvrir dans la discussion", () => { fermer(); voir(); })] : []),
     action(ICONES.Favori + (lireFavoris().has(x.id) ? BARRE : ""), lireFavoris().has(x.id) ? "Retirer des favoris" : "Ajouter aux favoris", () => { fermer(); favori(); }),
-    ...(ajouter ? [action('<path d="M12 5v14M5 12h14"/>', "Ajouter à ma musique", () => { fermer(); ajouter(); })] : []),
+    ...(ajouter ? [action(ENREGISTRER, "Enregistrer dans ma musique", () => { fermer(); ajouter(); })] : []),
     action(ICONES.Supprimer, "Supprimer", () => { fermer(); supprimer(); })]);
   if (hote === document.body) hote.lastElementChild.classList.add("vg-fond-page");
 }
@@ -796,7 +803,10 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
       catch (e) { if (e.name !== "AbortError") toast("Touchez à nouveau pour partager.", "info"); }
     })),
     bouton("Supprimer", () => confirmer([...choisis])),
-    troisPoints(() => feuille, envoyer ? () => surSelection((l) => ouvrirPuis(() => envoyer(l))) : null, () => messageChoisi()));
+    troisPoints(() => feuille, envoyer ? () => surSelection((l) => ouvrirPuis(() => envoyer(l))) : null, () => messageChoisi(), () => {
+      const sons = (elements || []).filter((x) => choisis.has(x.id) && x.audio && x.chemin).map((x) => x.chemin);
+      return sons.length ? { texte: "Enregistrer dans ma musique", faire: () => ajouterChemins(sons) } : null;
+    }));
   outilsEntete(tete, () => ({
     parTaille: true,
     tout: () => { for (const x of visibles()) basculer(x.id, true); },
@@ -897,11 +907,8 @@ function voletListe({ titre, dessin, vide, charger, envoyer, accept = fichiers.D
   }
   function dessiner() {
     barre.hidden = !choisis.size;
-    barre.querySelector(".vg-trois").hidden = !envoyer && !messageChoisi();
+    barre.querySelector(".vg-trois").hidden = !envoyer && !messageChoisi() && !(elements || []).some((x) => choisis.has(x.id) && x.audio);
     barre.querySelector('[aria-label="Favori"]').setAttribute("aria-pressed", String([...choisis].every((c) => lireFavoris().has(c))));
-    barre.querySelector(".vg-biblio")?.remove();
-    const sons = (elements || []).filter((x) => choisis.has(x.id) && x.audio && x.chemin);
-    if (sons.length) barre.append(el("button", { type: "button", class: "vg-btn vg-biblio", "aria-label": "Ajouter à ma musique", text: "＋", onclick: () => ajouterChemins(sons.map((x) => x.chemin)) }));
     nb.textContent = String(choisis.size);
     if (!elements) return;
     const l = visibles();

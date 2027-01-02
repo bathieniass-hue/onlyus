@@ -1,6 +1,6 @@
 // Accueil « Souvenirs » et « Musique » : même page, avec deux vues (tout / Collection) et un bouton d’envoi.
 import { el, toast, heure, lireFavoris, basculerFavoris, boutonRetour, telechargerFichiers } from "../outils/ui.js";
-import { couche } from "../outils/navigation.js";
+import { couche, naviguer } from "../outils/navigation.js";
 import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
@@ -145,6 +145,7 @@ const embleme = (id, clair, fonce, dessin) => `<svg viewBox="0 0 120 80" aria-hi
 const EMBLEME_FAVORIS = embleme("am-gf", "#ff8fb1", "#e11d65", '<path fill="#fff" d="M60 54S45 45.500 45 35.500C45 30 49 26.500 53 26.500c3 0 5.500 1.700 7 4.300 1.500-2.600 4-4.300 7-4.300 4 0 8 3.500 8 9C75 45.500 60 54 60 54z"/><path fill="none" stroke="#e11d65" stroke-width="2" stroke-linecap="round" d="M50.500 35c.3-2.200 1.800-3.600 3.800-3.800"/>');
 const EMBLEME_EPINGLES = embleme("am-ge", "#5cc8ff", "#0a4cab", '<g transform="rotate(35 60 40)" fill="#fff"><rect x="51" y="23" width="18" height="6" rx="3"/><path d="M54 29h12l1.500 11c4 1.500 6 4 6 7h-27c0-3 2-5.500 6-7z"/><path d="M58.500 47h3L60 61z"/></g>');
 
+const notesMasquees = new Set();   // masquées jusqu’à la prochaine ouverture de l’application
 function ouvrirPage(musique) {
   const { corps, tete, fermer } = ouvrirVolet(musique ? "Ma musique" : "Mes souvenirs", { plein: true });
   const feuille = tete.parentElement, voile = feuille.parentElement;
@@ -481,16 +482,34 @@ function ouvrirPage(musique) {
   function noteReglage(g) {
     const nom = g.titre === "Favoris" ? "favoris" : g.titre === "Épinglés" ? "epingles" : null;
     if (!nom || bibliotheque.reglages()[nom + (musique ? "" : "Photos")]) return null;
+    if (notesMasquees.has(nom + mot)) return null;
     const plein = nom === "epingles" && !g.filtre().length;
     const n = el("div", { class: plein ? "am-note am-plein" : "am-note" },
+      el("button", { type: "button", class: "am-note-x", "aria-label": "Masquer", text: "×", onclick: () => { notesMasquees.add(nom + mot); n.remove(); } }),
       el("span", { text: `Les ${nom === "favoris" ? "favoris" : "épinglés"} de la discussion ne sont pas ajoutés automatiquement.` }),
-      el("button", { type: "button", text: "Ouvrir les réglages", onclick: () => n.replaceWith(bibliotheque.carteReglages(mot)) }));
+      el("button", { type: "button", class: "am-note-ouvrir", text: "Ouvrir les réglages", onclick: () => versReglage(nom, g.titre) }));
     return n;
+  }
+  // Réglage dans le Profil : il clignote deux fois ; « Retour » rouvre cet écran.
+  function versReglage(nom, titreGroupe) {
+    const cible = `#/profil/${musique ? "musique" : "souvenirs"}`;
+    const revenir = () => {
+      if (location.hash === cible) return;
+      removeEventListener("hashchange", revenir);
+      if (location.hash !== "#/profil") return;   // parti ailleurs : on n'y ramène pas
+      setTimeout(() => { naviguer("#/"); setTimeout(() => { memoire.vue = "collection"; memoire.aOuvrir = titreGroupe; ouvrirPage(musique); }, 60); });
+    };
+    naviguer(cible);
+    setTimeout(() => {
+      addEventListener("hashchange", revenir);
+      document.querySelector(`[id^="reglage-${nom}${musique ? "" : "Photos"}-"]`)?.closest("label")
+        ?.animate([{ backgroundColor: "transparent" }, { backgroundColor: "#bfe0ff" }, { backgroundColor: "transparent" }], { duration: 450, iterations: 2, delay: 150 });
+    }, 250);
   }
   let ouvertureFaite = false;
   const charger = () => Promise.all([lireMedias(musique), lireEchanges(musique), ajouts.lireAlbums(musique).catch(() => [])])
     .then(([l, d, al]) => { echanges = d; albums = al.filter((a) => !a.personne); personnes = al.filter((a) => a.personne); tous = l; epinglees = new Set([...l.filter((m) => m.epingle).map((m) => m.id)]); dessiner();
-      if (!ouvertureFaite) { ouvertureFaite = true; bibliotheque.balayer().then(charger); if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
+      if (!ouvertureFaite) { ouvertureFaite = true; bibliotheque.balayer().then(charger); const t = memoire.aOuvrir; memoire.aOuvrir = null; if (t) ouvrirGroupe(t, () => (t === "Favoris" ? favoris() : tous.filter((m) => epinglees.has(m.id)))); if (corps.scrollTop > 0) { feuille.fixer(true); feuille.fixer(false); } } }, () => zone.replaceChildren(vide("Chargement impossible.")));
 
   // Bande du bas : la pastille bleue glisse entre les deux choix ; le « + » est à part.
   const glisseur = el("div", { class: "am-glisseur" }, el("i", { "aria-hidden": "true" }));

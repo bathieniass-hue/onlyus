@@ -466,7 +466,8 @@ export async function ouvrirVisionneuse(opts) {
   const btnPlus = el("button", { type: "button", class: "ap-bouton", "aria-label": "Plus d'options", "aria-haspopup": "menu" }, icone("plus", 24, true));
   const btnSupprimer = el("button", { type: "button", class: "vis-menu-item", role: "menuitem" }, icone("supprimer", 22), el("span", { text: "Supprimer" }));
   const btnVoir = el("button", { type: "button", class: "vis-menu-item vis-neutre", role: "menuitem" }, el("span", { text: "Ouvrir dans la discussion" }));
-  const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnVoir, btnRenvoyer, btnSupprimer);
+  const btnEnregistrer = el("button", { type: "button", class: "vis-menu-item vis-neutre", role: "menuitem", onclick: () => { menuPlus.hidden = true; ajouterChemins([liste[i].chemin]); } }, el("span", { text: "⤓ Enregistrer dans mes souvenirs" }));
+  const menuPlus = el("div", { class: "vis-menu", role: "menu", hidden: true }, btnVoir, btnRenvoyer, btnEnregistrer, btnSupprimer);
   const voileMenu = el("div", { class: "vis-voile" });   // toucher hors du menu le ferme seulement
   const voisine = el("img", { class: "vis-image vis-voisine", alt: "", draggable: "false", hidden: true });   // la photo voisine suit le doigt, collée à la photo affichée
   const scene = el("div", { class: "ap-scene" }, image, voisine, attente);
@@ -489,7 +490,6 @@ export async function ouvrirVisionneuse(opts) {
   const pied = el("div", { class: "ap-pied vis-reponse" }, el("div", { class: "ap-saisie" }, el("div", { class: "ap-champ" }, emojis.bouton, champ, btnFichier, btnPhotos), btnEnvoyer), entreeFichier);
   const racine = el("div", { class: "visionneuse", role: "dialog", "aria-modal": "true", "aria-label": "Photo" },
     el("div", { class: "ap-barre" }, btnRetour, el("div", { class: "vis-titre" }, auteurTxt, quandTxt), btnPartager, btnTelecharger,
-      ...(liste[0]?.chemin?.startsWith("local/") ? [] : [el("button", { type: "button", class: "ap-bouton", "aria-label": "Ajouter à mes souvenirs", text: "＋", onclick: () => ajouterChemins([liste[i].chemin]) })]),
       btnFavori, btnPlus),
     voileMenu, voileMenu, menuPlus, scene, legendeEl, pied, emojis.panneau);
 
@@ -521,6 +521,7 @@ export async function ouvrirVisionneuse(opts) {
     btnVoir.hidden = !it.onVoir;
     btnFavori.setAttribute("aria-pressed", String(lireFavoris().has(it.chemin)));
     btnPlus.hidden = !it.onSupprimer && !it.onRenvoyer; menuPlus.hidden = true;
+    btnEnregistrer.hidden = it.chemin.startsWith("local/");
     pied.hidden = !it.onRepondre;
     champ.value = ""; btnEnvoyer.disabled = true;
     const vid = estVideo(it.chemin);

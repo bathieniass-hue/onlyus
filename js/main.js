@@ -227,7 +227,7 @@ async function entrer(user, forcer = false) {
     // 1. Lier la session à cet appareil (la base applique la limite de 5 appareils)
     let reg = await enregistrerSession();
     // Entrée par invitation : le code remplace le code e-mail, puis on attend la validation
-    if (!reg.email_verified && reg.status !== "revoked" && await rattacher()) reg = await enregistrerSession();
+    if (!reg.email_verified && await rattacher()) reg = await enregistrerSession();
     state.device = reg;
     if (reg.status === "revoked") { arreterApp(); await local.effacerCompte(user.id, "appareil révoqué"); return verification.afficherRevoque(); }
     // 2. Code e-mail : appareil déjà connu, tout premier appareil, ou choisi depuis l'écran d'attente

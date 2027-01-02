@@ -316,7 +316,7 @@ export async function surveillerPlace() {
   try {
     if (!navigator.storage || !navigator.storage.estimate) return null;
     const { usage = 0, quota = 0 } = await navigator.storage.estimate();
-    if (quota && usage / quota > 0.8) { await elaguer(MAX_MESSAGES_SERRE); await viderPhotos(); }
+    if (quota && usage / quota > 0.8) await elaguer(MAX_MESSAGES_SERRE);   // les fichiers ne sont plus retirés : le serveur ne les garde pas
     else await elaguer(MAX_MESSAGES);
     return { usage, quota };
   } catch { return null; }

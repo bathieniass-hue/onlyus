@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.65.0
+
+- Messages Favoris / Épinglés agrandis, masquables, « Ouvrir les réglages » mène au Profil (réglage mis en évidence).
+- « Enregistrer dans… » placé dans les menus à trois points.
+
 ## V0.64.0
 
 - Profil : « Mes souvenirs » et « Ma musique » séparés ; réglages « Garder les favoris » et « Garder les épinglés ».

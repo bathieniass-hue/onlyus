@@ -2,6 +2,11 @@
 
 Repris des commentaires du code.
 
+## V0.58.0
+
+- Le serveur transmet les nouveaux fichiers sans les garder : effacés quand tous les appareils approuvés ont leur copie.
+- Le ménage automatique ne retire plus les fichiers gardés sur le téléphone.
+
 ## V0.57.0
 
 - Souvenirs sauvegardés sur le serveur (table et espace `souvenirs`, privés à chaque compte), repris sur un nouvel appareil.

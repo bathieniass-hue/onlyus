@@ -128,7 +128,7 @@ function rendre() {
         el("h2", {}, state.me.display_name, " ", icone("coeur"))),
       carteMoitie,
       el("div", { class: "ac-raccourcis" },
-        raccourci("image", "Souvenirs", ouvrirSouvenirs), raccourci("musique", "Musique", ouvrirPageMusique), raccourci("calendrier", "Moments"), raccourci("coeur", "Options")),
+        raccourci("image", "Mes souvenirs", ouvrirSouvenirs), raccourci("musique", "Ma musique", ouvrirPageMusique), raccourci("coeur", "Options")),
       carteMessage,
       el("div", { class: "ac-pied", "aria-hidden": "true" }, icone("coeur"), icone("coeur"))));
   animer();

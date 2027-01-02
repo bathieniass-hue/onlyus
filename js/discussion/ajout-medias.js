@@ -25,10 +25,11 @@ function calque(classe, ...contenu) {
 
 /** choix : [[cle, texte, faire]] — fenêtre venant du bas ; toucher la partie assombrie la ferme. */
 export function fenetreAjout(choix) {
-  const feuille = el("div", { class: "sa-feuille", role: "dialog", "aria-label": "Ajouter" });
+  const feuille = el("div", { class: `sa-feuille n${choix.length}`, role: "dialog", "aria-label": "Ajouter" });
   const { n, fermer } = calque("sa-voile", feuille);
   n.addEventListener("click", (e) => { if (e.target === n) fermer(); });
-  feuille.append(...choix.map(([cle, texte, faire]) => el("button", { type: "button", onclick: () => { fermer(); faire(); } }, dessin(ICONES[cle]), el("span", { text: texte }))));
+  feuille.append(...choix.map(([cle, texte, faire]) => el("button", { type: "button", class: `sp-tuile sa-${cle}`, onclick: () => { fermer(); faire(); } },
+    el("span", { class: "sp-pastille" }, dessin(ICONES[cle])), el("span", { text: texte }))));
 }
 
 // Vérifier un élément avant de le choisir. Une musique s'écoute à l'essai : la lecture d'avant reprend à la fermeture.
@@ -83,4 +84,41 @@ export function ecranSelection({ titre, chemins, musique = false, vignette, vali
   }
   if (!chemins.length) { tout.hidden = true; zone.replaceChildren(el("p", { text: "Rien à proposer pour le moment." })); }
   maj();
+}
+
+/** Appareil photo intégré (le même que dans la discussion). secours : appareil du téléphone si la caméra est refusée. */
+export async function appareilPhoto(prise, secours) {
+  if (!navigator.mediaDevices?.getUserMedia) return secours();
+  let flux = null, face = "environment";
+  const video = el("video", { class: "cam-video", playsinline: "", autoplay: "" });
+  video.muted = true;
+  const quitter = el("button", { type: "button", class: "sp-bouton cam", "aria-label": "Fermer l'appareil photo", text: "✕" });
+  const tourner = el("button", { type: "button", class: "sp-bouton cam", "aria-label": "Changer de caméra", text: "⟲" });
+  const declencheur = el("button", { type: "button", class: "cam-declencheur", "aria-label": "Prendre la photo" }, el("span"));
+  const c = calque("camera-photo sa-camera", el("div", { class: "cam-haut" }, quitter, tourner), video, el("div", { class: "cam-bas" }, declencheur));
+  const arreter = () => { flux?.getTracks().forEach((t) => t.stop()); flux = null; };
+  c.quandFerme(arreter);
+  quitter.onclick = c.fermer;
+  async function demarrer() {
+    arreter();
+    const f = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: face }, width: { ideal: 1920 } }, audio: false });
+    if (!c.n.isConnected) return f.getTracks().forEach((t) => t.stop());   // fermé pendant la demande d'autorisation
+    video.srcObject = flux = f;
+    await video.play().catch(() => {});
+  }
+  tourner.onclick = () => { face = face === "environment" ? "user" : "environment"; demarrer().catch(() => toast("Caméra indisponible.", "erreur")); };
+  declencheur.onclick = () => {
+    if (!video.videoWidth) return;
+    const t = document.createElement("canvas");
+    t.width = video.videoWidth; t.height = video.videoHeight;
+    const g = t.getContext("2d");
+    if (face === "user") { g.translate(t.width, 0); g.scale(-1, 1); }
+    g.drawImage(video, 0, 0);
+    t.toBlob((b) => {
+      if (!b) return toast("Photo impossible.", "erreur");
+      c.fermer();
+      prise(new File([b], `camera-${Date.now()}.jpg`, { type: "image/jpeg" }));
+    }, "image/jpeg", 0.92);
+  };
+  try { await demarrer(); } catch { c.fermer(); secours(); }
 }

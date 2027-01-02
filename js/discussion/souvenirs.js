@@ -5,7 +5,7 @@ import * as fichiers from "./fichiers.js";
 import * as stickers from "./stickers.js";
 import * as photos from "./photos.js";
 import * as ajouts from "./ajouts.js";
-import { fenetreAjout, ecranSelection } from "./ajout-medias.js";
+import { fenetreAjout, ecranSelection, appareilPhoto } from "./ajout-medias.js";
 import { lireHistorique } from "./historique.js";
 import * as bibliotheque from "./bibliotheque.js";
 import { enBibliotheque } from "./bibliotheque.js";
@@ -549,7 +549,12 @@ function ouvrirPage(musique) {
       });
     };
     fenetreAjout([
-      ...(musique ? [] : [["camera", "Caméra", () => duTelephone(true)]]),
+      ...(musique ? [] : [["camera", "Caméra", () => { apres = suite; appareilPhoto((f) => {
+        const t = new DataTransfer();   // la photo prise suit le même chemin qu'une photo importée
+        t.items.add(f);
+        selecteur.files = t.files;
+        selecteur.dispatchEvent(new Event("change"));
+      }, () => duTelephone(true)); }]]),
       ["discussion", "Dans la discussion", () => prendre("discussion")],
       ["telephone", "Importer du téléphone", () => duTelephone(false)],
       ...(suite ? [["bibliotheque", musique ? "Dans ma musique" : "Dans mes souvenirs", () => prendre("bibliotheque")]] : []),

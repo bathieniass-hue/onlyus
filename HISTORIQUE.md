@@ -2,6 +2,10 @@
 
 Repris des commentaires du code.
 
+## V0.63.0
+
+- Collection > « Dans la discussion » : derniers éléments échangés, « Voir plus » et flèche en plein écran, retour à la collection.
+
 ## V0.62.0
 
 - Invitation : lien et code visibles avec « Copier », la carte reste dans Appareils connectés.
